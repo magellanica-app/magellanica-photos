@@ -4,6 +4,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+## 0.5.0 - 2026-11-29
+
 - Compare photos: a full-screen window shows two or three photos side by side, with a slider that wipes one over the other, or blinking between two. Zoom and position are shared, and the original is loaded for JPEG, PNG and WebP once you zoom in. It opens from the Similar photos page, where each group has a Compare button and the window can choose the photo to keep, and from the selection bar on any photo page when two or three photos are selected. It changes nothing by itself.
 - A Spectrum theme, chosen in the appearance menu next to Standard: its own colorful backdrop with cyan controls and an amber Upload button, lightly darkened under the top bar, navigation and the page panel, so the wallpaper stays visible. It is kept per device and does not change the Standard color scheme and contrast. With the system's higher contrast setting its surfaces become opaque.
 - Rotate a photo: the owner turns it left or right in the viewer. The original is not changed and downloads as it is; the previews turn at once, with a RAW or the original of an edited copy hidden under the photo. Search, similar photos and People follow: the photo gets a new search vector and hash, and its faces are scanned again, keeping groups you named or placed by hand. A turned photo zooms into its preview, and its Live Photo motion plays as filmed. A library file edited in another program shows the way it was saved again. Videos cannot be rotated yet, nor several photos at once. One migration runs forward only on the first start.
