@@ -5,6 +5,7 @@ import { api, previewUrl, type Photo } from "../api/client";
 import AppPageHeader from "../components/AppPageHeader.vue";
 import ConfirmDialog from "../components/ConfirmDialog.vue";
 import EmptyState from "../components/EmptyState.vue";
+import PhotoCompare from "../components/PhotoCompare.vue";
 import { formatBytes, formatDate, formatDateTime, t } from "../i18n";
 import { apiError } from "../i18n/apiErrors";
 import { useNoticesStore } from "../stores/notices";
@@ -28,6 +29,9 @@ const error = ref("");
 const confirming = ref<Group | null>(null);
 const confirmOpen = ref(false);
 const busy = ref(false);
+
+const comparing = ref<Group | null>(null);
+const compareOpen = ref(false);
 
 const shown = computed(() => groups.value[tab.value]);
 const hidden = computed(() => totals.value[tab.value] - shown.value.length);
@@ -56,6 +60,11 @@ function drop(group: Group) {
   const list = groups.value[tab.value];
   list.splice(list.indexOf(group), 1);
   totals.value[tab.value] -= 1;
+}
+
+function startCompare(group: Group) {
+  comparing.value = group;
+  compareOpen.value = true;
 }
 
 function startResolve(group: Group) {
@@ -171,6 +180,13 @@ function when(photo: Photo) {
           </h2>
           <div class="group-actions">
             <v-btn
+              variant="outlined"
+              prepend-icon="fa-code-compare"
+              data-testid="similar-compare"
+              @click="startCompare(group)"
+              >{{ t("similar.compare") }}</v-btn
+            >
+            <v-btn
               color="primary"
               :disabled="busy"
               @click="startResolve(group)"
@@ -238,6 +254,14 @@ function when(photo: Photo) {
         {{ t("similar.shown", { n: shown.length, total: totals[tab] }) }}
       </p>
     </div>
+
+    <PhotoCompare
+      v-model="compareOpen"
+      :photos="comparing?.photos ?? []"
+      :keep="comparing?.keep"
+      resolvable
+      @update:keep="comparing && (comparing.keep = $event as number)"
+    />
 
     <ConfirmDialog
       v-model="confirmOpen"

@@ -12,6 +12,7 @@ import { apiError } from '../i18n/apiErrors'
 import AddToAlbumDialog from './AddToAlbumDialog.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
 import EmptyState from './EmptyState.vue'
+import PhotoCompare from './PhotoCompare.vue'
 import PhotoGrid from './PhotoGrid.vue'
 import PhotoViewer from './PhotoViewer.vue'
 import ShareDialog from './ShareDialog.vue'
@@ -56,6 +57,8 @@ const albumDialog = ref(false)
 const purgeDialog = ref(false)
 const shareDialog = ref(false)
 const viewerTargets = ref<number[]>([])
+const compareDialog = ref(false)
+const compared = ref<Photo[]>([])
 
 const selectedIds = computed(() => [...selected.value])
 // The tag and share dialogs serve both the selection and the photo in the viewer.
@@ -89,6 +92,17 @@ onMounted(() => {
   photos.connect()
   void users.load()
 })
+
+// The photos of the selection that the comparison window can show: two or three, no videos.
+function openCompare() {
+  const list = photos.photos.filter((p) => selected.value.has(p.id))
+  if (list.length < 2 || list.length > 3 || list.some((p) => p.mime.startsWith('video/'))) {
+    say(t('compare.needPhotos'), 'error')
+    return
+  }
+  compared.value = list
+  compareDialog.value = true
+}
 
 function clearSelection() {
   selected.value = new Set()
@@ -259,6 +273,10 @@ const selectionActions = computed<SelectionAction[]>(() => {
     text: extra.text,
     click: () => void run(extra.action, extra.done),
   }))
+  // Reading only, so every page has it, and only while two or three photos are selected.
+  if (selected.value.size === 2 || selected.value.size === 3) {
+    list.push({ key: 'compare', icon: 'fa-code-compare', text: t('compare.action'), click: openCompare })
+  }
   if (canManage.value) {
     if (props.mode === 'library') {
       list.push(
@@ -382,6 +400,7 @@ defineExpose({ clearSelection, say })
       @similar="findSimilar"
     />
 
+    <PhotoCompare v-model="compareDialog" :photos="compared" />
     <TagDialog v-model="tagDialog" :photo-ids="tagTargets" @done="onTagged" />
     <ShareDialog v-model="shareDialog" :photo-ids="tagTargets" @done="onShared" />
     <AddToAlbumDialog v-model="albumDialog" :photo-ids="selectedIds" @done="onAddedToAlbum" />
