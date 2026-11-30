@@ -17,6 +17,7 @@ const known: Known[] = [
   [/^this folder is already linked to an album$/, () => t('apiErrors.folderLinked')],
   [/^a user can link at most (\d+) folders$/, (m) => t('apiErrors.folderLimit', { max: m[1] })],
   [/^a user can have at most (\d+) app passwords$/, (m) => t('apiErrors.appPasswordLimit', { max: m[1] })],
+  [/^a user can have at most (\d+) paired phones$/, (m) => t('apiErrors.phoneLimit', { max: m[1] })],
   [/^the file is too large$/, () => t('apiErrors.fileTooLarge')],
   [/^only JPEG, PNG, WebP(?: and HEIC|, HEIC and camera RAW) photos and MP4 and MOV videos are supported$/, () => t('apiErrors.unsupportedFormat')],
   [/^unsupported file format$/, () => t('apiErrors.unsupportedFormat')],

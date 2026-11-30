@@ -194,6 +194,9 @@ paths:
   /me:
     get:
       operationId: getMe
+      security:
+        - session: []
+        - device: []
       summary: Get the current user
       responses:
         "200":
@@ -449,6 +452,206 @@ paths:
         "204":
           description: The password no longer logs in
         "404":
+          $ref: "#/components/responses/Error"
+  /devices/pair:
+    post:
+      operationId: pairDevice
+      summary: Trade a pairing code for a device token
+      description: >-
+        For a phone that scanned the QR code of the profile page. The code works
+        once and for five minutes. Wrong codes are counted for the whole server,
+        and after five the answer is 429 for a while, for right codes too.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name]
+              properties:
+                code:
+                  description: The code as shown, `xxxx-xxxx`; case, the dash and spaces do not matter
+                  type: string
+                name:
+                  description: The phone's name, 1 to 64 characters
+                  type: string
+                platform:
+                  description: The system and its version, up to 32 characters
+                  type: string
+      responses:
+        "201":
+          description: The token, shown only here
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, deviceId, login]
+                properties:
+                  token:
+                    type: string
+                  deviceId:
+                    type: integer
+                    format: int64
+                  login:
+                    type: string
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "429":
+          description: Too many wrong codes. Retry-After says how many seconds to wait
+  /me/devices:
+    get:
+      operationId: listDevices
+      summary: List the current user's paired phones
+      responses:
+        "200":
+          description: The devices, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Device"
+  /me/devices/pairing:
+    post:
+      operationId: startDevicePairing
+      summary: Make a code for a phone to pair with
+      description: >-
+        A new code replaces the user's earlier one. The QR holds the addresses
+        to reach the server at: the one the page was opened at, then PUBLIC_URL
+        if it differs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [address]
+              properties:
+                address:
+                  description: The address the page was opened at, such as `window.location.origin`
+                  type: string
+      responses:
+        "201":
+          description: The code and its QR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DevicePairing"
+        "400":
+          $ref: "#/components/responses/Error"
+  /me/devices/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    delete:
+      operationId: deleteDevice
+      summary: Revoke a paired phone
+      responses:
+        "204":
+          description: The token no longer works
+        "404":
+          $ref: "#/components/responses/Error"
+  /photos/check:
+    post:
+      operationId: checkPhotos
+      summary: Tell which files the library already has
+      description: >-
+        By the SHA-256 an upload is looked up with, among the caller's own
+        photos, hidden versions included. A client skips everything but `missing`:
+        an upload of a `trashed` or `purged` file would not bring it back.
+      security:
+        - session: []
+        - device: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hashes]
+              properties:
+                hashes:
+                  description: 1 to 500 hashes, 64 hexadecimal characters each
+                  type: array
+                  items:
+                    type: string
+      responses:
+        "200":
+          description: One result for each hash, in the same order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      required: [sha256, status]
+                      properties:
+                        sha256:
+                          type: string
+                        status:
+                          type: string
+                          enum: [present, trashed, purged, missing]
+        "400":
+          $ref: "#/components/responses/Error"
+  /device/files:
+    put:
+      operationId: receiveFile
+      summary: Send a file as the request body
+      description: >-
+        For a phone's background upload, which can send only a file from disk.
+        Like a WebDAV upload, it leaves a photo the owner deleted as it is.
+        An unsupported file is 415 and one over the limit 413.
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: name
+          in: query
+          required: true
+          description: The file's name, which also tells TIFF-based RAWs apart
+          schema:
+            type: string
+        - name: album
+          in: query
+          description: An album of the caller's own to add the photo to, a duplicate included. Another's is 404
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: The file was added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceUpload"
+        "200":
+          description: The library had the file, or the owner had deleted it (`status` trashed or purged, with no photo)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceUpload"
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "413":
+          $ref: "#/components/responses/Error"
+        "415":
           $ref: "#/components/responses/Error"
   /me/webdav-folders:
     get:
@@ -1797,6 +2000,9 @@ paths:
   /albums:
     get:
       operationId: listAlbums
+      security:
+        - session: []
+        - device: []
       summary: List the current user's albums
       responses:
         "200":
@@ -1809,6 +2015,9 @@ paths:
                   $ref: "#/components/schemas/Album"
     post:
       operationId: createAlbum
+      security:
+        - session: []
+        - device: []
       summary: Create an album
       requestBody:
         $ref: "#/components/requestBodies/Name"
@@ -2684,6 +2893,13 @@ components:
       type: apiKey
       in: cookie
       name: magellanica_session
+    device:
+      type: http
+      scheme: bearer
+      description: >-
+        The token of a paired phone, from POST /devices/pair. It works only on the
+        operations that list it, and never on the account, sharing, trash or
+        administration.
   parameters:
     Token:
       name: token
@@ -3898,6 +4114,58 @@ components:
           description: When a client last logged in with it, to within an hour
           type: [string, "null"]
           format: date-time
+    Device:
+      type: object
+      required: [id, name, platform, createdAt, lastUsedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        platform:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          description: When the phone last called the server, to within a minute
+          type: [string, "null"]
+          format: date-time
+    DevicePairing:
+      type: object
+      required: [code, expiresAt, addresses, uri, qr]
+      properties:
+        code:
+          description: The code to type, `xxxx-xxxx`
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        addresses:
+          type: array
+          items:
+            type: string
+        uri:
+          description: What the QR holds, `magellanica://pair?c=<code>&u=<address>` with one `u` for each address
+          type: string
+        qr:
+          description: The QR as a `data:image/png;base64,` address
+          type: string
+    DeviceUpload:
+      type: object
+      required: [photo, duplicate, status]
+      properties:
+        photo:
+          description: Null when the owner had deleted the file
+          oneOf:
+            - $ref: "#/components/schemas/Photo"
+            - type: "null"
+        duplicate:
+          type: boolean
+        status:
+          type: string
+          enum: [present, trashed, purged]
     WebDAVAlbum:
       type: object
       required: [id, path, albumId, albumName]

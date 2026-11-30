@@ -73,6 +73,8 @@ type server struct {
 	// linkTries slows down wrong passwords of one public link, and linkKey signs the cookie that
 	// says a visitor gave it right.
 	linkTries *auth.Limiter
+	// pairTries slows down wrong pairing codes, under one key for the whole server.
+	pairTries *auth.Limiter
 	linkKey   []byte
 	oidc      []*oidcProvider
 }
@@ -85,7 +87,7 @@ func NewHandler(deps Deps) http.Handler {
 	if deps.Transcode == nil {
 		deps.Transcode = &transcode.Service{Queries: deps.Queries, Layout: deps.Layout}
 	}
-	s := &server{Deps: deps, logins: auth.NewLimiter(), codes: auth.NewLimiter(), linkTries: auth.NewLimiter()}
+	s := &server{Deps: deps, logins: auth.NewLimiter(), codes: auth.NewLimiter(), linkTries: auth.NewLimiter(), pairTries: auth.NewLimiter()}
 	// Without SESSION_SECRET the key is made at start, so visitors give a link's password again after a restart.
 	s.linkKey = []byte(deps.SessionSecret)
 	if len(s.linkKey) == 0 {
@@ -103,6 +105,7 @@ func NewHandler(deps Deps) http.Handler {
 	mux.HandleFunc("POST /api/v1/login", s.login)
 	mux.HandleFunc("POST /api/v1/login/totp", s.loginTOTP)
 	mux.HandleFunc("POST /api/v1/logout", s.logout)
+	mux.HandleFunc("POST /api/v1/devices/pair", s.pairDevice)
 	mux.HandleFunc("GET /api/v1/auth/options", s.listSignInOptions)
 	mux.HandleFunc("GET /api/v1/auth/oidc/{id}/login", s.oidcLogin)
 	mux.HandleFunc("GET /api/v1/auth/oidc/{id}/callback", s.oidcCallback)
@@ -115,7 +118,7 @@ func NewHandler(deps Deps) http.Handler {
 	mux.HandleFunc("GET /api/v1/public/{token}/photos/{id}/previews/{kind}", s.getPublicPreview)
 	mux.HandleFunc("GET /api/v1/public/{token}/photos/{id}/video", s.getPublicVideo)
 
-	mux.HandleFunc("GET /api/v1/me", s.authenticated(s.getMe))
+	mux.HandleFunc("GET /api/v1/me", s.deviceOrSession(s.getMe))
 	mux.HandleFunc("PATCH /api/v1/me", s.authenticated(s.updateMe))
 	mux.HandleFunc("POST /api/v1/me/password", s.authenticated(s.changePassword))
 	mux.HandleFunc("GET /api/v1/me/2fa", s.authenticated(s.getTwoFactor))
@@ -127,6 +130,9 @@ func NewHandler(deps Deps) http.Handler {
 	mux.HandleFunc("GET /api/v1/me/app-passwords", s.authenticated(s.listAppPasswords))
 	mux.HandleFunc("POST /api/v1/me/app-passwords", s.authenticated(s.createAppPassword))
 	mux.HandleFunc("DELETE /api/v1/me/app-passwords/{id}", s.authenticated(s.deleteAppPassword))
+	mux.HandleFunc("GET /api/v1/me/devices", s.authenticated(s.listDevices))
+	mux.HandleFunc("POST /api/v1/me/devices/pairing", s.authenticated(s.startPairing))
+	mux.HandleFunc("DELETE /api/v1/me/devices/{id}", s.authenticated(s.deleteDevice))
 	mux.HandleFunc("GET /api/v1/me/webdav-folders", s.authenticated(s.listWebDAVFolders))
 	mux.HandleFunc("GET /api/v1/me/webdav-albums", s.authenticated(s.listWebDAVAlbums))
 	mux.HandleFunc("POST /api/v1/me/webdav-albums", s.authenticated(s.createWebDAVAlbum))
@@ -141,6 +147,8 @@ func NewHandler(deps Deps) http.Handler {
 
 	mux.HandleFunc("GET /api/v1/photos", s.authenticated(s.listPhotos))
 	mux.HandleFunc("POST /api/v1/photos", s.authenticated(s.uploadPhoto))
+	mux.HandleFunc("POST /api/v1/photos/check", s.deviceOrSession(s.checkPhotos))
+	mux.HandleFunc("PUT /api/v1/device/files", s.deviceOrSession(s.receiveFile))
 	mux.HandleFunc("GET /api/v1/photos/events", s.authenticated(s.photoEvents))
 	mux.HandleFunc("GET /api/v1/photos/months", s.authenticated(s.countPhotoMonths))
 	mux.HandleFunc("GET /api/v1/photos/memories", s.authenticated(s.listMemories))
@@ -184,8 +192,8 @@ func NewHandler(deps Deps) http.Handler {
 	mux.HandleFunc("GET /api/v1/ml/faces", s.admin(s.getFaceScans))
 	mux.HandleFunc("GET /api/v1/ml/faces/{id}", s.admin(s.getPhotoFaceScan))
 
-	mux.HandleFunc("GET /api/v1/albums", s.authenticated(s.listAlbums))
-	mux.HandleFunc("POST /api/v1/albums", s.authenticated(s.createAlbum))
+	mux.HandleFunc("GET /api/v1/albums", s.deviceOrSession(s.listAlbums))
+	mux.HandleFunc("POST /api/v1/albums", s.deviceOrSession(s.createAlbum))
 	mux.HandleFunc("GET /api/v1/albums/shared", s.authenticated(s.listSharedAlbums))
 	mux.HandleFunc("GET /api/v1/albums/{id}", s.authenticated(s.getAlbum))
 	mux.HandleFunc("PATCH /api/v1/albums/{id}", s.authenticated(s.renameAlbum))

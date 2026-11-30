@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"image"
 	"image/png"
 	"log/slog"
 	"net/http"
@@ -188,6 +189,10 @@ func qrDataURI(uri string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return pngDataURI(img)
+}
+
+func pngDataURI(img image.Image) (string, error) {
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, img); err != nil {
 		return "", err

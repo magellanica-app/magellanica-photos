@@ -2,19 +2,19 @@
 INSERT INTO app_passwords (user_id, name, token_hash) VALUES (@user_id, @name, @token_hash) RETURNING *;
 
 -- name: ListAppPasswords :many
-SELECT * FROM app_passwords WHERE user_id = @user_id ORDER BY created_at, id;
+SELECT * FROM app_passwords WHERE user_id = @user_id AND kind = 'webdav' ORDER BY created_at, id;
 
 -- name: DeleteAppPassword :execrows
-DELETE FROM app_passwords WHERE id = @id AND user_id = @user_id;
+DELETE FROM app_passwords WHERE id = @id AND user_id = @user_id AND kind = 'webdav';
 
 -- name: CountAppPasswords :one
-SELECT count(*) FROM app_passwords WHERE user_id = @user_id;
+SELECT count(*) FROM app_passwords WHERE user_id = @user_id AND kind = 'webdav';
 
 -- name: GetAppPasswordUser :one
 SELECT sqlc.embed(u), p.id AS app_password_id, p.last_used_at
 FROM app_passwords p
 JOIN users u ON u.id = p.user_id
-WHERE p.token_hash = @token_hash AND NOT u.disabled;
+WHERE p.token_hash = @token_hash AND p.kind = 'webdav' AND NOT u.disabled;
 
 -- name: TouchAppPassword :exec
 UPDATE app_passwords SET last_used_at = now() WHERE id = @id;

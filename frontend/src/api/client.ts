@@ -5,6 +5,8 @@ import type { components, paths } from './schema'
 export type Activity = components['schemas']['Activity']
 export type Album = components['schemas']['Album']
 export type AppPassword = components['schemas']['AppPassword']
+export type Device = components['schemas']['Device']
+export type DevicePairing = components['schemas']['DevicePairing']
 export type WebDAVAlbum = components['schemas']['WebDAVAlbum']
 export type Camera = components['schemas']['Camera']
 export type JobError = components['schemas']['JobError']

@@ -1,0 +1,391 @@
+package api
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/boombuler/barcode"
+	"github.com/boombuler/barcode/qr"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/magellanica-app/magellanica-photos/backend/internal/auth"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
+)
+
+const (
+	maxDevices        = 20
+	maxDeviceNameLen  = 64
+	maxPlatformLen    = 32
+	pairingLifetime   = 5 * time.Minute
+	pairingKey        = "pairing"
+	deviceTouchPeriod = time.Minute
+	maxCheckHashes    = 500
+	maxFileNameLen    = 255
+)
+
+// deviceOrSession serves a route that a paired phone may call as well as a signed-in browser. A
+// request that carries a Bearer token is judged by it alone, so a wrong token is never saved by
+// a cookie. Every other route stays cookie-only through authenticated: a stolen phone can add
+// photos, not change the account or delete anything.
+func (s *server) deviceOrSession(next http.HandlerFunc) http.HandlerFunc {
+	session := s.authenticated(next)
+	return func(w http.ResponseWriter, r *http.Request) {
+		header := r.Header.Get("Authorization")
+		if header == "" {
+			session(w, r)
+			return
+		}
+		token, ok := strings.CutPrefix(header, "Bearer ")
+		if !ok || token == "" {
+			writeError(w, http.StatusUnauthorized, "not logged in")
+			return
+		}
+		row, err := s.Queries.GetDeviceUser(r.Context(), auth.HashSessionToken(token))
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeError(w, http.StatusUnauthorized, "not logged in")
+			return
+		}
+		if err != nil {
+			internalError(w, r, err)
+			return
+		}
+		if row.LastUsedAt == nil || time.Since(*row.LastUsedAt) > deviceTouchPeriod {
+			if err := s.Queries.TouchAppPassword(r.Context(), row.DeviceID); err != nil {
+				slog.Warn("record device use", "error", err)
+			}
+		}
+		next(w, r.WithContext(context.WithValue(r.Context(), userKey{}, row.User)))
+	}
+}
+
+type deviceJSON struct {
+	ID         int64      `json:"id"`
+	Name       string     `json:"name"`
+	Platform   string     `json:"platform"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	LastUsedAt *time.Time `json:"lastUsedAt"`
+}
+
+func toDeviceJSON(p store.AppPassword) deviceJSON {
+	return deviceJSON{ID: p.ID, Name: p.Name, Platform: p.Platform, CreatedAt: p.CreatedAt, LastUsedAt: p.LastUsedAt}
+}
+
+func (s *server) listDevices(w http.ResponseWriter, r *http.Request) {
+	devices, err := s.Queries.ListDevices(r.Context(), currentUser(r).ID)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	out := make([]deviceJSON, len(devices))
+	for i, d := range devices {
+		out[i] = toDeviceJSON(d)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *server) deleteDevice(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	deleted, err := s.Queries.DeleteDevice(r.Context(), store.DeleteDeviceParams{ID: id, UserID: currentUser(r).ID})
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	if deleted == 0 {
+		writeError(w, http.StatusNotFound, "not found")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// origin returns scheme://host of an address a page was opened at, or false for anything else.
+func origin(address string) (string, bool) {
+	u, err := url.Parse(strings.TrimSpace(address))
+	if err != nil || u.Host == "" || u.User != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return "", false
+	}
+	return u.Scheme + "://" + u.Host, true
+}
+
+// startPairing makes the code a phone scans. The address the page was opened at goes into the
+// QR first, as it is the one the user reached the server by, and PUBLIC_URL after it when it
+// differs, so a phone paired at home still has an address away from home.
+func (s *server) startPairing(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Address string `json:"address"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	var addresses []string
+	if a, ok := origin(req.Address); ok {
+		addresses = append(addresses, a)
+	}
+	if a, ok := origin(s.PublicURL); ok && !containsString(addresses, a) {
+		addresses = append(addresses, a)
+	}
+	if len(addresses) == 0 {
+		writeError(w, http.StatusBadRequest, "an address is required")
+		return
+	}
+	code, hash, err := auth.NewPairingCode()
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	expires := time.Now().Add(pairingLifetime)
+	if err := s.Queries.SavePairingCode(r.Context(), store.SavePairingCodeParams{UserID: currentUser(r).ID, CodeHash: hash, ExpiresAt: expires}); err != nil {
+		internalError(w, r, err)
+		return
+	}
+	query := url.Values{"c": {code}, "u": addresses}
+	uri := "magellanica://pair?" + query.Encode()
+	image, err := qrDataURIOf(uri)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, struct {
+		Code      string    `json:"code"`
+		ExpiresAt time.Time `json:"expiresAt"`
+		Addresses []string  `json:"addresses"`
+		URI       string    `json:"uri"`
+		QR        string    `json:"qr"`
+	}{code, expires, addresses, uri, image})
+}
+
+func containsString(list []string, s string) bool {
+	for _, v := range list {
+		if v == s {
+			return true
+		}
+	}
+	return false
+}
+
+func qrDataURIOf(text string) (string, error) {
+	code, err := qr.Encode(text, qr.M, qr.Auto)
+	if err != nil {
+		return "", err
+	}
+	// Four pixels a module with a quiet zone, whatever the length of the text.
+	size := code.Bounds().Dx() * 4
+	scaled, err := barcode.Scale(code, size, size)
+	if err != nil {
+		return "", err
+	}
+	return pngDataURI(scaled)
+}
+
+// pairDevice trades a code for a token. It has no session: the phone has none yet. Wrong codes
+// are counted under one key for the whole server, as the address of a client is not reliable
+// behind a proxy, so guessing is slowed down however many addresses guess.
+func (s *server) pairDevice(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Code     string `json:"code"`
+		Name     string `json:"name"`
+		Platform string `json:"platform"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	name := strings.TrimSpace(req.Name)
+	platform := strings.TrimSpace(req.Platform)
+	if name == "" || utf8.RuneCountInString(name) > maxDeviceNameLen || strings.ContainsFunc(name, unicode.IsControl) ||
+		utf8.RuneCountInString(platform) > maxPlatformLen || strings.ContainsFunc(platform, unicode.IsControl) {
+		writeError(w, http.StatusBadRequest, "a device name is 1 to 64 characters, without control characters")
+		return
+	}
+	if ok, wait := s.pairTries.Allow(pairingKey); !ok {
+		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+		writeError(w, http.StatusTooManyRequests, "too many attempts, try again later")
+		return
+	}
+	hash, valid := auth.HashPairingCode(req.Code)
+	var taken store.TakePairingCodeRow
+	var err error
+	if valid {
+		taken, err = s.Queries.TakePairingCode(r.Context(), hash)
+	}
+	if !valid || errors.Is(err, pgx.ErrNoRows) || err == nil && time.Now().After(taken.ExpiresAt) {
+		s.pairTries.Fail(pairingKey)
+		writeError(w, http.StatusUnauthorized, "the code is wrong or has expired")
+		return
+	}
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	user, err := s.Queries.GetUser(r.Context(), taken.UserID)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	if user.Disabled {
+		writeError(w, http.StatusUnauthorized, "the code is wrong or has expired")
+		return
+	}
+	count, err := s.Queries.CountDevices(r.Context(), user.ID)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	if count >= maxDevices {
+		writeError(w, http.StatusConflict, "a user can have at most 20 paired phones")
+		return
+	}
+	token, tokenHash, err := auth.NewSessionToken()
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	device, err := s.Queries.CreateDevice(r.Context(), store.CreateDeviceParams{UserID: user.ID, Name: name, TokenHash: tokenHash, Platform: platform})
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, struct {
+		Token    string `json:"token"`
+		DeviceID int64  `json:"deviceId"`
+		Login    string `json:"login"`
+	}{token, device.ID, user.Login})
+}
+
+// checkPhotos tells a client which of its files the library already has, by the key an upload
+// is looked up with. A file in the trash or deleted for good is not wanted again: Receive leaves
+// both as they are, so the client skips them too.
+func (s *server) checkPhotos(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Hashes []string `json:"hashes"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if len(req.Hashes) == 0 || len(req.Hashes) > maxCheckHashes {
+		writeError(w, http.StatusBadRequest, "send 1 to 500 hashes")
+		return
+	}
+	hashes := make([][]byte, len(req.Hashes))
+	for i, text := range req.Hashes {
+		raw, err := hex.DecodeString(text)
+		if err != nil || len(raw) != sha256.Size {
+			writeError(w, http.StatusBadRequest, "a hash is 64 hexadecimal characters")
+			return
+		}
+		hashes[i] = raw
+	}
+	rows, err := s.Queries.ListPhotoStatesByHash(r.Context(), store.ListPhotoStatesByHashParams{OwnerID: currentUser(r).ID, Hashes: hashes})
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	states := make(map[string]string, len(rows))
+	for _, row := range rows {
+		state := "present"
+		switch {
+		case row.PurgedAt != nil:
+			state = "purged"
+		case row.DeletedAt != nil:
+			state = "trashed"
+		}
+		states[hex.EncodeToString(row.Sha256)] = state
+	}
+	type result struct {
+		Sha256 string `json:"sha256"`
+		Status string `json:"status"`
+	}
+	out := make([]result, len(req.Hashes))
+	for i, text := range req.Hashes {
+		key := hex.EncodeToString(hashes[i])
+		status, ok := states[key]
+		if !ok {
+			status = "missing"
+		}
+		out[i] = result{text, status}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"results": out})
+}
+
+// receiveFile takes a file as the whole request body, which a background session on a phone can
+// send straight from disk, with no multipart envelope around it. It works as a WebDAV upload
+// does: a photo the owner deleted stays deleted.
+func (s *server) receiveFile(w http.ResponseWriter, r *http.Request) {
+	user := currentUser(r)
+	var event store.RecordActivityParams
+	if s.ActivityLog {
+		event.Action = "upload"
+		event.AccountID = &user.ID
+		rec := &responseRecorder{ResponseWriter: w}
+		w = rec
+		defer s.recordActivity(r, rec, &event)
+	}
+	name := strings.TrimSpace(r.URL.Query().Get("name"))
+	if name == "" || utf8.RuneCountInString(name) > maxFileNameLen || strings.ContainsFunc(name, unicode.IsControl) {
+		writeError(w, http.StatusBadRequest, "name is the file name, 1 to 255 characters")
+		return
+	}
+	var albumID int64
+	if value := r.URL.Query().Get("album"); value != "" {
+		id, err := strconv.ParseInt(value, 10, 64)
+		if err != nil {
+			writeError(w, http.StatusNotFound, "not found")
+			return
+		}
+		if _, ok := s.ownAlbum(w, r, id); !ok {
+			return
+		}
+		albumID = id
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes)
+	res, err := s.Ingest.Receive(r.Context(), user.ID, r.Body, name)
+	if res.MIME != "" {
+		event.MediaType, event.SizeBytes = &res.MIME, &res.Size
+	}
+	if err != nil {
+		uploadError(w, r, err)
+		return
+	}
+	if res.InTrash || res.Purged {
+		state := "trashed"
+		if res.Purged {
+			state = "purged"
+		}
+		event.Outcome = state
+		writeJSON(w, http.StatusOK, map[string]any{"photo": nil, "duplicate": true, "status": state})
+		return
+	}
+	event.Outcome = "accepted"
+	if res.Duplicate {
+		event.Outcome = "duplicate"
+	}
+	event.MediaID = &res.Photo.ID
+	if albumID != 0 {
+		err := s.Queries.AddPhotosToAlbum(r.Context(), store.AddPhotosToAlbumParams{AlbumID: albumID, OwnerID: user.ID, Ids: []int64{res.Photo.ID}})
+		if err != nil {
+			internalError(w, r, err)
+			return
+		}
+	}
+	showLocation, err := s.showLocation(r.Context())
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	status := http.StatusCreated
+	if res.Duplicate {
+		status = http.StatusOK
+	}
+	writeJSON(w, status, map[string]any{"photo": toPhotoJSON(res.Photo, showLocation), "duplicate": res.Duplicate, "status": "present"})
+}

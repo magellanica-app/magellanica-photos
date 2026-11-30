@@ -141,3 +141,48 @@ func HashAppPassword(password string) []byte {
 	sum := sha256.Sum256([]byte(password))
 	return sum[:]
 }
+
+// NewPairingCode returns the code a phone pairs with, in two groups of four characters, and
+// the hash to store. It lives five minutes and works once, so 40 bits are enough.
+func NewPairingCode() (code string, hash []byte, err error) {
+	raw := make([]byte, 8)
+	if _, err := rand.Read(raw); err != nil {
+		return "", nil, err
+	}
+	var b strings.Builder
+	for i, v := range raw {
+		if i == 4 {
+			b.WriteByte('-')
+		}
+		b.WriteByte(appPasswordAlphabet[int(v)%len(appPasswordAlphabet)])
+	}
+	code = b.String()
+	hash, _ = HashPairingCode(code)
+	return code, hash, nil
+}
+
+// HashPairingCode returns the stored form of a code as a person may type it: in any case, with
+// or without the dash and spaces, and with the letters that look like digits taken as digits
+// (the alphabet has no i, l or o). It reports false for text that cannot be a code.
+func HashPairingCode(code string) ([]byte, bool) {
+	var b strings.Builder
+	for _, c := range strings.ToLower(code) {
+		switch c {
+		case '-', ' ':
+			continue
+		case 'i', 'l':
+			c = '1'
+		case 'o':
+			c = '0'
+		}
+		if !strings.ContainsRune(appPasswordAlphabet, c) {
+			return nil, false
+		}
+		b.WriteRune(c)
+	}
+	if b.Len() != 8 {
+		return nil, false
+	}
+	sum := sha256.Sum256([]byte(b.String()))
+	return sum[:], true
+}

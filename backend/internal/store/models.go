@@ -66,6 +66,14 @@ type AppPassword struct {
 	TokenHash  []byte
 	CreatedAt  time.Time
 	LastUsedAt *time.Time
+	Kind       string
+	Platform   string
+}
+
+type DevicePairing struct {
+	UserID    int64
+	CodeHash  []byte
+	ExpiresAt time.Time
 }
 
 type FaceScan struct {

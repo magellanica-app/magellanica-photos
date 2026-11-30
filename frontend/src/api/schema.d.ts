@@ -309,6 +309,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/devices/pair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trade a pairing code for a device token
+         * @description For a phone that scanned the QR code of the profile page. The code works once and for five minutes. Wrong codes are counted for the whole server, and after five the answer is 429 for a while, for right codes too.
+         */
+        post: operations["pairDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the current user's paired phones */
+        get: operations["listDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/devices/pairing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a code for a phone to pair with
+         * @description A new code replaces the user's earlier one. The QR holds the addresses to reach the server at: the one the page was opened at, then PUBLIC_URL if it differs.
+         */
+        post: operations["startDevicePairing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/devices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke a paired phone */
+        delete: operations["deleteDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/photos/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tell which files the library already has
+         * @description By the SHA-256 an upload is looked up with, among the caller's own photos, hidden versions included. A client skips everything but `missing`: an upload of a `trashed` or `purged` file would not bring it back.
+         */
+        post: operations["checkPhotos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/device/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Send a file as the request body
+         * @description For a phone's background upload, which can send only a file from disk. Like a WebDAV upload, it leaves a photo the owner deleted as it is. An unsupported file is 415 and one over the limit 413.
+         */
+        put: operations["receiveFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/webdav-folders": {
         parameters: {
             query?: never;
@@ -2597,6 +2713,37 @@ export interface components {
              */
             lastUsedAt: string | null;
         };
+        Device: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            platform: string;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the phone last called the server, to within a minute
+             */
+            lastUsedAt: string | null;
+        };
+        DevicePairing: {
+            /** @description The code to type, `xxxx-xxxx` */
+            code: string;
+            /** Format: date-time */
+            expiresAt: string;
+            addresses: string[];
+            /** @description What the QR holds, `magellanica://pair?c=<code>&u=<address>` with one `u` for each address */
+            uri: string;
+            /** @description The QR as a `data:image/png;base64,` address */
+            qr: string;
+        };
+        DeviceUpload: {
+            /** @description Null when the owner had deleted the file */
+            photo: components["schemas"]["Photo"] | null;
+            duplicate: boolean;
+            /** @enum {string} */
+            status: "present" | "trashed" | "purged";
+        };
         WebDAVAlbum: {
             /** Format: int64 */
             id: number;
@@ -3194,6 +3341,197 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["Error"];
+        };
+    };
+    pairDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The code as shown, `xxxx-xxxx`; case, the dash and spaces do not matter */
+                    code: string;
+                    /** @description The phone's name, 1 to 64 characters */
+                    name: string;
+                    /** @description The system and its version, up to 32 characters */
+                    platform?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The token, shown only here */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        token: string;
+                        /** Format: int64 */
+                        deviceId: number;
+                        login: string;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            /** @description Too many wrong codes. Retry-After says how many seconds to wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The devices, oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Device"][];
+                };
+            };
+        };
+    };
+    startDevicePairing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The address the page was opened at, such as `window.location.origin` */
+                    address: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The code and its QR */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevicePairing"];
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
+    deleteDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The token no longer works */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    checkPhotos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description 1 to 500 hashes, 64 hexadecimal characters each */
+                    hashes: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description One result for each hash, in the same order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: {
+                            sha256: string;
+                            /** @enum {string} */
+                            status: "present" | "trashed" | "purged" | "missing";
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
+    receiveFile: {
+        parameters: {
+            query: {
+                /** @description The file's name, which also tells TIFF-based RAWs apart */
+                name: string;
+                /** @description An album of the caller's own to add the photo to, a duplicate included. Another's is 404 */
+                album?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The library had the file, or the owner had deleted it (`status` trashed or purged, with no photo) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceUpload"];
+                };
+            };
+            /** @description The file was added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceUpload"];
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            415: components["responses"]["Error"];
         };
     };
     listWebDAVFolders: {

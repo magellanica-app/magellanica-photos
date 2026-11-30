@@ -1,0 +1,415 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/magellanica-app/magellanica-photos/backend/internal/auth"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
+)
+
+// phone is a client with no cookies, which sends a device token as a Bearer header.
+type phone struct {
+	e     *env
+	token string
+}
+
+func (p phone) do(method, path string, body []byte, contentType string) *http.Response {
+	p.e.t.Helper()
+	req, err := http.NewRequest(method, p.e.server.URL+path, bytes.NewReader(body))
+	if err != nil {
+		p.e.t.Fatal(err)
+	}
+	if p.token != "" {
+		req.Header.Set("Authorization", "Bearer "+p.token)
+	}
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		p.e.t.Fatal(err)
+	}
+	p.e.t.Cleanup(func() { res.Body.Close() })
+	return res
+}
+
+func (p phone) get(path string) *http.Response { return p.do(http.MethodGet, path, nil, "") }
+
+func (p phone) json(method, path string, body any) *http.Response {
+	p.e.t.Helper()
+	data, err := json.Marshal(body)
+	if err != nil {
+		p.e.t.Fatal(err)
+	}
+	return p.do(method, path, data, "application/json")
+}
+
+func (p phone) put(path string, data []byte) *http.Response {
+	return p.do(http.MethodPut, path, data, "application/octet-stream")
+}
+
+type pairing struct {
+	Code      string    `json:"code"`
+	ExpiresAt time.Time `json:"expiresAt"`
+	Addresses []string  `json:"addresses"`
+	URI       string    `json:"uri"`
+	QR        string    `json:"qr"`
+}
+
+func startPairing(t *testing.T, b *browser) pairing {
+	t.Helper()
+	res := b.json(http.MethodPost, "/api/v1/me/devices/pairing", map[string]string{"address": "https://photos.home:8443/some/page"})
+	wantStatus(t, res, http.StatusCreated)
+	return decode[pairing](t, res)
+}
+
+// pairPhone pairs a new phone through the whole flow and returns it.
+func pairPhone(t *testing.T, e *env, b *browser, name string) phone {
+	t.Helper()
+	code := startPairing(t, b).Code
+	res := phone{e: e}.json(http.MethodPost, "/api/v1/devices/pair", map[string]string{"code": code, "name": name, "platform": "iOS 18"})
+	wantStatus(t, res, http.StatusCreated)
+	token := decode[struct {
+		Token string `json:"token"`
+	}](t, res).Token
+	if token == "" {
+		t.Fatal("no token")
+	}
+	return phone{e, token}
+}
+
+func TestDevicePairing(t *testing.T) {
+	e := setup(t)
+	e.addUser("anna", auth.RoleUser)
+	e.addUser("boris", auth.RoleUser)
+	anna, boris := e.loggedIn("anna"), e.loggedIn("boris")
+	anon := phone{e: e}
+
+	// The QR needs an address a phone can reach.
+	wantStatus(t, anna.json(http.MethodPost, "/api/v1/me/devices/pairing", map[string]string{"address": "ftp://x"}), http.StatusBadRequest)
+	wantStatus(t, anon.json(http.MethodPost, "/api/v1/me/devices/pairing", map[string]string{"address": "https://x"}), http.StatusUnauthorized)
+
+	first := startPairing(t, anna)
+	if len(first.Code) != 9 || first.Code[4] != '-' || !strings.HasPrefix(first.QR, "data:image/png;base64,") {
+		t.Fatalf("pairing = %+v", first)
+	}
+	if len(first.Addresses) != 1 || first.Addresses[0] != "https://photos.home:8443" {
+		t.Errorf("addresses = %v", first.Addresses)
+	}
+	uri, err := url.Parse(first.URI)
+	if err != nil || uri.Scheme != "magellanica" || uri.Host != "pair" || uri.Query().Get("c") != first.Code || uri.Query().Get("u") != "https://photos.home:8443" {
+		t.Errorf("uri = %q", first.URI)
+	}
+	if d := time.Until(first.ExpiresAt); d < 4*time.Minute || d > 5*time.Minute+time.Second {
+		t.Errorf("the code lives %v", d)
+	}
+
+	// A new code replaces the old one.
+	second := startPairing(t, anna)
+	wantStatus(t, anon.json(http.MethodPost, "/api/v1/devices/pair", map[string]string{"code": first.Code, "name": "Old"}), http.StatusUnauthorized)
+
+	// A name is required before the code is used up.
+	wantStatus(t, anon.json(http.MethodPost, "/api/v1/devices/pair", map[string]string{"code": second.Code, "name": " "}), http.StatusBadRequest)
+
+	// A code typed in capitals and without the dash works, once.
+	typed := strings.ToUpper(strings.ReplaceAll(second.Code, "-", " "))
+	res := anon.json(http.MethodPost, "/api/v1/devices/pair", map[string]string{"code": typed, "name": "Anna's iPhone", "platform": "iOS 18"})
+	wantStatus(t, res, http.StatusCreated)
+	paired := decode[struct {
+		Token    string `json:"token"`
+		DeviceID int64  `json:"deviceId"`
+		Login    string `json:"login"`
+	}](t, res)
+	if paired.Login != "anna" || paired.Token == "" {
+		t.Fatalf("paired = %+v", paired)
+	}
+	wantStatus(t, anon.json(http.MethodPost, "/api/v1/devices/pair", map[string]string{"code": second.Code, "name": "Again"}), http.StatusUnauthorized)
+
+	// The token is not stored.
+	var plain int
+	if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM app_passwords WHERE token_hash = $1`, []byte(paired.Token)).Scan(&plain); err != nil || plain != 0 {
+		t.Errorf("the token is stored as it is: %d, %v", plain, err)
+	}
+
+	// It signs in as anna on the routes a phone may use, with no cookie.
+	iphone := phone{e, paired.Token}
+	res = iphone.get("/api/v1/me")
+	wantStatus(t, res, http.StatusOK)
+	if got := decode[struct {
+		Login string `json:"login"`
+	}](t, res); got.Login != "anna" {
+		t.Errorf("login = %q", got.Login)
+	}
+	wantStatus(t, iphone.get("/api/v1/albums"), http.StatusOK)
+	wantStatus(t, iphone.json(http.MethodPost, "/api/v1/albums", map[string]string{"name": "From phone"}), http.StatusCreated)
+
+	// Nothing else: a stolen phone adds photos and cannot change the account or delete.
+	outside := []struct{ method, path string }{
+		{http.MethodGet, "/api/v1/photos"},
+		{http.MethodPost, "/api/v1/photos/trash"},
+		{http.MethodPost, "/api/v1/photos/purge"},
+		{http.MethodPatch, "/api/v1/me"},
+		{http.MethodPost, "/api/v1/me/password"},
+		{http.MethodPost, "/api/v1/me/app-passwords"},
+		{http.MethodGet, "/api/v1/me/devices"},
+		{http.MethodPost, "/api/v1/me/devices/pairing"},
+		{http.MethodDelete, "/api/v1/me/devices/" + itoa(paired.DeviceID)},
+		{http.MethodGet, "/api/v1/users"},
+	}
+	for _, c := range outside {
+		wantStatus(t, iphone.do(c.method, c.path, []byte("{}"), "application/json"), http.StatusUnauthorized)
+	}
+	// A wrong token is refused even where a cookie would have been accepted.
+	wrong := phone{e, "nonsense"}
+	wantStatus(t, wrong.get("/api/v1/me"), http.StatusUnauthorized)
+	req, _ := http.NewRequest(http.MethodGet, e.server.URL+"/api/v1/me", nil)
+	req.Header.Set("Authorization", "Bearer nonsense")
+	if res, err := anna.client.Do(req); err != nil || res.StatusCode != http.StatusUnauthorized {
+		t.Errorf("a wrong token with a good cookie: %v, %v", res, err)
+	}
+
+	// Devices are listed and revoked by their owner only, and use is recorded.
+	res = anna.get("/api/v1/me/devices")
+	wantStatus(t, res, http.StatusOK)
+	listed := decode[[]deviceJSON](t, res)
+	if len(listed) != 1 || listed[0].Name != "Anna's iPhone" || listed[0].Platform != "iOS 18" || listed[0].LastUsedAt == nil {
+		t.Fatalf("listed = %+v", listed)
+	}
+	if got := decode[[]deviceJSON](t, boris.get("/api/v1/me/devices")); len(got) != 0 {
+		t.Errorf("boris sees anna's devices: %v", got)
+	}
+	wantStatus(t, boris.json(http.MethodDelete, "/api/v1/me/devices/"+itoa(paired.DeviceID), nil), http.StatusNotFound)
+
+	// A device is not a WebDAV password, nor the other way round, and neither shows in the other list.
+	if _, err := e.queries.GetAppPasswordUser(context.Background(), auth.HashSessionToken(paired.Token)); err == nil {
+		t.Error("a device token works over WebDAV")
+	}
+	if got := decode[[]map[string]any](t, anna.get("/api/v1/me/app-passwords")); len(got) != 0 {
+		t.Errorf("a device is listed as an app password: %v", got)
+	}
+	appPassword := decode[struct {
+		ID       int64  `json:"id"`
+		Password string `json:"password"`
+	}](t, anna.json(http.MethodPost, "/api/v1/me/app-passwords", map[string]string{"name": "Sync"}))
+	wantStatus(t, phone{e, appPassword.Password}.get("/api/v1/me"), http.StatusUnauthorized)
+	wantStatus(t, anna.json(http.MethodDelete, "/api/v1/me/app-passwords/"+itoa(paired.DeviceID), nil), http.StatusNotFound)
+	wantStatus(t, anna.json(http.MethodDelete, "/api/v1/me/devices/"+itoa(appPassword.ID), nil), http.StatusNotFound)
+
+	wantStatus(t, anna.json(http.MethodDelete, "/api/v1/me/devices/"+itoa(paired.DeviceID), nil), http.StatusNoContent)
+	wantStatus(t, iphone.get("/api/v1/me"), http.StatusUnauthorized)
+}
+
+func TestDevicePairingExpiresAndStopsForDisabledUsers(t *testing.T) {
+	e := setup(t)
+	user := e.addUser("anna", auth.RoleUser)
+	anna := e.loggedIn("anna")
+	anon := phone{e: e}
+
+	code := startPairing(t, anna).Code
+	if _, err := e.pool.Exec(context.Background(), `UPDATE device_pairings SET expires_at = now() - interval '1 second'`); err != nil {
+		t.Fatal(err)
+	}
+	wantStatus(t, anon.json(http.MethodPost, "/api/v1/devices/pair", map[string]string{"code": code, "name": "Late"}), http.StatusUnauthorized)
+
+	iphone := pairPhone(t, e, anna, "iPhone")
+	wantStatus(t, iphone.get("/api/v1/me"), http.StatusOK)
+	if _, err := e.pool.Exec(context.Background(), `UPDATE users SET disabled = true WHERE id = $1`, user.ID); err != nil {
+		t.Fatal(err)
+	}
+	wantStatus(t, iphone.get("/api/v1/me"), http.StatusUnauthorized)
+
+	// A disabled user's code gives nothing either.
+	if _, err := e.pool.Exec(context.Background(), `UPDATE users SET disabled = false WHERE id = $1`, user.ID); err != nil {
+		t.Fatal(err)
+	}
+	code = startPairing(t, anna).Code
+	if _, err := e.pool.Exec(context.Background(), `UPDATE users SET disabled = true WHERE id = $1`, user.ID); err != nil {
+		t.Fatal(err)
+	}
+	wantStatus(t, anon.json(http.MethodPost, "/api/v1/devices/pair", map[string]string{"code": code, "name": "Late"}), http.StatusUnauthorized)
+}
+
+func TestDevicePairingLimits(t *testing.T) {
+	e := setup(t)
+	user := e.addUser("anna", auth.RoleUser)
+	anna := e.loggedIn("anna")
+	anon := phone{e: e}
+
+	// At most 20 phones.
+	for i := 0; i < maxDevices; i++ {
+		_, hash, err := auth.NewSessionToken()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.queries.CreateDevice(context.Background(), store.CreateDeviceParams{UserID: user.ID, Name: "d", TokenHash: hash}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	code := startPairing(t, anna).Code
+	wantStatus(t, anon.json(http.MethodPost, "/api/v1/devices/pair", map[string]string{"code": code, "name": "21st"}), http.StatusConflict)
+
+	// Wrong codes are slowed down for the whole server, a right one included once the limit is hit.
+	good := startPairing(t, anna).Code
+	for i := 0; i < 5; i++ {
+		wantStatus(t, anon.json(http.MethodPost, "/api/v1/devices/pair", map[string]string{"code": "0000-0000", "name": "Guess"}), http.StatusUnauthorized)
+	}
+	res := anon.json(http.MethodPost, "/api/v1/devices/pair", map[string]string{"code": good, "name": "Late"})
+	wantStatus(t, res, http.StatusTooManyRequests)
+	if res.Header.Get("Retry-After") == "" {
+		t.Error("no Retry-After")
+	}
+	// Malformed codes count as wrong ones and never reach the database.
+	wantStatus(t, anon.json(http.MethodPost, "/api/v1/devices/pair", map[string]string{"code": "short", "name": "x"}), http.StatusTooManyRequests)
+}
+
+func TestCheckPhotos(t *testing.T) {
+	e := setup(t)
+	e.addUser("anna", auth.RoleUser)
+	e.addUser("boris", auth.RoleUser)
+	anna, boris := e.loggedIn("anna"), e.loggedIn("boris")
+	iphone := pairPhone(t, e, anna, "iPhone")
+
+	hashOf := func(fixture string) string {
+		data, err := os.ReadFile(filepath.Join("..", "media", "testdata", fixture))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(data)
+		return hex.EncodeToString(sum[:])
+	}
+	present := anna.addPhoto("landscape.jpg")
+	trashed := anna.addPhoto("landscape.png")
+	purged := anna.addPhoto("landscape.webp")
+	boris.addPhoto("landscape.heic")
+	_ = present
+	wantStatus(t, anna.json(http.MethodPost, "/api/v1/photos/trash", ids(trashed, purged)), http.StatusNoContent)
+	wantStatus(t, anna.json(http.MethodPost, "/api/v1/photos/purge", ids(purged)), http.StatusNoContent)
+
+	unknown := strings.Repeat("ab", 32)
+	asked := []string{hashOf("landscape.jpg"), hashOf("landscape.png"), hashOf("landscape.webp"), hashOf("landscape.heic"), unknown}
+	res := iphone.json(http.MethodPost, "/api/v1/photos/check", map[string]any{"hashes": asked})
+	wantStatus(t, res, http.StatusOK)
+	got := decode[struct {
+		Results []struct {
+			Sha256 string `json:"sha256"`
+			Status string `json:"status"`
+		} `json:"results"`
+	}](t, res).Results
+	// The answer follows the order of the question. Boris's photo is not anna's.
+	want := []string{"present", "trashed", "purged", "missing", "missing"}
+	if len(got) != len(want) {
+		t.Fatalf("results = %+v", got)
+	}
+	for i, w := range want {
+		if got[i].Sha256 != asked[i] || got[i].Status != w {
+			t.Errorf("result %d = %+v, want %s", i, got[i], w)
+		}
+	}
+
+	wantStatus(t, iphone.json(http.MethodPost, "/api/v1/photos/check", map[string]any{"hashes": []string{}}), http.StatusBadRequest)
+	wantStatus(t, iphone.json(http.MethodPost, "/api/v1/photos/check", map[string]any{"hashes": []string{"xyz"}}), http.StatusBadRequest)
+	wantStatus(t, iphone.json(http.MethodPost, "/api/v1/photos/check", map[string]any{"hashes": make([]string, maxCheckHashes+1)}), http.StatusBadRequest)
+	wantStatus(t, phone{e: e}.json(http.MethodPost, "/api/v1/photos/check", map[string]any{"hashes": asked}), http.StatusUnauthorized)
+	// A browser asks the same.
+	wantStatus(t, anna.json(http.MethodPost, "/api/v1/photos/check", map[string]any{"hashes": asked}), http.StatusOK)
+}
+
+func TestDeviceUpload(t *testing.T) {
+	e := setup(t)
+	e.addUser("anna", auth.RoleUser)
+	e.addUser("boris", auth.RoleUser)
+	anna, boris := e.loggedIn("anna"), e.loggedIn("boris")
+	iphone := pairPhone(t, e, anna, "iPhone")
+	read := func(fixture string) []byte {
+		data, err := os.ReadFile(filepath.Join("..", "media", "testdata", fixture))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	landscape := read("landscape.jpg")
+
+	wantStatus(t, phone{e: e}.put("/api/v1/device/files?name=a.jpg", landscape), http.StatusUnauthorized)
+	wantStatus(t, iphone.put("/api/v1/device/files", landscape), http.StatusBadRequest)
+	wantStatus(t, iphone.put("/api/v1/device/files?name=notes.txt", []byte("hello")), http.StatusUnsupportedMediaType)
+
+	// The whole body is the file, with no multipart envelope.
+	trip := anna.newAlbum(t, "Trip")
+	res := iphone.put("/api/v1/device/files?name=IMG_0001.JPG&album="+itoa(trip), landscape)
+	wantStatus(t, res, http.StatusCreated)
+	got := decode[struct {
+		Photo     photoJSON `json:"photo"`
+		Duplicate bool      `json:"duplicate"`
+		Status    string    `json:"status"`
+	}](t, res)
+	if got.Duplicate || got.Status != "present" || got.Photo.Name != "IMG_0001.JPG" {
+		t.Fatalf("got = %+v", got)
+	}
+	markReady(t, e, got.Photo.ID)
+	wantIDs(t, anna.photoIDs("/api/v1/photos?album="+itoa(trip)), got.Photo.ID)
+
+	// Sending it again, as a retried background upload does, is answered as a duplicate.
+	res = iphone.put("/api/v1/device/files?name=IMG_0001.JPG", landscape)
+	wantStatus(t, res, http.StatusOK)
+	if again := decode[struct {
+		Photo     photoJSON `json:"photo"`
+		Duplicate bool      `json:"duplicate"`
+	}](t, res); !again.Duplicate || again.Photo.ID != got.Photo.ID {
+		t.Errorf("again = %+v", again)
+	}
+
+	// Someone else's album refuses the file before a photo is made of it.
+	boristrip := boris.newAlbum(t, "Boris")
+	wantStatus(t, iphone.put("/api/v1/device/files?name=b.png&album="+itoa(boristrip), read("landscape.png")), http.StatusNotFound)
+	wantStatus(t, iphone.put("/api/v1/device/files?name=b.png&album=x", read("landscape.png")), http.StatusNotFound)
+	wantIDs(t, boris.photoIDs("/api/v1/photos"))
+	var count int
+	if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM photos`).Scan(&count); err != nil || count != 1 {
+		t.Errorf("%d photos after refused uploads, err = %v", count, err)
+	}
+
+	// A photo the owner moved to the trash or deleted stays where it is: a phone that sends its
+	// camera roll again is no sign the owner wants it back.
+	wantStatus(t, anna.json(http.MethodPost, "/api/v1/photos/trash", ids(got.Photo.ID)), http.StatusNoContent)
+	res = iphone.put("/api/v1/device/files?name=IMG_0001.JPG&album="+itoa(trip), landscape)
+	wantStatus(t, res, http.StatusOK)
+	skipped := decode[struct {
+		Photo  *photoJSON `json:"photo"`
+		Status string     `json:"status"`
+	}](t, res)
+	if skipped.Photo != nil || skipped.Status != "trashed" {
+		t.Errorf("skipped = %+v", skipped)
+	}
+	wantIDs(t, anna.photoIDs("/api/v1/photos/trash"), got.Photo.ID)
+	wantStatus(t, anna.json(http.MethodPost, "/api/v1/photos/purge", ids(got.Photo.ID)), http.StatusNoContent)
+	res = iphone.put("/api/v1/device/files?name=IMG_0001.JPG", landscape)
+	wantStatus(t, res, http.StatusOK)
+	if purged := decode[struct {
+		Status string `json:"status"`
+	}](t, res); purged.Status != "purged" {
+		t.Errorf("status = %q", purged.Status)
+	}
+
+	// The browser may use the route too,.
+	wantStatus(t, anna.do(newPut(t, e, "/api/v1/device/files?name=b.png", read("landscape.png"))), http.StatusCreated)
+}
+
+func newPut(t *testing.T, e *env, path string, data []byte) *http.Request {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodPut, e.server.URL+path, bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return req
+}

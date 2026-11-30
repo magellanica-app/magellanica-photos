@@ -1,0 +1,34 @@
+-- name: CreateDevice :one
+INSERT INTO app_passwords (user_id, name, token_hash, kind, platform)
+VALUES (@user_id, @name, @token_hash, 'device', @platform)
+RETURNING *;
+
+-- name: ListDevices :many
+SELECT * FROM app_passwords WHERE user_id = @user_id AND kind = 'device' ORDER BY created_at, id;
+
+-- name: CountDevices :one
+SELECT count(*) FROM app_passwords WHERE user_id = @user_id AND kind = 'device';
+
+-- name: DeleteDevice :execrows
+DELETE FROM app_passwords WHERE id = @id AND user_id = @user_id AND kind = 'device';
+
+-- name: GetDeviceUser :one
+SELECT sqlc.embed(u), p.id AS device_id, p.last_used_at
+FROM app_passwords p
+JOIN users u ON u.id = p.user_id
+WHERE p.token_hash = @token_hash AND p.kind = 'device' AND NOT u.disabled;
+
+-- name: SavePairingCode :exec
+INSERT INTO device_pairings (user_id, code_hash, expires_at)
+VALUES (@user_id, @code_hash, @expires_at)
+ON CONFLICT (user_id) DO UPDATE SET code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at;
+
+-- name: TakePairingCode :one
+-- A code works once: the row goes with its use. An expired code is removed too, but gives nothing.
+DELETE FROM device_pairings
+WHERE code_hash = @code_hash
+RETURNING user_id, expires_at;
+
+-- name: ListPhotoStatesByHash :many
+-- What an upload of each file would meet, by the same key ingest looks it up with.
+SELECT sha256, deleted_at, purged_at FROM photos WHERE owner_id = @owner_id AND sha256 = ANY(@hashes::bytea[]);

@@ -11,7 +11,7 @@ import (
 )
 
 const countAppPasswords = `-- name: CountAppPasswords :one
-SELECT count(*) FROM app_passwords WHERE user_id = $1
+SELECT count(*) FROM app_passwords WHERE user_id = $1 AND kind = 'webdav'
 `
 
 func (q *Queries) CountAppPasswords(ctx context.Context, userID int64) (int64, error) {
@@ -33,7 +33,7 @@ func (q *Queries) CountWebDAVAlbums(ctx context.Context, userID int64) (int64, e
 }
 
 const createAppPassword = `-- name: CreateAppPassword :one
-INSERT INTO app_passwords (user_id, name, token_hash) VALUES ($1, $2, $3) RETURNING id, user_id, name, token_hash, created_at, last_used_at
+INSERT INTO app_passwords (user_id, name, token_hash) VALUES ($1, $2, $3) RETURNING id, user_id, name, token_hash, created_at, last_used_at, kind, platform
 `
 
 type CreateAppPasswordParams struct {
@@ -52,6 +52,8 @@ func (q *Queries) CreateAppPassword(ctx context.Context, arg CreateAppPasswordPa
 		&i.TokenHash,
 		&i.CreatedAt,
 		&i.LastUsedAt,
+		&i.Kind,
+		&i.Platform,
 	)
 	return i, err
 }
@@ -111,7 +113,7 @@ func (q *Queries) CreateWebDAVDir(ctx context.Context, arg CreateWebDAVDirParams
 }
 
 const deleteAppPassword = `-- name: DeleteAppPassword :execrows
-DELETE FROM app_passwords WHERE id = $1 AND user_id = $2
+DELETE FROM app_passwords WHERE id = $1 AND user_id = $2 AND kind = 'webdav'
 `
 
 type DeleteAppPasswordParams struct {
@@ -189,7 +191,7 @@ const getAppPasswordUser = `-- name: GetAppPasswordUser :one
 SELECT u.id, u.login, u.password_hash, u.role, u.disabled, u.created_at, u.shared_includes_albums, u.viewer_shows_originals, u.viewer_hidden_fields, u.navigation_hidden_on_phones, u.grid_squares, u.timeline_includes_shared, u.language, u.grid_size, u.email, u.totp_secret, u.totp_enabled, u.totp_last_step, p.id AS app_password_id, p.last_used_at
 FROM app_passwords p
 JOIN users u ON u.id = p.user_id
-WHERE p.token_hash = $1 AND NOT u.disabled
+WHERE p.token_hash = $1 AND p.kind = 'webdav' AND NOT u.disabled
 `
 
 type GetAppPasswordUserRow struct {
@@ -306,7 +308,7 @@ func (q *Queries) GetWebDAVPhoto(ctx context.Context, arg GetWebDAVPhotoParams) 
 }
 
 const listAppPasswords = `-- name: ListAppPasswords :many
-SELECT id, user_id, name, token_hash, created_at, last_used_at FROM app_passwords WHERE user_id = $1 ORDER BY created_at, id
+SELECT id, user_id, name, token_hash, created_at, last_used_at, kind, platform FROM app_passwords WHERE user_id = $1 AND kind = 'webdav' ORDER BY created_at, id
 `
 
 func (q *Queries) ListAppPasswords(ctx context.Context, userID int64) ([]AppPassword, error) {
@@ -325,6 +327,8 @@ func (q *Queries) ListAppPasswords(ctx context.Context, userID int64) ([]AppPass
 			&i.TokenHash,
 			&i.CreatedAt,
 			&i.LastUsedAt,
+			&i.Kind,
+			&i.Platform,
 		); err != nil {
 			return nil, err
 		}

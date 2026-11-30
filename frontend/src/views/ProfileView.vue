@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   api,
   type AppPassword,
+  type Device,
   type GridSize,
   type Identity,
   type Language,
@@ -16,6 +17,7 @@ import {
 import AppFormGroup from '../components/AppFormGroup.vue'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import AppPasswordDialog from '../components/AppPasswordDialog.vue'
+import PairPhoneDialog from '../components/PairPhoneDialog.vue'
 import ChangePasswordDialog from '../components/ChangePasswordDialog.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import CopyField from '../components/CopyField.vue'
@@ -106,6 +108,41 @@ async function revoke() {
   }
   appPasswords.value = appPasswords.value.filter((p) => p.id !== password.id)
   notices.notify(t('profile.revoked', { name: password.name }))
+}
+
+const devices = ref<Device[]>([])
+const devicesLoaded = ref(false)
+const pairDialog = ref(false)
+const disconnectOpen = ref(false)
+const disconnecting = ref<Device>()
+
+async function loadDevices() {
+  const { data } = await api.GET('/me/devices')
+  if (!data) {
+    error.value = t('profile.phonesFailed')
+    return
+  }
+  devices.value = data
+  devicesLoaded.value = true
+}
+
+function startDisconnect(device: Device) {
+  disconnecting.value = device
+  disconnectOpen.value = true
+}
+
+async function disconnect() {
+  const device = disconnecting.value
+  if (!device) {
+    return
+  }
+  const { error: failure } = await api.DELETE('/me/devices/{id}', { params: { path: { id: device.id } } })
+  if (failure) {
+    error.value = apiError(failure)
+    return
+  }
+  devices.value = devices.value.filter((d) => d.id !== device.id)
+  notices.notify(t('profile.revokedPhone', { name: device.name }))
 }
 
 const folderAlbums = ref<WebDAVAlbum[]>([])
@@ -240,6 +277,7 @@ onMounted(() => {
   void loadTwoFactor()
   showLinkOutcome()
   void loadAppPasswords()
+  void loadDevices()
   void loadFolderAlbums()
   void loadIdentities()
 })
@@ -426,6 +464,44 @@ onMounted(() => {
           @confirm="unlinkIdentity"
         />
       </template>
+
+      <h2 class="mb-2">{{ t('profile.phones') }}</h2>
+      <div class="text-medium-emphasis mb-4">
+        {{ t('profile.phonesHint') }}
+      </div>
+      <v-table v-if="devices.length > 0" class="mb-4">
+        <thead>
+          <tr>
+            <th>{{ t('profile.device') }}</th>
+            <th>{{ t('profile.created') }}</th>
+            <th>{{ t('profile.lastUsed') }}</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="device in devices" :key="device.id">
+            <td>
+              {{ device.name }}
+              <div v-if="device.platform" class="text-caption text-medium-emphasis">{{ device.platform }}</div>
+            </td>
+            <td>{{ formatDate(device.createdAt) }}</td>
+            <td>{{ formatUsed(device.lastUsedAt) }}</td>
+            <td class="text-right">
+              <v-btn icon="fa-trash-can" size="small" variant="text" :aria-label="t('profile.revokePhone', { name: device.name })" @click="startDisconnect(device)" />
+            </td>
+          </tr>
+        </tbody>
+      </v-table>
+      <div v-else-if="devicesLoaded" class="text-medium-emphasis mb-4">{{ t('profile.noPhones') }}</div>
+      <v-btn prepend-icon="fa-mobile-screen" variant="tonal" :text="t('profile.connectPhone')" class="mb-6" @click="pairDialog = true" />
+      <PairPhoneDialog v-model="pairDialog" @closed="loadDevices" />
+      <ConfirmDialog
+        v-model="disconnectOpen"
+        :title="t('profile.revokePhoneTitle')"
+        :text="t('profile.revokePhoneText', { name: disconnecting?.name })"
+        :action="t('profile.revokePhoneAction')"
+        @confirm="disconnect"
+      />
 
       <h2 class="mb-2">{{ t('profile.webdav') }}</h2>
       <div class="text-medium-emphasis mb-4">
