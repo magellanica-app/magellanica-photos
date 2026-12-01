@@ -156,7 +156,10 @@ func TestDevicePairing(t *testing.T) {
 
 	// Nothing else: a stolen phone adds photos and cannot change the account or delete.
 	outside := []struct{ method, path string }{
-		{http.MethodGet, "/api/v1/photos"},
+		{http.MethodPatch, "/api/v1/photos/1"},
+		{http.MethodPost, "/api/v1/photos/1/rotate"},
+		{http.MethodPost, "/api/v1/photos/sharing"},
+		{http.MethodDelete, "/api/v1/albums/1"},
 		{http.MethodPost, "/api/v1/photos/trash"},
 		{http.MethodPost, "/api/v1/photos/purge"},
 		{http.MethodPatch, "/api/v1/me"},
@@ -412,4 +415,85 @@ func newPut(t *testing.T, e *env, path string, data []byte) *http.Request {
 		t.Fatal(err)
 	}
 	return req
+}
+
+// A paired phone reads the library as its owner does, through the same visibility rules, and
+// changes nothing.
+func TestDeviceReads(t *testing.T) {
+	e := setup(t)
+	e.addUser("anna", auth.RoleUser)
+	boris := e.addUser("boris", auth.RoleUser)
+	anna, borisBrowser := e.loggedIn("anna"), e.loggedIn("boris")
+	annaPhone := pairPhone(t, e, anna, "Anna's iPhone")
+	borisPhone := pairPhone(t, e, borisBrowser, "Boris's iPhone")
+
+	photo := anna.addPhoto("landscape.png")
+	markReady(t, e, photo)
+	path := "/api/v1/photos/" + itoa(photo)
+
+	// The owner's phone gets the lists, the photo, its previews and its original.
+	listed := func(p phone, list string) []int64 {
+		t.Helper()
+		res := p.get(list)
+		wantStatus(t, res, http.StatusOK)
+		items := decode[page](t, res).Items
+		out := make([]int64, len(items))
+		for i, item := range items {
+			out[i] = item.ID
+		}
+		return out
+	}
+	wantIDs(t, listed(annaPhone, "/api/v1/photos"), photo)
+	wantStatus(t, annaPhone.get("/api/v1/photos/months?tz=UTC"), http.StatusOK)
+	for _, suffix := range []string{"", "/previews/grid", "/previews/viewer", "/original"} {
+		wantStatus(t, annaPhone.get(path+suffix), http.StatusOK)
+	}
+	res := annaPhone.get(path)
+	if got := decode[photoJSON](t, res); got.ID != photo {
+		t.Errorf("photo = %+v", got)
+	}
+
+	// Another user's phone sees nothing of it until it is shared, and then only as boris would.
+	wantIDs(t, listed(borisPhone, "/api/v1/photos"))
+	wantIDs(t, listed(borisPhone, "/api/v1/photos/shared"))
+	for _, suffix := range []string{"", "/previews/grid", "/original"} {
+		wantStatus(t, borisPhone.get(path+suffix), http.StatusNotFound)
+	}
+	sharePhoto(t, anna, photo, map[string]any{"add": []int64{boris.ID}})
+	wantIDs(t, listed(borisPhone, "/api/v1/photos/shared"), photo)
+	for _, suffix := range []string{"", "/previews/grid", "/original"} {
+		wantStatus(t, borisPhone.get(path+suffix), http.StatusOK)
+	}
+	album := anna.newAlbum(t, "Trip", photo)
+	wantStatus(t, borisPhone.get("/api/v1/albums/"+itoa(album)), http.StatusNotFound)
+	shareAlbum(t, anna, album, map[string]any{"add": []int64{boris.ID}})
+	wantStatus(t, borisPhone.get("/api/v1/albums/"+itoa(album)), http.StatusOK)
+	wantStatus(t, annaPhone.get("/api/v1/albums/"+itoa(album)), http.StatusOK)
+
+	// A phone cannot change what it reads: the routes beside the reads stay cookie-only.
+	for _, c := range []struct{ method, path string }{
+		{http.MethodPatch, path},
+		{http.MethodPost, path + "/rotate"},
+		{http.MethodPost, path + "/copy"},
+		{http.MethodGet, path + "/sharing"},
+		{http.MethodGet, path + "/tags"},
+		{http.MethodGet, "/api/v1/photos/trash"},
+		{http.MethodGet, "/api/v1/photos/events"},
+		{http.MethodGet, "/api/v1/albums/" + itoa(album) + "/sharing"},
+		{http.MethodPost, "/api/v1/photos/trash"},
+	} {
+		wantStatus(t, annaPhone.do(c.method, c.path, []byte("{}"), "application/json"), http.StatusUnauthorized)
+	}
+
+	// A photo in the trash leaves the phone's list, and the phone sees the photo itself as the
+	// owner's browser does. A revoked phone reads nothing.
+	wantStatus(t, anna.json(http.MethodPost, "/api/v1/photos/trash", ids(photo)), http.StatusNoContent)
+	wantIDs(t, listed(annaPhone, "/api/v1/photos"))
+	if got, want := annaPhone.get(path).StatusCode, anna.get(path).StatusCode; got != want {
+		t.Errorf("a trashed photo: phone %d, browser %d", got, want)
+	}
+	devices := decode[[]deviceJSON](t, anna.get("/api/v1/me/devices"))
+	wantStatus(t, anna.json(http.MethodDelete, "/api/v1/me/devices/"+itoa(devices[0].ID), nil), http.StatusNoContent)
+	wantStatus(t, annaPhone.get("/api/v1/photos"), http.StatusUnauthorized)
+	wantStatus(t, annaPhone.get(path+"/original"), http.StatusUnauthorized)
 }

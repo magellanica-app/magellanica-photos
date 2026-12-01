@@ -4,7 +4,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
-- Connect a phone: the profile has a Phones section with a QR code and a one-time code that pair an API client with the account. The client gets a device token, listed in the profile and revoked there. A token can upload photos (`PUT /api/v1/device/files`, the file as the body), ask whether files are already in the library (`POST /api/v1/photos/check`), and list or create albums, but cannot delete photos or change the account. One migration runs forward only on the first start.
+- Connect a phone: the profile has a Phones section with a QR code and a one-time code that pair an API client with the account. The client gets a device token, listed in the profile and revoked there. A token can upload photos (`PUT /api/v1/device/files`, the file as the body), ask whether files are already in the library (`POST /api/v1/photos/check`), and list or create albums, and read the library (the lists, photos, previews and originals the account can see), but cannot change or delete photos or change the account. One migration runs forward only on the first start.
 
 ## 0.5.0 - 2026-11-29
 

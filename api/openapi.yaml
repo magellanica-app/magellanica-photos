@@ -827,6 +827,9 @@ paths:
   /photos:
     get:
       operationId: listPhotos
+      security:
+        - session: []
+        - device: []
       summary: List the current user's photos, newest first
       description: With `withShared`, the list also holds other users' photos that the current user can see, which the user cannot change
       parameters:
@@ -1110,6 +1113,9 @@ paths:
   /photos/months:
     get:
       operationId: countPhotoMonths
+      security:
+        - session: []
+        - device: []
       summary: Count the photos of listPhotos by month
       description: Takes the filters of listPhotos. The timeline lays out months it has not loaded yet from these counts.
       parameters:
@@ -1499,6 +1505,9 @@ paths:
   /photos/shared:
     get:
       operationId: listSharedPhotos
+      security:
+        - session: []
+        - device: []
       summary: List other users' photos shared with the current user
       description: Photos shared by login or visible to all users. Photos of shared albums are included if the user's `sharedIncludesAlbums` setting is on.
       parameters:
@@ -1536,6 +1545,9 @@ paths:
   /photos/shared/months:
     get:
       operationId: countSharedMonths
+      security:
+        - session: []
+        - device: []
       summary: Count the photos of listSharedPhotos by month
       parameters:
         - name: tz
@@ -1657,6 +1669,9 @@ paths:
   /photos/{id}:
     get:
       operationId: getPhoto
+      security:
+        - session: []
+        - device: []
       summary: Get a photo the current user may see
       parameters:
         - $ref: "#/components/parameters/Id"
@@ -1764,6 +1779,9 @@ paths:
   /photos/{id}/previews/{kind}:
     get:
       operationId: getPreview
+      security:
+        - session: []
+        - device: []
       summary: Get a preview without metadata
       parameters:
         - $ref: "#/components/parameters/Id"
@@ -1786,6 +1804,9 @@ paths:
   /photos/{id}/original:
     get:
       operationId: getOriginal
+      security:
+        - session: []
+        - device: []
       summary: Download the original file
       parameters:
         - $ref: "#/components/parameters/Id"
@@ -1806,6 +1827,9 @@ paths:
   /photos/{id}/video:
     get:
       operationId: getVideo
+      security:
+        - session: []
+        - device: []
       summary: Play the original of a video
       description: Serves the original inline as video/mp4, for a video element, with range requests. QuickTime files are sent as MP4 too, as some browsers refuse video/quicktime
       parameters:
@@ -1825,6 +1849,9 @@ paths:
   /photos/{id}/motion:
     get:
       operationId: getMotion
+      security:
+        - session: []
+        - device: []
       summary: The video of a motion photo or a Live Photo
       description: Extracted from a motion photo during processing, or the original of the video of a Live Photo. Cached like a preview, so add the preview version to the address
       parameters:
@@ -1842,6 +1869,9 @@ paths:
   /photos/{id}/copy:
     get:
       operationId: getVideoCopy
+      security:
+        - session: []
+        - device: []
       summary: The H.264 copy of a video, or of the motion of a photo
       description: Exists when the item's videoCopy is ready. The shorter side is at most 1080 and HDR is tone mapped to SDR. Supports range requests
       parameters:
@@ -2033,6 +2063,9 @@ paths:
   /albums/shared:
     get:
       operationId: listSharedAlbums
+      security:
+        - session: []
+        - device: []
       summary: List other users' albums shared with the current user
       responses:
         "200":
@@ -2048,6 +2081,9 @@ paths:
       - $ref: "#/components/parameters/Id"
     get:
       operationId: getAlbum
+      security:
+        - session: []
+        - device: []
       summary: Get an album
       responses:
         "200":
