@@ -4,6 +4,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- Connect a phone: the profile has a Phones section with a QR code and a one-time code that pair an API client with the account. The client gets a device token, listed in the profile and revoked there. A token can upload photos (`PUT /api/v1/device/files`, the file as the body), ask whether files are already in the library (`POST /api/v1/photos/check`), and list or create albums, but cannot delete photos or change the account. One migration runs forward only on the first start.
+
 ## 0.5.0 - 2026-11-29
 
 - Compare photos: a full-screen window shows two or three photos side by side, with a slider that wipes one over the other, or blinking between two. Zoom and position are shared, and the original is loaded for JPEG, PNG and WebP once you zoom in. It opens from the Similar photos page, where each group has a Compare button and the window can choose the photo to keep, and from the selection bar on any photo page when two or three photos are selected. It changes nothing by itself.

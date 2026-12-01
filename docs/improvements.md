@@ -32,6 +32,7 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 26 | [People](#26-people) | Built; grouping fixed and calibrated on one instance | Check the limit of 0.50 on an instance with more people |
 | 27 | [Manual rotation](#27-manual-rotation) | Built; checked in tests and the browser test | A check on a photo on its side with faces, on the NAS |
 | 28 | [Comparing photos](#28-comparing-photos) | Built; checked in a harness page in Chrome, not on the development stack | Check on the development stack with real duplicates; a step in the browser test |
+| 29 | [Device tokens and QR pairing for API clients](#29-device-tokens-and-qr-pairing-for-api-clients) | Built; checked with the API, a simulator client and the web dialog in Chrome | Read access for tokens; resumable uploads; a check with a real phone |
 
 ## 1. Administration page
 
@@ -871,3 +872,18 @@ Decided on 2026-11-29: a comparison window shows two or three photos at once, as
 - **Where.** `components/PhotoCompare.vue` (window), `CompareImage.vue` (one photo with the shared zoom). Opened from the page of similar photos (a "Compare" button per group; in a group of more than three, chips pick which to compare, and a "Keep this one" button sets the group's choice) and from the selection bar of every photo page when two or three photos are selected. The window never changes anything: trashing stays the page's confirmed "Keep the chosen one" action. Resolving from a general selection was not built, as `POST /similar/resolve` accepts any photos of the owner and moves their albums and tags.
 - **Keys.** `1`–`3` choose the photo to keep (similar page), `B` or Space switches in blink mode, `+`, `-`, `0` zoom, Esc closes.
 
+
+## 29. Device tokens and QR pairing for API clients
+
+**Status:** built on 2026-11-30, with backend tests; the profile dialog was driven in Chrome on the development stack on 2026-12-01 (QR, code and countdown, pairing, list, revoking, a phone-sized screen). A client built against it paired and uploaded in a simulator; not yet checked with a real phone.
+
+Decided on 2026-11-30: a phone or any other client that is not a browser needs its own credential. WebDAV app passwords are Basic credentials tied to the WebDAV tree, and cookie sessions are for browsers, so a client that uploads in the background gets a token of its own that the owner can revoke.
+
+- **Tokens.** A device token is 32 random bytes in base64url, shown once and stored as a SHA-256 hash, like session tokens. It lives in `app_passwords` with two new columns, `kind` (`webdav` or `device`) and `platform` (migration 00050); every WebDAV query filters on `kind = 'webdav'`, and the device queries are in `db/queries/devices.sql`. No expiry; the owner revokes a device in the profile. At most 20 per user, and a disabled user's tokens stop working. `last_used_at` moves at most once a minute.
+- **Pairing.** In the profile, "Connect a phone" (`POST /me/devices/pairing`) makes a code `xxxx-xxxx`, valid for 5 minutes and usable once, stored hashed; a new code replaces the user's earlier one. The dialog shows it as text and as a QR drawn on the server with the `boombuler/barcode` library already used for two-factor sign-in. The QR holds `magellanica://pair?c=<code>&u=<address>`, with the page's address and `PUBLIC_URL` when they differ, to be tried in order. `POST /devices/pair` with `{code, name, platform}` and no session returns the token. Wrong codes are limited by one counter for the whole server (five wrong codes lock pairing for a while), because the application has no client-address logic.
+- **Scope.** `authenticated` stays cookie-only. The wrapper `deviceOrSession` also accepts `Authorization: Bearer` and is used only on `GET /me`, `GET` and `POST /albums`, `POST /photos/check`, `PUT /device/files`. A token cannot change passwords, two-factor settings, tokens, sharing, the trash or the administration, so a stolen phone can add photos but not remove them. A Bearer request that fails never falls back to a cookie, and Bearer needs no CSRF protection.
+- **Raw upload.** `PUT /api/v1/device/files?name=…&album=…` takes the file as the body, so a client can send it straight from disk (a background upload task sends only a file, and multipart would need a second copy). It goes through the ingest path with bulk priority and does not restore a photo from the trash or a purged one: the answer is 200 with `photo: null` and `status` `trashed` or `purged`.
+- **Is this file needed.** `POST /photos/check` takes up to 500 SHA-256 hashes and answers `present`, `trashed`, `purged` or `missing` for each, with the same lookup that ingest uses, so the answer cannot disagree with an upload.
+- **Interface.** A "Phones" section in the profile lists each device with its name, platform, creation and last use, and revokes it after a confirmation; strings in all ten languages.
+
+Left: read access for tokens (the list of photos, previews and originals, with the same permission checks), resumable uploads for files up to 4 GB, a Live Photo in one request, a `created` header for files without dates, and the device name in the activity journal.
