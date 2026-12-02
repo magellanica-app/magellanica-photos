@@ -1347,6 +1347,41 @@ paths:
               $ref: '#/components/schemas/PersonEdit'
       responses:
         '204': {description: Saved}
+  /people/scope:
+    get:
+      operationId: getFaceScope
+      summary: Where the current user wants faces found
+      responses:
+        '200':
+          description: The choice
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaceScope'
+    put:
+      operationId: updateFaceScope
+      summary: Choose where faces are found
+      description: |
+        With `albumsOnly`, faces are looked for only in the user's photos that are in one of `albums`, the user's own
+        albums. Faces found on other photos are kept but hidden, until the photo is in such an album again or the
+        setting returns to everywhere.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FaceScope'
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaceScope'
+        '400':
+          description: Too many albums
+        '404':
+          description: An album is not the user's own
   /similar:
     get:
       operationId: listSimilar
@@ -3000,6 +3035,15 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    FaceScope:
+      type: object
+      required: [albumsOnly, albums]
+      properties:
+        albumsOnly: {type: boolean}
+        albums:
+          type: array
+          maxItems: 10000
+          items: {type: integer, format: int64}
     PersonEdit:
       type: object
       required: [action, person]

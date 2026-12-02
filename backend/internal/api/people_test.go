@@ -526,3 +526,92 @@ func TestPersonPhotos(t *testing.T) {
 	wantStatus(t, s.anna.json(http.MethodPost, "/api/v1/photos/trash", map[string]any{"ids": []int64{b}}), http.StatusNoContent)
 	wantIDs(t, s.anna.photoIDs(fmt.Sprintf("/api/v1/photos?person=%d", moved)))
 }
+
+func TestFaceScope(t *testing.T) {
+	s := setupSharing(t)
+	inside := s.anna.addPhoto("landscape.jpg")
+	outside := s.anna.addPhoto("landscape.png")
+	other := s.vera.addPhoto("landscape.webp")
+	for _, id := range []int64{inside, outside, other} {
+		markReady(t, s.e, id)
+	}
+	vector := make([]float32, 128)
+	vector[0] = 1
+	calls := 0
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/health" {
+			json.NewEncoder(w).Encode(ml.Health{Faces: &ml.FaceModel{Model: "sface-test", Dimensions: 128, Scores: true}})
+			return
+		}
+		calls++
+		json.NewEncoder(w).Encode(map[string]any{"model": "sface-test", "faces": []ml.DetectedFace{{Box: []float64{0.1, 0.2, 0.2, 0.3}, Embedding: vector}}})
+	}))
+	defer service.Close()
+	worker := ml.FaceWorker{Client: ml.NewClient(service.URL, "secret"), Layout: s.e.layout, Pool: s.e.pool}
+	scan := func(want int) {
+		t.Helper()
+		if err := worker.Work(t.Context(), nil); err != nil {
+			t.Fatal(err)
+		}
+		if calls != want {
+			t.Fatalf("face calls %d, want %d", calls, want)
+		}
+	}
+	photos := func(user *browser) int {
+		t.Helper()
+		r := user.get("/api/v1/people")
+		wantStatus(t, r, 200)
+		total := 0
+		for _, group := range decode[[]personItem](t, r) {
+			total += int(group.PhotoCount)
+		}
+		return total
+	}
+	scope := func(user *browser, albumsOnly bool, status int, albums ...int64) {
+		t.Helper()
+		wantStatus(t, user.json("PUT", "/api/v1/people/scope", faceScopeJSON{AlbumsOnly: albumsOnly, Albums: albums}), status)
+	}
+	album := func(user *browser, photo int64) int64 {
+		t.Helper()
+		r := user.json("POST", "/api/v1/albums", map[string]any{"name": "Family"})
+		wantStatus(t, r, 201)
+		id := decode[struct{ ID int64 }](t, r).ID
+		wantStatus(t, user.json("POST", fmt.Sprintf("/api/v1/albums/%d/photos", id), map[string]any{"ids": []int64{photo}}), 204)
+		return id
+	}
+	family := album(s.anna, inside)
+	veras := album(s.vera, other)
+
+	scope(s.anna, true, 404, veras)
+	scope(s.anna, true, 200, family, family)
+	scan(2) // The photo in the album and the other user's.
+	if photos(s.anna) != 1 || photos(s.vera) != 1 {
+		t.Fatalf("photos with faces %d and %d, want 1 and 1", photos(s.anna), photos(s.vera))
+	}
+	r := s.anna.get("/api/v1/people/scope")
+	wantStatus(t, r, 200)
+	if got := decode[faceScopeJSON](t, r); !got.AlbumsOnly || !slices.Equal(got.Albums, []int64{family}) {
+		t.Fatalf("scope %+v", got)
+	}
+
+	scope(s.anna, false, 200, family)
+	scan(3)
+	if photos(s.anna) != 2 {
+		t.Fatalf("photos with faces %d everywhere, want 2", photos(s.anna))
+	}
+	// With no album chosen the faces are hidden, and they return without another scan.
+	scope(s.anna, true, 200)
+	if photos(s.anna) != 0 {
+		t.Fatalf("photos with faces %d with no album, want 0", photos(s.anna))
+	}
+	scope(s.anna, true, 200, family)
+	wantStatus(t, s.anna.json("DELETE", fmt.Sprintf("/api/v1/albums/%d", family), nil), 204)
+	if photos(s.anna) != 0 {
+		t.Fatalf("photos with faces %d after the album was deleted, want 0", photos(s.anna))
+	}
+	scope(s.anna, false, 200)
+	scan(3)
+	if photos(s.anna) != 2 {
+		t.Fatalf("photos with faces %d after returning, want 2", photos(s.anna))
+	}
+}

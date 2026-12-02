@@ -155,6 +155,8 @@ func NewHandler(deps Deps) http.Handler {
 	mux.HandleFunc("GET /api/v1/people/faces/{id}/thumbnail", s.authenticated(s.faceThumbnail))
 	mux.HandleFunc("GET /api/v1/people", s.authenticated(s.listPeople))
 	mux.HandleFunc("POST /api/v1/people", s.authenticated(s.editPeople))
+	mux.HandleFunc("GET /api/v1/people/scope", s.authenticated(s.getFaceScope))
+	mux.HandleFunc("PUT /api/v1/people/scope", s.authenticated(s.updateFaceScope))
 	mux.HandleFunc("GET /api/v1/similar", s.authenticated(s.listSimilar))
 	mux.HandleFunc("POST /api/v1/similar/dismiss", s.authenticated(s.dismissSimilar))
 	mux.HandleFunc("POST /api/v1/similar/resolve", s.authenticated(s.resolveSimilar))

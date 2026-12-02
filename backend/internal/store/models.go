@@ -36,6 +36,7 @@ type Album struct {
 	CoverPhotoID *int64
 	CreatedAt    time.Time
 	Visibility   string
+	FindFaces    bool
 }
 
 type AlbumLink struct {
@@ -368,6 +369,7 @@ type User struct {
 	TotpEnabled              bool
 	TotpLastStep             int64
 	AlbumsIncludeShared      bool
+	FacesInAlbumsOnly        bool
 }
 
 type UserIdentity struct {

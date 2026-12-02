@@ -5,6 +5,7 @@ import AppPageHeader from '../components/AppPageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import PersonCard from '../components/PersonCard.vue'
 import { t } from '../i18n'
+import { api } from '../api/client'
 import { peoplePage, type Person } from '../lib/people'
 
 // The next page of people is asked for when the end of the list comes this close to the screen, in pixels.
@@ -14,6 +15,13 @@ const people = shallowRef<Person[]>([])
 const more = ref(true)
 const loading = ref(false)
 const failed = ref(false)
+// The user chose to find faces in albums only, and named none.
+const noAlbums = ref(false)
+
+async function loadScope() {
+  const { data } = await api.GET('/people/scope')
+  noAlbums.value = Boolean(data?.albumsOnly && !data.albums.length)
+}
 
 const page = useTemplateRef('page')
 const end = useTemplateRef('end')
@@ -52,6 +60,7 @@ onMounted(() => {
     { root: page.value, rootMargin: `${LOAD_MARGIN}px` },
   )
   void loadMore()
+  void loadScope()
 })
 
 onBeforeUnmount(() => observer?.disconnect())
@@ -59,7 +68,11 @@ onBeforeUnmount(() => observer?.disconnect())
 
 <template>
   <div ref="page" class="page">
-    <AppPageHeader :title="t('people.title')" />
+    <AppPageHeader :title="t('people.title')">
+      <template #actions>
+        <v-btn :text="t('faceScope.where')" variant="text" color="primary" to="/profile#profile-faces" />
+      </template>
+    </AppPageHeader>
     <div class="page-section">
       <template v-if="people.length">
         <div class="people">
@@ -80,7 +93,7 @@ onBeforeUnmount(() => observer?.disconnect())
         </template>
       </EmptyState>
       <v-progress-linear v-else-if="more" indeterminate />
-      <EmptyState v-else icon="fa-users" :title="t('people.empty')" />
+      <EmptyState v-else icon="fa-users" :title="t('people.empty')" :text="noAlbums ? t('faceScope.noAlbums') : undefined" />
     </div>
   </div>
 </template>

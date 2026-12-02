@@ -23,6 +23,16 @@ const ja: typeof en = {
     admin: '管理者',
     user: 'ユーザー',
   },
+  faceScope: {
+    title: '顔認識',
+    where: '顔を探す場所',
+    everywhere: 'すべての写真',
+    albumsOnly: 'アルバムのみ',
+    albums: '顔を探すアルバム',
+    noAlbums: 'アルバムが選ばれていないため、顔は検索も表示もされません。',
+    hint: 'ほかの写真ですでに見つかった顔は削除されず、非表示になります。写真が選んだアルバムに入るか、すべての写真で探す設定に戻すと、名前とともに再表示されます。',
+    loadFailed: '顔の設定を読み込めませんでした',
+  },
   people: {
     title: '人物',
     unnamed: '名前のない人物',

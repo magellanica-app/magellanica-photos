@@ -23,6 +23,16 @@ const fr: typeof en = {
     admin: 'Administrateur',
     user: 'Utilisateur',
   },
+  faceScope: {
+    title: 'Reconnaissance des visages',
+    where: 'Où chercher les visages',
+    everywhere: 'Partout',
+    albumsOnly: 'Dans des albums seulement',
+    albums: 'Albums avec visages',
+    noAlbums: 'Aucun album n’est choisi : les visages ne sont ni recherchés ni affichés.',
+    hint: 'Les visages déjà trouvés sur d’autres photos sont masqués, pas supprimés. Ils reviennent, avec leurs noms, dès que la photo est dans un album choisi ou que la recherche reprend partout.',
+    loadFailed: 'Impossible de charger les réglages des visages',
+  },
   people: {
     title: 'Personnes',
     unnamed: 'Sans nom',

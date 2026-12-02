@@ -22,6 +22,16 @@ export default {
     admin: 'Administrator',
     user: 'User',
   },
+  faceScope: {
+    title: 'Face recognition',
+    where: 'Where to find faces',
+    everywhere: 'Everywhere',
+    albumsOnly: 'Only in albums',
+    albums: 'Albums with faces',
+    noAlbums: 'No album is chosen, so faces are not looked for and none are shown.',
+    hint: 'Faces already found on other photos are hidden, not deleted. They come back, with their names, once the photo is in a chosen album or faces are found everywhere again.',
+    loadFailed: 'Could not load the face settings',
+  },
   people: {
     title: 'People',
     unnamed: 'Unnamed person',

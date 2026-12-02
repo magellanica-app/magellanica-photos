@@ -22,6 +22,7 @@ import PairPhoneDialog from '../components/PairPhoneDialog.vue'
 import ChangePasswordDialog from '../components/ChangePasswordDialog.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import CopyField from '../components/CopyField.vue'
+import FaceScopeSettings from '../components/FaceScopeSettings.vue'
 import FolderAlbumDialog from '../components/FolderAlbumDialog.vue'
 import SetPasswordDialog from '../components/SetPasswordDialog.vue'
 import TwoFactorDisableDialog from '../components/TwoFactorDisableDialog.vue'
@@ -278,6 +279,7 @@ async function twoFactorChanged() {
 const sections = computed<Section[]>(() => [
   { id: 'profile-language', title: t('profile.language') },
   { id: 'profile-grid', title: t('profile.grid') },
+  { id: 'profile-faces', title: t('faceScope.title') },
   { id: 'profile-viewer', title: t('profile.viewer') },
   { id: 'profile-menu', title: t('profile.phone') },
   { id: 'profile-password', title: t('profile.password') },
@@ -349,6 +351,9 @@ onMounted(() => {
           </v-btn-toggle>
         </div>
       </AppFormGroup>
+
+      <h2 id="profile-faces" class="mb-2">{{ t('faceScope.title') }}</h2>
+      <FaceScopeSettings />
 
       <h2 id="profile-viewer" class="mb-2">{{ t('profile.viewer') }}</h2>
       <v-switch

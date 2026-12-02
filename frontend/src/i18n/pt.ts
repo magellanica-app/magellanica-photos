@@ -23,6 +23,16 @@ const pt: typeof en = {
     admin: 'Administrador',
     user: 'Usuário',
   },
+  faceScope: {
+    title: 'Reconhecimento facial',
+    where: 'Onde procurar rostos',
+    everywhere: 'Em todas as fotos',
+    albumsOnly: 'Só em álbuns',
+    albums: 'Álbuns com rostos',
+    noAlbums: 'Nenhum álbum foi escolhido, por isso os rostos não são procurados nem mostrados.',
+    hint: 'Os rostos já encontrados em outras fotos são ocultados, não excluídos. Eles voltam, com os nomes, quando a foto está em um álbum escolhido ou a busca volta a ser em todas.',
+    loadFailed: 'Não foi possível carregar as configurações de rostos',
+  },
   people: {
     title: 'Pessoas',
     unnamed: 'Sem nome',

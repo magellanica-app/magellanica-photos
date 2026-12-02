@@ -23,6 +23,16 @@ const zh: typeof en = {
     admin: '管理员',
     user: '用户',
   },
+  faceScope: {
+    title: '人脸识别',
+    where: '在哪里查找人脸',
+    everywhere: '所有照片',
+    albumsOnly: '仅限相册',
+    albums: '查找人脸的相册',
+    noAlbums: '尚未选择任何相册，因此不会查找人脸，也不显示任何人脸。',
+    hint: '其他照片上已找到的人脸只会隐藏，不会删除。当照片加入所选相册，或重新在所有照片中查找时，它们会连同姓名一起恢复。',
+    loadFailed: '无法加载人脸设置',
+  },
   people: {
     title: '人物',
     unnamed: '未命名人物',

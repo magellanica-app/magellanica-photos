@@ -34,6 +34,7 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 28 | [Comparing photos](#28-comparing-photos) | Built; checked by hand on 2026-12-02 | A step in the browser test |
 | 29 | [Device tokens and QR pairing for API clients](#29-device-tokens-and-qr-pairing-for-api-clients) | Built; checked with the API, a simulator client and the web dialog in Chrome | Resumable uploads; a check with a real phone |
 | 30 | [Shared content without a page of its own](#30-shared-content-without-a-page-of-its-own) | Built; checked in backend tests, the browser test and on the development stack | A check by hand |
+| 31 | [Faces only in chosen albums](#31-faces-only-in-chosen-albums) | Built; checked in backend tests, and with a script on the development stack | A check by hand with the ML service |
 
 ## 1. Administration page
 
@@ -902,4 +903,18 @@ Decided on 2026-12-02: the "Shared with me" page is removed, as the timeline alr
 - **Albums.** A "Mine / All" switch, saved for the user apart from the timeline's (`users.albums_include_shared`, migration 00051) and on by default. "All" adds the albums shared with the user, with their owner and without the actions of an owner. The breadcrumbs of any album read "Albums / Name".
 - **Marks.** In the timeline and other library lists, another user's photo carries a "shared" mark. The user's own photos that are shared carry none, as that would need a join in every list.
 - **API.** `/photos/shared`, `/albums/shared` and the `sharedIncludesAlbums` setting stay; the interface no longer shows the setting. `/shared` in the interface leads to the albums page.
+
+## 31. Faces only in chosen albums
+
+**Status:** built on 2026-12-02; checked in backend tests, the browser test and with a script on the development stack, with faces inserted by hand. A check with the ML service is left.
+
+A photographer of sports events does not want the faces of those photos in People, and wants faces found only in some albums.
+
+Decided on 2026-12-02:
+
+- **Each user's own setting**, in the profile, as People are private to their owner: faces are found everywhere (the default) or only in the photos of the albums the user marks. Only the user's own albums can be marked. A photo in at least one marked album counts.
+- **Only a list of albums to include.** A list of albums to leave out was not taken: a new photo could be scanned before it is put into such an album.
+- **Faces already found elsewhere are hidden, not deleted.** They leave People and take no part in grouping, and come back with their names and corrections when the photo is in a marked album again or the setting returns to everywhere.
+
+Storage is `users.faces_in_albums_only` and `albums.find_faces` (migration 00052). One condition, written in the view `visible_photo_faces` and in the scan's eligibility (`ml/people.go`), covers both: every reader of faces goes through the view, and the scan picks, rechecks and reports a photo through the eligibility. A photo added to a marked album is scanned by the next periodic job. A person whose faces are hidden meanwhile does not attract new faces, so after they return one person can be in two groups, which a merge joins. The administrator's face log counts all scans made, hidden ones included. The API is `GET` and `PUT /people/scope`.
 

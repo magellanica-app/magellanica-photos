@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -159,6 +160,73 @@ func (s *server) editPeople(w http.ResponseWriter, r *http.Request) {
 }
 
 var errPeopleEdit = errors.New("invalid people edit")
+
+// maxFaceAlbums is the most albums a choice of where to find faces takes.
+const maxFaceAlbums = 10000
+
+type faceScopeJSON struct {
+	AlbumsOnly bool    `json:"albumsOnly"`
+	Albums     []int64 `json:"albums"`
+}
+
+func (s *server) getFaceScope(w http.ResponseWriter, r *http.Request) {
+	var scope faceScopeJSON
+	err := s.Pool.QueryRow(r.Context(), `SELECT u.faces_in_albums_only,
+ ARRAY(SELECT a.id FROM albums a WHERE a.owner_id=u.id AND a.find_faces ORDER BY a.id) FROM users u WHERE u.id=$1`,
+		currentUser(r).ID).Scan(&scope.AlbumsOnly, &scope.Albums)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	writeJSON(w, http.StatusOK, scope)
+}
+
+// updateFaceScope saves where the user wants faces. The albums are kept while
+// faces are found everywhere, for the next time.
+func (s *server) updateFaceScope(w http.ResponseWriter, r *http.Request) {
+	var scope faceScopeJSON
+	if !readJSON(w, r, &scope) {
+		return
+	}
+	slices.Sort(scope.Albums)
+	scope.Albums = slices.Compact(scope.Albums)
+	if scope.Albums == nil {
+		scope.Albums = []int64{}
+	}
+	if len(scope.Albums) > maxFaceAlbums {
+		writeError(w, http.StatusBadRequest, "too many albums")
+		return
+	}
+	ctx := r.Context()
+	owner := currentUser(r).ID
+	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		// A scan saves its faces under the same lock.
+		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock($1)", owner); err != nil {
+			return err
+		}
+		var found int
+		if err := tx.QueryRow(ctx, "SELECT count(*) FROM albums WHERE owner_id=$1 AND id=ANY($2)", owner, scope.Albums).Scan(&found); err != nil {
+			return err
+		}
+		if found != len(scope.Albums) {
+			return pgx.ErrNoRows
+		}
+		if _, err := tx.Exec(ctx, "UPDATE albums SET find_faces=(id=ANY($2)) WHERE owner_id=$1 AND find_faces<>(id=ANY($2))", owner, scope.Albums); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, "UPDATE users SET faces_in_albums_only=$2 WHERE id=$1", owner, scope.AlbumsOnly)
+		return err
+	})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		writeError(w, http.StatusNotFound, "album not found")
+	case err != nil:
+		internalError(w, r, err)
+	default:
+		writeJSON(w, http.StatusOK, scope)
+	}
+}
 
 func (s *server) faceThumbnail(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)

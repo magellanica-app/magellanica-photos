@@ -23,6 +23,16 @@ const ko: typeof en = {
     admin: '관리자',
     user: '사용자',
   },
+  faceScope: {
+    title: '얼굴 인식',
+    where: '얼굴을 찾을 위치',
+    everywhere: '모든 사진',
+    albumsOnly: '앨범에서만',
+    albums: '얼굴을 찾을 앨범',
+    noAlbums: '선택한 앨범이 없어 얼굴을 찾지도 표시하지도 않습니다.',
+    hint: '다른 사진에서 이미 찾은 얼굴은 삭제되지 않고 숨겨집니다. 사진이 선택한 앨범에 들어가거나 다시 모든 사진에서 찾으면 이름과 함께 돌아옵니다.',
+    loadFailed: '얼굴 설정을 불러오지 못했습니다',
+  },
   people: {
     title: '인물',
     unnamed: '이름 없는 인물',

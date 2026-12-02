@@ -826,6 +826,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/people/scope": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the current user wants faces found */
+        get: operations["getFaceScope"];
+        /**
+         * Choose where faces are found
+         * @description With `albumsOnly`, faces are looked for only in the user's photos that are in one of `albums`, the user's own
+         *     albums. Faces found on other photos are kept but hidden, until the photo is in such an album again or the
+         *     setting returns to everywhere.
+         */
+        put: operations["updateFaceScope"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/similar": {
         parameters: {
             query?: never;
@@ -1930,6 +1953,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        FaceScope: {
+            albumsOnly: boolean;
+            albums: number[];
+        };
         PersonEdit: {
             /** @enum {string} */
             action: "rename" | "merge" | "move" | "ignore";
@@ -4212,6 +4239,64 @@ export interface operations {
         responses: {
             /** @description Saved */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getFaceScope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The choice */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaceScope"];
+                };
+            };
+        };
+    };
+    updateFaceScope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FaceScope"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaceScope"];
+                };
+            };
+            /** @description Too many albums */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An album is not the user's own */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

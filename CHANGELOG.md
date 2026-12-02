@@ -4,6 +4,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- People: each user chooses in the profile where faces are found, everywhere (the default) or only in the albums they pick, so that, say, sports events stay out of People. Faces already found elsewhere are hidden, not deleted, and come back with their names. One migration runs forward only on the first start.
 - The "Shared with me" page is gone. The albums page has a "Mine / All" switch, saved for the user, that shows the albums shared with you next to your own, with their owner, and the timeline marks other users' photos as shared. One migration runs forward only on the first start.
 - People: each person has an address of their own, with "People / Name" at the top in place of a button back, so the browser's Back and a reload keep the person.
 - The profile and the administration page have a list of their sections on the right, which jumps to a section and follows the scrolling. On a phone and other narrow pages a "Sections" button that stays at the top opens it. The address keeps the section, so a reload returns to it.

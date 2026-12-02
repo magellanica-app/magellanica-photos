@@ -23,6 +23,16 @@ const it: typeof en = {
     admin: 'Amministratore',
     user: 'Utente',
   },
+  faceScope: {
+    title: 'Riconoscimento dei volti',
+    where: 'Dove cercare i volti',
+    everywhere: 'Ovunque',
+    albumsOnly: 'Solo negli album',
+    albums: 'Album con volti',
+    noAlbums: 'Nessun album è scelto, quindi i volti non vengono cercati né mostrati.',
+    hint: 'I volti già trovati in altre foto vengono nascosti, non eliminati. Tornano, con i loro nomi, quando la foto è in un album scelto o si torna a cercare ovunque.',
+    loadFailed: 'Impossibile caricare le impostazioni dei volti',
+  },
   people: {
     title: 'Persone',
     unnamed: 'Senza nome',

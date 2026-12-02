@@ -22,6 +22,16 @@ const es: typeof en = {
     admin: 'Administrador',
     user: 'Usuario',
   },
+  faceScope: {
+    title: 'Reconocimiento facial',
+    where: 'Dónde buscar caras',
+    everywhere: 'En todas las fotos',
+    albumsOnly: 'Solo en álbumes',
+    albums: 'Álbumes con caras',
+    noAlbums: 'No hay ningún álbum elegido, así que no se buscan ni se muestran caras.',
+    hint: 'Las caras ya encontradas en otras fotos se ocultan, no se borran. Vuelven, con sus nombres, cuando la foto está en un álbum elegido o se vuelve a buscar en todas.',
+    loadFailed: 'No se pudo cargar la configuración de caras',
+  },
   people: {
     title: 'Personas',
     unnamed: 'Sin nombre',

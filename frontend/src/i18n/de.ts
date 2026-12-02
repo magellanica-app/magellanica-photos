@@ -22,6 +22,16 @@ const de: typeof en = {
     admin: 'Administrator',
     user: 'Benutzer',
   },
+  faceScope: {
+    title: 'Gesichtserkennung',
+    where: 'Wo Gesichter gesucht werden',
+    everywhere: 'Überall',
+    albumsOnly: 'Nur in Alben',
+    albums: 'Alben mit Gesichtern',
+    noAlbums: 'Kein Album ist ausgewählt, daher werden keine Gesichter gesucht und keine angezeigt.',
+    hint: 'Auf anderen Fotos bereits gefundene Gesichter werden ausgeblendet, nicht gelöscht. Sie kommen mit ihren Namen zurück, sobald das Foto in einem ausgewählten Album ist oder wieder überall gesucht wird.',
+    loadFailed: 'Die Einstellungen für Gesichter konnten nicht geladen werden',
+  },
   people: {
     title: 'Personen',
     unnamed: 'Unbenannte Person',
