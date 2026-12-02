@@ -127,7 +127,16 @@ WHERE s.album_id = a.id
   AND s.user_id = ANY (@user_ids::bigint[]);
 
 -- name: ListAlbumShareUsers :many
-SELECT u.id, u.login
+SELECT u.id, u.login, s.can_add
 FROM album_shares s JOIN users u ON u.id = s.user_id
 WHERE s.album_id = @album_id
 ORDER BY lower(u.login);
+
+-- Gives or takes the right to add photos, for users the album is shared with.
+-- name: SetAlbumShareCanAdd :exec
+UPDATE album_shares s SET can_add = @can_add
+FROM albums a
+WHERE s.album_id = a.id
+  AND a.id = @album_id
+  AND a.owner_id = @owner_id
+  AND s.user_id = ANY (@user_ids::bigint[]);

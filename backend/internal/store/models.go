@@ -58,6 +58,7 @@ type AlbumShare struct {
 	AlbumID   int64
 	UserID    int64
 	CreatedAt time.Time
+	CanAdd    bool
 }
 
 type AppPassword struct {

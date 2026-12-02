@@ -37,7 +37,9 @@ SELECT p.*
 FROM photos p
 WHERE (p.owner_id = @owner_id
        OR (@with_shared::boolean AND p.status = 'ready'
-           AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint))))
+           AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint)))
+       -- An album is listed by its photos, whoever they belong to.
+       OR sqlc.narg(album_id)::bigint IS NOT NULL)
   AND p.deleted_at IS NULL
   -- A photo not processed yet has no date or size to place it by.
   AND p.status <> 'pending'
@@ -56,7 +58,9 @@ WHERE (p.owner_id = @owner_id
   AND (sqlc.narg(from_time)::timestamptz IS NULL OR p.sort_at >= sqlc.narg(from_time)::timestamptz)
   AND (sqlc.narg(to_time)::timestamptz IS NULL OR p.sort_at < sqlc.narg(to_time)::timestamptz)
   AND (sqlc.narg(album_id)::bigint IS NULL
-       OR EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = sqlc.narg(album_id)::bigint))
+       OR EXISTS (SELECT 1 FROM album_photos ap JOIN albums a ON a.id = ap.album_id
+                  WHERE ap.photo_id = p.id AND ap.album_id = sqlc.narg(album_id)::bigint
+                    AND (a.owner_id = p.owner_id OR album_visible_to(a, p.owner_id, false))))
   -- The photos with a face of one of the owner's people. Face groups are
   -- private: another user's person matches nothing.
   AND (sqlc.narg(person_id)::bigint IS NULL
@@ -86,7 +90,9 @@ SELECT to_char(date_trunc('month', p.sort_at AT TIME ZONE @tz::text), 'YYYY-MM')
 FROM photos p
 WHERE (p.owner_id = @owner_id
        OR (@with_shared::boolean AND p.status = 'ready'
-           AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint))))
+           AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint)))
+       -- An album is listed by its photos, whoever they belong to.
+       OR sqlc.narg(album_id)::bigint IS NOT NULL)
   AND p.deleted_at IS NULL
   -- A photo not processed yet has no date or size to place it by.
   AND p.status <> 'pending'
@@ -103,7 +109,9 @@ WHERE (p.owner_id = @owner_id
   AND (sqlc.narg(from_time)::timestamptz IS NULL OR p.sort_at >= sqlc.narg(from_time)::timestamptz)
   AND (sqlc.narg(to_time)::timestamptz IS NULL OR p.sort_at < sqlc.narg(to_time)::timestamptz)
   AND (sqlc.narg(album_id)::bigint IS NULL
-       OR EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = sqlc.narg(album_id)::bigint))
+       OR EXISTS (SELECT 1 FROM album_photos ap JOIN albums a ON a.id = ap.album_id
+                  WHERE ap.photo_id = p.id AND ap.album_id = sqlc.narg(album_id)::bigint
+                    AND (a.owner_id = p.owner_id OR album_visible_to(a, p.owner_id, false))))
   -- The photos with a face of one of the owner's people. Face groups are
   -- private: another user's person matches nothing.
   AND (sqlc.narg(person_id)::bigint IS NULL
@@ -135,7 +143,9 @@ SELECT p.camera::text AS name, count(*) AS count
 FROM photos p
 WHERE (p.owner_id = @owner_id
        OR (@with_shared::boolean AND p.status = 'ready'
-           AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint))))
+           AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint)))
+       -- An album is listed by its photos, whoever they belong to.
+       OR sqlc.narg(album_id)::bigint IS NOT NULL)
   AND p.deleted_at IS NULL
   -- A photo not processed yet has no date or size to place it by.
   AND p.status <> 'pending'
@@ -153,7 +163,9 @@ WHERE (p.owner_id = @owner_id
   AND (sqlc.narg(from_time)::timestamptz IS NULL OR p.sort_at >= sqlc.narg(from_time)::timestamptz)
   AND (sqlc.narg(to_time)::timestamptz IS NULL OR p.sort_at < sqlc.narg(to_time)::timestamptz)
   AND (sqlc.narg(album_id)::bigint IS NULL
-       OR EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = sqlc.narg(album_id)::bigint))
+       OR EXISTS (SELECT 1 FROM album_photos ap JOIN albums a ON a.id = ap.album_id
+                  WHERE ap.photo_id = p.id AND ap.album_id = sqlc.narg(album_id)::bigint
+                    AND (a.owner_id = p.owner_id OR album_visible_to(a, p.owner_id, false))))
   -- The photos with a face of one of the owner's people. Face groups are
   -- private: another user's person matches nothing.
   AND (sqlc.narg(person_id)::bigint IS NULL
@@ -172,7 +184,9 @@ SELECT p.lens::text AS name, count(*) AS count
 FROM photos p
 WHERE (p.owner_id = @owner_id
        OR (@with_shared::boolean AND p.status = 'ready'
-           AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint))))
+           AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint)))
+       -- An album is listed by its photos, whoever they belong to.
+       OR sqlc.narg(album_id)::bigint IS NOT NULL)
   AND p.deleted_at IS NULL
   -- A photo not processed yet has no date or size to place it by.
   AND p.status <> 'pending'
@@ -190,7 +204,9 @@ WHERE (p.owner_id = @owner_id
   AND (sqlc.narg(from_time)::timestamptz IS NULL OR p.sort_at >= sqlc.narg(from_time)::timestamptz)
   AND (sqlc.narg(to_time)::timestamptz IS NULL OR p.sort_at < sqlc.narg(to_time)::timestamptz)
   AND (sqlc.narg(album_id)::bigint IS NULL
-       OR EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = sqlc.narg(album_id)::bigint))
+       OR EXISTS (SELECT 1 FROM album_photos ap JOIN albums a ON a.id = ap.album_id
+                  WHERE ap.photo_id = p.id AND ap.album_id = sqlc.narg(album_id)::bigint
+                    AND (a.owner_id = p.owner_id OR album_visible_to(a, p.owner_id, false))))
   -- The photos with a face of one of the owner's people. Face groups are
   -- private: another user's person matches nothing.
   AND (sqlc.narg(person_id)::bigint IS NULL
@@ -210,7 +226,9 @@ FROM photos p
 CROSS JOIN LATERAL unnest(photo_kinds(p.mime, p.has_motion, p.has_raw)) AS k(name)
 WHERE (p.owner_id = @owner_id
        OR (@with_shared::boolean AND p.status = 'ready'
-           AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint))))
+           AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint)))
+       -- An album is listed by its photos, whoever they belong to.
+       OR sqlc.narg(album_id)::bigint IS NOT NULL)
   AND p.deleted_at IS NULL
   -- A photo not processed yet has no date or size to place it by.
   AND p.status <> 'pending'
@@ -227,7 +245,9 @@ WHERE (p.owner_id = @owner_id
   AND (sqlc.narg(from_time)::timestamptz IS NULL OR p.sort_at >= sqlc.narg(from_time)::timestamptz)
   AND (sqlc.narg(to_time)::timestamptz IS NULL OR p.sort_at < sqlc.narg(to_time)::timestamptz)
   AND (sqlc.narg(album_id)::bigint IS NULL
-       OR EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = sqlc.narg(album_id)::bigint))
+       OR EXISTS (SELECT 1 FROM album_photos ap JOIN albums a ON a.id = ap.album_id
+                  WHERE ap.photo_id = p.id AND ap.album_id = sqlc.narg(album_id)::bigint
+                    AND (a.owner_id = p.owner_id OR album_visible_to(a, p.owner_id, false))))
   -- The photos with a face of one of the owner's people. Face groups are
   -- private: another user's person matches nothing.
   AND (sqlc.narg(person_id)::bigint IS NULL

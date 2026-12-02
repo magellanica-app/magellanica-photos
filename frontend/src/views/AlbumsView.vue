@@ -72,7 +72,7 @@ function owned(album: Album) {
 // Another user's album names its owner.
 function subtitle(album: Album) {
   const count = t('common.photos', album.photoCount)
-  const owner = owned(album) ? '' : users.login(album.ownerId)
+  const owner = owned(album) ? '' : users.author(album.ownerId)
   return owner ? `${count} · ${owner}` : count
 }
 

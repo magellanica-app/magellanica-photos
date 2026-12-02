@@ -18,6 +18,9 @@ type webdavAlbumJSON struct {
 	Path      string `json:"path"`
 	AlbumID   int64  `json:"albumId"`
 	AlbumName string `json:"albumName"`
+	// Active is false once the user can no longer add to the album.
+	Active     bool `json:"active"`
+	PublicLink bool `json:"publicLink"`
 }
 
 func (s *server) listWebDAVAlbums(w http.ResponseWriter, r *http.Request) {
@@ -66,7 +69,18 @@ func (s *server) createWebDAVAlbum(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		internalError(w, r, err)
 	default:
-		writeJSON(w, http.StatusCreated, webdavAlbumJSON(link))
+		links, err := s.Queries.ListWebDAVAlbums(r.Context(), user.ID)
+		if err != nil {
+			internalError(w, r, err)
+			return
+		}
+		for _, l := range links {
+			if l.ID == link.ID {
+				writeJSON(w, http.StatusCreated, webdavAlbumJSON(l))
+				return
+			}
+		}
+		writeError(w, http.StatusNotFound, "not found")
 	}
 }
 

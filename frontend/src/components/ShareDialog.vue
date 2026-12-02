@@ -38,6 +38,8 @@ const initialVisibility = ref<Visibility>('private')
 const initialUsers = shallowRef<UserRef[]>([])
 const everyone = ref(false)
 const chosen = ref<number[]>([])
+// The users of an album's share who may add photos to it.
+const adding = ref<number[]>([])
 
 const visibilityChoice = ref<Visibility | typeof KEEP>(KEEP)
 const toRemove = ref<number[]>([])
@@ -64,6 +66,7 @@ watch(open, async (isOpen) => {
   initialUsers.value = []
   everyone.value = false
   chosen.value = []
+  adding.value = []
   visibilityChoice.value = KEEP
   toRemove.value = []
   await users.load()
@@ -80,6 +83,7 @@ watch(open, async (isOpen) => {
     initialUsers.value = data.users
     everyone.value = data.visibility === 'all'
     chosen.value = data.users.map((u) => u.id)
+    adding.value = data.users.filter((u) => u.canAdd).map((u) => u.id)
   }
   loaded.value = true
 })
@@ -95,11 +99,27 @@ function change() {
   const before = new Set(initialUsers.value.map((u) => u.id))
   const after = new Set(chosen.value)
   const visibility: Visibility = everyone.value ? 'all' : 'private'
+  const allowed = new Set(initialUsers.value.filter((u) => u.canAdd).map((u) => u.id))
+  const rights =
+    props.albumId === undefined
+      ? {}
+      : {
+          allowAdding: adding.value.filter((id) => after.has(id) && !allowed.has(id)),
+          forbidAdding: [...allowed].filter((id) => after.has(id) && !adding.value.includes(id)),
+        }
   return {
     ...(visibility === initialVisibility.value ? {} : { visibility }),
     add: chosen.value.filter((id) => !before.has(id)),
     remove: [...before].filter((id) => !after.has(id)),
+    ...rights,
   }
+}
+
+// The people chosen, in the order chosen, for the switches of the right to add.
+const chosenUsers = computed(() => chosen.value.flatMap((id) => candidates.value.find((u) => u.id === id) ?? []))
+
+function setAdding(id: number, value: boolean | null) {
+  adding.value = value ? [...adding.value, id] : adding.value.filter((other) => other !== id)
 }
 
 async function save() {
@@ -146,6 +166,20 @@ async function save() {
     <AppFormGroup v-slot="field" :label="t('share.with')">
       <AppAutocomplete v-bind="field" v-model="chosen" :items="candidates" item-title="login" item-value="id" multiple />
     </AppFormGroup>
+    <div v-if="albumId !== undefined && chosenUsers.length > 0" class="mb-4" role="group" :aria-label="t('share.canAdd')">
+      <div class="can-add-title">{{ t('share.canAdd') }}</div>
+      <v-switch
+        v-for="user in chosenUsers"
+        :key="user.id"
+        :model-value="adding.includes(user.id)"
+        :label="user.login"
+        color="primary"
+        density="compact"
+        hide-details
+        @update:model-value="setAdding(user.id, $event)"
+      />
+      <div class="text-medium-emphasis">{{ t('share.canAddHint') }}</div>
+    </div>
     <AppFormGroup v-if="!single" v-slot="field" :label="t('share.stop')">
       <AppAutocomplete v-bind="field" v-model="toRemove" :items="users.everyone" item-title="login" item-value="id" multiple />
     </AppFormGroup>
@@ -154,3 +188,9 @@ async function save() {
     </div>
   </AppDialog>
 </template>
+
+<style scoped>
+.can-add-title {
+  font-weight: var(--pf-t--global--font--weight--body--bold, 600);
+}
+</style>

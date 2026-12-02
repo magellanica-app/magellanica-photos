@@ -1,6 +1,6 @@
 // The main path through the application in a real browser. It runs against the
 // stack that `make e2e` starts. Steps build on each other, so the first failure ends the run.
-import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -336,6 +336,88 @@ const steps = {
     await visitor.getByTestId('public-missing').waitFor()
     await context.close()
     await dialog().getByRole('button', { name: 'Close', exact: true }).click()
+  },
+  'a user given the right adds a photo to another user\'s album and takes it out': async () => {
+    await page.goto(`${BASE}/albums`)
+    await page.getByText('Trip').click()
+    await tiles(2)
+    const toggleRight = async () => {
+      await button('Album actions').click()
+      await page.locator('.v-list-item', { hasText: /^Share$/ }).click()
+      await dialog().getByLabel('guest', { exact: true }).click()
+      await expectRequest('/sharing', () => button('Save').click())
+      await button('Save').waitFor({ state: 'hidden' })
+    }
+    await toggleRight()
+    await page.getByTestId('album-notice').waitFor()
+
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-US' })
+    const guest = await context.newPage()
+    guest.on('pageerror', (error) => problems.push(`contributor's page error: ${error.message}`))
+    await guest.goto(BASE)
+    await guest.getByLabel('Login').fill('guest')
+    await guest.getByLabel('Password').fill(PASSWORD)
+    await guest.keyboard.press('Enter')
+    await guest.getByRole('button', { name: 'Upload', exact: true }).waitFor()
+    const guestTiles = (n) =>
+      guest.waitForFunction((k) => document.querySelectorAll('[data-testid=tile] img').length === k, n, { timeout: 30_000 }).catch(() => {
+        throw new Error(`timed out waiting for the contributor to see ${n} photos`)
+      })
+
+    await guest.goto(`${BASE}/albums`)
+    await guest.locator('.v-card-title', { hasText: 'Trip' }).click()
+    await guestTiles(2)
+    await guest.getByTestId('album-notice').getByText('GPS').waitFor()
+    const clipped = await guest.getByTestId('album-notice').evaluate((notice) => notice.scrollHeight > notice.clientHeight + 1)
+    if (clipped) {
+      throw new Error('the album notice is cut off')
+    }
+    await guest.getByRole('button', { name: 'Album actions', exact: true }).click()
+    await guest.locator('.v-list-item', { hasText: /^Upload to album$/ }).click()
+    const [chooser] = await Promise.all([guest.waitForEvent('filechooser'), guest.getByRole('button', { name: 'Choose files', exact: true }).click()])
+    // A file of its own: purged below, its content must not be one a later step imports.
+    const added = join(mkdtempSync(join(tmpdir(), 'e2e-contributor-')), 'added.png')
+    writeFileSync(added, Buffer.concat([readFileSync(PHOTOS[1]), Buffer.from('contributor')]))
+    await chooser.setFiles(added)
+    await guestTiles(3)
+
+    // The owner sees the added photo and cannot select it, but can make it the cover from the viewer.
+    await page.reload()
+    await previews(3)
+    if ((await page.getByTestId('tile-check').count()) !== 2) {
+      throw new Error('the owner can select another user\'s photo')
+    }
+
+    const addedTile = page.getByTestId('tile').filter({ hasNot: page.getByTestId('tile-check') })
+    await addedTile.getByTestId('tile-open').click()
+    await page.getByTestId('viewer').waitFor()
+    await expectRequest('/cover', () => button('Set as cover').click())
+    await closeWithEscape(page.getByTestId('viewer'))
+
+    // Only the contributor's own photo can be selected, and it leaves the album.
+    if ((await guest.getByTestId('tile-check').count()) !== 1) {
+      throw new Error('the contributor can select other users\' photos')
+    }
+    const own = guest.getByTestId('tile').filter({ has: guest.getByTestId('tile-check') })
+    await own.hover()
+    await guest.getByTestId('tile-check').click()
+    await guest.getByRole('button', { name: 'Remove from album', exact: true }).click()
+    await guestTiles(2)
+
+    // Out of the way of the later steps.
+    const mine = await (await guest.request.get(`${BASE}/api/v1/photos`)).json()
+    const ids = mine.items.map((photo) => photo.id)
+    for (const path of ['photos/trash', 'photos/purge']) {
+      const response = await guest.request.post(`${BASE}/api/v1/${path}`, { data: { ids } })
+      if (!response.ok()) {
+        throw new Error(`${path} answered ${response.status()}`)
+      }
+    }
+    await context.close()
+    await page.reload()
+    await tiles(2)
+    await toggleRight()
+    await page.getByTestId('album-notice').waitFor({ state: 'hidden' })
   },
   'upload into a new album from the dialog, then into it from the album menu': async () => {
     await page.goto(BASE)

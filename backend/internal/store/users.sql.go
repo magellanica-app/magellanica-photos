@@ -111,26 +111,28 @@ func (q *Queries) GetUserByLogin(ctx context.Context, login string) (User, error
 	return i, err
 }
 
-const listActiveUserLogins = `-- name: ListActiveUserLogins :many
-SELECT id, login FROM users WHERE NOT disabled ORDER BY lower(login)
+const listUserLogins = `-- name: ListUserLogins :many
+SELECT id, login, disabled FROM users ORDER BY lower(login)
 `
 
-type ListActiveUserLoginsRow struct {
-	ID    int64
-	Login string
+type ListUserLoginsRow struct {
+	ID       int64
+	Login    string
+	Disabled bool
 }
 
-// The logins any user can choose from when sharing. Disabled users cannot log in, so they are left out.
-func (q *Queries) ListActiveUserLogins(ctx context.Context) ([]ListActiveUserLoginsRow, error) {
-	rows, err := q.db.Query(ctx, listActiveUserLogins)
+// The logins of all users, to choose from when sharing and to name the authors
+// of photos. Disabled users are marked, as nothing new is shared with them.
+func (q *Queries) ListUserLogins(ctx context.Context) ([]ListUserLoginsRow, error) {
+	rows, err := q.db.Query(ctx, listUserLogins)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListActiveUserLoginsRow
+	var items []ListUserLoginsRow
 	for rows.Next() {
-		var i ListActiveUserLoginsRow
-		if err := rows.Scan(&i.ID, &i.Login); err != nil {
+		var i ListUserLoginsRow
+		if err := rows.Scan(&i.ID, &i.Login, &i.Disabled); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

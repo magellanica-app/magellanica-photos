@@ -189,7 +189,7 @@ const ko: typeof en = {
     network: '네트워크 오류',
     status: '업로드 실패 (상태 {status})',
     into: '{album}(으)로',
-    albumGone: '{album} 앨범이 더 이상 없습니다',
+    albumGone: '앨범 {album}이(가) 없거나 더 이상 추가할 수 없습니다',
   },
   uploadDialog: {
     title: '업로드',
@@ -301,6 +301,8 @@ const ko: typeof en = {
     with: '공유 대상',
     stop: '공유 중지 대상',
     note: '받는 사람은 원본 파일을 다운로드할 수 있으며, 원본에는 위치를 포함한 메타데이터가 남아 있습니다.',
+    canAdd: '사진을 추가할 수 있는 사람',
+    canAddHint: '자신의 사진을 앨범에 넣으며, 앨범을 볼 수 있는 모두에게 보입니다.',
   },
   addToAlbum: {
     title: '앨범에 추가',
@@ -405,6 +407,9 @@ const ko: typeof en = {
     upload: '앨범에 업로드',
     uploadPhotos: '사진 업로드',
     drop: '놓아서 이 앨범에 사진 업로드',
+    noticeShared: '공유 앨범: 다른 사용자가 사진을 추가할 수 있습니다',
+    noticePublic: '공유 앨범: 다른 사용자가 사진을 추가할 수 있고, 공개 링크를 가진 누구나 볼 수 있습니다',
+    noticeOriginals: '여기서 앨범을 보는 사람은 GPS 데이터가 포함된 내 사진 원본을 다운로드할 수 있습니다. 공개 링크는 미리보기만 보여 줍니다.',
   },
   tags: {
     description: '태그를 열면 해당 사진을 타임라인에서 볼 수 있습니다.',
@@ -576,6 +581,9 @@ const ko: typeof en = {
     unlinkText: '더 이상 {name}(으)로 로그인할 수 없습니다.',
     unlinkAction: '연결 해제',
     providerUnlinked: '제공자 연결을 해제했습니다',
+    folderAlbumHidden: '볼 수 없는 앨범',
+    folderInactive: '추가되지 않음: 더 이상 이 앨범에 추가할 수 없습니다',
+    folderPublic: '이 앨범에는 공개 링크가 있습니다',
   },
   users: {
     title: '사용자',
@@ -592,6 +600,7 @@ const ko: typeof en = {
     resetTwoFactorTitle: '{login}의 2단계 인증 초기화',
     resetTwoFactorText: '다시 설정하기 전까지 {login}은(는) 비밀번호만으로 로그인합니다. 앱과 복구 코드를 모두 잃어버렸을 때만 하세요.',
     resetHint: '이 사용자는 모든 곳에서 로그아웃됩니다.',
+    disabledAuthor: '{login} (비활성화된 계정)',
   },
   logs: {
     title: '로그',

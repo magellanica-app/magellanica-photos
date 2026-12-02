@@ -36,7 +36,7 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 30 | [Shared content without a page of its own](#30-shared-content-without-a-page-of-its-own) | Done; checked in backend tests, the browser test, on the development stack and by hand | |
 | 31 | [Faces only in chosen albums](#31-faces-only-in-chosen-albums) | Done; checked in backend tests, with a script on the development stack and by hand | |
 | 32 | [The viewer's star does not blink](#32-the-viewers-star-does-not-blink) | Planned | Everything |
-| 33 | [Albums others can add to](#33-albums-others-can-add-to) | Planned | The build |
+| 33 | [Albums others can add to](#33-albums-others-can-add-to) | Built; checked in backend tests and the browser test | A check by hand |
 
 ## 1. Administration page
 
@@ -934,9 +934,9 @@ Proposed: draw the star at once as an outline, and fill it when the answer says 
 
 ## 33. Albums others can add to
 
-**Status:** planned; decided on 2026-12-02, the plan below is not built.
+**Status:** built on 2026-12-02; checked in backend tests and the browser test. A check by hand is left.
 
-Sharing is read-only for recipients (see [decisions](architecture.md#decisions)). The owner of an album can let chosen users add their own photos to it, and those users can remove what they added. Ownership of the album and ownership of each photo stay separate.
+Sharing was read-only for recipients (see [decisions](architecture.md#decisions)). The owner of an album can let chosen users add their own photos to it, and those users can remove what they added. Ownership of the album and ownership of each photo stay separate.
 
 Decided on 2026-12-02:
 
@@ -950,6 +950,12 @@ Decided on 2026-12-02:
 - **Access to the album taken away:** the contributor's photos leave the album for everyone, its public links included, and return if the access does, so that nobody is shown in an album they cannot see or take their photos out of.
 
 Accepted consequences: the owner has no way to take one unwanted photo of another user out of the album, apart from taking that user's access away, which hides all of their photos, though not those of a disabled user who still has the share until it is removed. A contributor learns of a public link made later only on opening the album, also when a WebDAV folder keeps filling it.
+
+### As built
+
+The plan was followed, except that the membership rule is repeated in each query as `album_visible_to(a, p.owner_id, false)` for another user's photo, with no view, as every reader already has the photo and the album. Storage is `album_shares.can_add` and migration 00053. A user who can only look at an album and has no photos in it still gets 404 on removing.
+
+Speed was measured on 2026-12-02 in the test containers on the Mac, with 100,000 photos of one user, 20,000 of another and an album of 13,000, 3,000 of them the other user's (medians of 9 runs, before → after): the timeline with shared photos 52 → 57 ms; its month counts 124 → 137 ms for the album owner and 747 → 473 ms for a recipient; the first page of the album 9 → 6 ms; its month counts 53 → 88 ms, the added cost of asking about each added photo, and with 3,000 more photos listed; the lists of 20 albums 300 → 57 ms. Not measured on the NAS.
 
 ### Plan
 

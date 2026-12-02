@@ -30,8 +30,21 @@ const renameOpen = ref(false)
 const deleteOpen = ref(false)
 const shareOpen = ref(false)
 const linksOpen = ref(false)
-// Another user's album is read-only here, even for an administrator.
+// Another user's album takes photos only from those given the right, an
+// administrator included.
 const owned = computed(() => album.value?.ownerId === auth.user?.id)
+const canAdd = computed(() => album.value?.canAdd ?? false)
+// With other users' photos in it, a viewer may have their own to take out.
+const mode = computed(() => (owned.value || canAdd.value || album.value?.collaborative ? 'library' : 'shared'))
+const notice = computed(() => {
+  if (!album.value?.collaborative) {
+    return null
+  }
+  return {
+    title: t(album.value.publicLink ? 'album.noticePublic' : 'album.noticeShared'),
+    text: !owned.value && canAdd.value ? t('album.noticeOriginals') : undefined,
+  }
+})
 const breadcrumbs = computed(() => [{ title: t('nav.albums'), to: '/albums' }])
 const photoCount = computed(() => t('common.photos', album.value?.photoCount ?? 0))
 
@@ -101,10 +114,11 @@ async function setCover(photoId: number | null) {
   album.value = data
 }
 
-// A single photo can become the cover; any can leave the album.
+// Only the user's own photos can be selected. A single one can become the cover
+// of the user's album; any can leave an album.
 function albumActions(ids: number[]): ExtraAction[] {
   const actions: ExtraAction[] = []
-  if (ids.length === 1) {
+  if (owned.value && ids.length === 1) {
     actions.push({ key: 'cover', icon: 'fa-image', text: t('album.setCover'), action: () => setCover(ids[0]!), done: t('album.coverChanged') })
   }
   actions.push({
@@ -117,6 +131,19 @@ function albumActions(ids: number[]): ExtraAction[] {
   return actions
 }
 
+// A change of sharing changes who adds, and whose photos the album shows.
+async function sharingChanged() {
+  await loadAlbum()
+  await photos.reload()
+}
+
+// A link made or revoked changes the notice.
+watch(linksOpen, (open) => {
+  if (!open) {
+    void loadAlbum()
+  }
+})
+
 async function resetCover() {
   try {
     await setCover(null)
@@ -128,34 +155,37 @@ async function resetCover() {
 </script>
 
 <template>
-  <UploadDropZone v-if="album" :hint="t('album.drop')" :disabled="!owned" @files="(chosen) => uploads.add(chosen.files, uploadTarget, chosen.skipped)">
-    <PhotoBrowser ref="browser" :mode="owned ? 'library' : 'shared'" :extra-actions="owned ? albumActions : undefined" @tagged="loadAlbum">
+  <UploadDropZone v-if="album" :hint="t('album.drop')" :disabled="!canAdd" @files="(chosen) => uploads.add(chosen.files, uploadTarget, chosen.skipped)">
+    <PhotoBrowser ref="browser" :mode="mode" :extra-actions="mode === 'library' ? albumActions : undefined" :set-cover="owned ? setCover : undefined" @tagged="loadAlbum">
       <template #header>
         <AppPageHeader :title="album.name" :description="photoCount" keep-description :breadcrumbs="breadcrumbs">
-          <template v-if="owned" #actions>
+          <template v-if="canAdd" #actions>
             <v-menu>
               <template #activator="{ props }">
                 <v-btn v-bind="props" icon="fa-ellipsis-vertical" variant="text" :aria-label="t('albums.actions')" />
               </template>
               <v-list density="compact">
                 <v-list-item :title="t('album.upload')" prepend-icon="fa-upload" @click="uploads.openDialog(uploadTarget)" />
-                <v-list-item :title="t('common.rename')" prepend-icon="fa-pen" @click="renameOpen = true" />
-                <v-list-item :title="t('browser.share')" prepend-icon="fa-share-nodes" @click="shareOpen = true" />
-                <v-list-item :title="t('publicLinks.title')" prepend-icon="fa-link" @click="linksOpen = true" />
-                <v-list-item
-                  v-if="album.coverChosen"
-                  :title="t('album.resetCover')"
-                  prepend-icon="fa-arrow-rotate-left"
-                  @click="resetCover"
-                />
-                <v-list-item :title="t('album.delete')" prepend-icon="fa-trash-can" @click="deleteOpen = true" />
+                <template v-if="owned">
+                  <v-list-item :title="t('common.rename')" prepend-icon="fa-pen" @click="renameOpen = true" />
+                  <v-list-item :title="t('browser.share')" prepend-icon="fa-share-nodes" @click="shareOpen = true" />
+                  <v-list-item :title="t('publicLinks.title')" prepend-icon="fa-link" @click="linksOpen = true" />
+                  <v-list-item
+                    v-if="album.coverChosen"
+                    :title="t('album.resetCover')"
+                    prepend-icon="fa-arrow-rotate-left"
+                    @click="resetCover"
+                  />
+                  <v-list-item :title="t('album.delete')" prepend-icon="fa-trash-can" @click="deleteOpen = true" />
+                </template>
               </v-list>
             </v-menu>
           </template>
         </AppPageHeader>
+        <v-alert v-if="notice" type="info" :title="notice.title" :text="notice.text" class="mx-4 mx-sm-6 mb-4 flex-0-0" data-testid="album-notice" />
       </template>
       <template #empty>
-        <EmptyState v-if="owned" icon="fa-book-open" :title="t('album.empty')" :text="t('album.emptyText')">
+        <EmptyState v-if="canAdd" icon="fa-book-open" :title="t('album.empty')" :text="t('album.emptyText')">
           <template #actions>
             <v-btn :text="t('album.uploadPhotos')" color="primary" prepend-icon="fa-upload" @click="uploads.openDialog(uploadTarget)" />
             <v-btn :text="t('common.openTimeline')" color="primary" variant="text" to="/" />
@@ -166,7 +196,7 @@ async function resetCover() {
     </PhotoBrowser>
   </UploadDropZone>
 
-  <ShareDialog v-model="shareOpen" :album-id="id" @done="loadAlbum" />
+  <ShareDialog v-model="shareOpen" :album-id="id" @done="sharingChanged" />
   <AlbumLinksDialog v-model="linksOpen" :album-id="id" />
   <NameDialog
     v-model="renameOpen"

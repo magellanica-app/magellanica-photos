@@ -188,7 +188,7 @@ const de: typeof en = {
     network: 'Netzwerkfehler',
     status: 'Hochladen fehlgeschlagen mit Status {status}',
     into: 'In {album}',
-    albumGone: 'Das Album {album} existiert nicht mehr',
+    albumGone: 'Das Album {album} existiert nicht mehr, oder du darfst ihm nichts mehr hinzufügen',
   },
   uploadDialog: {
     title: 'Hochladen',
@@ -301,6 +301,8 @@ const de: typeof en = {
     with: 'Teilen mit',
     stop: 'Nicht mehr teilen mit',
     note: 'Empfänger können die Originaldateien herunterladen, die ihre Metadaten behalten, auch den Aufnahmeort.',
+    canAdd: 'Dürfen Fotos hinzufügen',
+    canAddHint: 'Sie legen eigene Fotos in das Album, und alle, die das Album sehen, sehen sie.',
   },
   addToAlbum: {
     title: 'Zum Album hinzufügen',
@@ -405,6 +407,9 @@ const de: typeof en = {
     upload: 'In Album hochladen',
     uploadPhotos: 'Fotos hochladen',
     drop: 'Fotos ablegen, um sie in dieses Album hochzuladen',
+    noticeShared: 'Geteiltes Album: Andere können Fotos hinzufügen',
+    noticePublic: 'Geteiltes Album: Andere können Fotos hinzufügen, und öffentliche Links zeigen es allen, die sie haben',
+    noticeOriginals: 'Wer das Album hier sieht, kann die Originale deiner Fotos samt GPS-Daten herunterladen. Öffentliche Links zeigen nur Vorschauen.',
   },
   tags: {
     description: 'Öffne ein Schlagwort, um seine Fotos in der Zeitleiste zu sehen.',
@@ -576,6 +581,9 @@ const de: typeof en = {
     unlinkText: 'Sie können sich dann nicht mehr mit {name} anmelden.',
     unlinkAction: 'Trennen',
     providerUnlinked: 'Der Anbieter ist getrennt',
+    folderAlbumHidden: 'Ein Album, das du nicht sehen kannst',
+    folderInactive: 'Wird nicht hinzugefügt: Du darfst diesem Album nichts mehr hinzufügen',
+    folderPublic: 'Das Album hat einen öffentlichen Link',
   },
   users: {
     title: 'Benutzer',
@@ -592,6 +600,7 @@ const de: typeof en = {
     resetTwoFactorTitle: 'Anmeldung in zwei Schritten von {login} zurücksetzen',
     resetTwoFactorText: '{login} meldet sich nur mit dem Passwort an, bis es neu eingerichtet ist. Nur tun, wenn App und Wiederherstellungscodes verloren sind.',
     resetHint: 'Dieser Benutzer wird überall abgemeldet.',
+    disabledAuthor: '{login} (Konto deaktiviert)',
   },
   logs: {
     title: 'Protokolle',

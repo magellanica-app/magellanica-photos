@@ -24,6 +24,8 @@ const props = defineProps<{
   canFindSimilar: boolean
   // Whether the viewer offers to archive the photo: not in the trash.
   canArchive: boolean
+  // The photo is another user's in the current user's album.
+  canSetCover?: boolean
   paused: boolean
 }>()
 const emit = defineEmits<{
@@ -31,6 +33,7 @@ const emit = defineEmits<{
   navigate: [photo: Photo]
   trash: [photo: Photo]
   archive: [photo: Photo, value: boolean, done: (ok: boolean) => void]
+  cover: [photo: Photo]
   tags: [photo: Photo]
   share: [photo: Photo]
   similar: [photo: Photo]
@@ -186,6 +189,7 @@ interface ViewerAction {
   active?: boolean
 }
 const secondaryActions = computed<ViewerAction[]>(() => [
+  ...(props.canSetCover ? [{ key: 'cover', icon: 'fa-image', text: t('album.setCover'), click: () => emit('cover', props.photo) }] : []),
   ...(props.canFindSimilar ? [{ key: 'similar', icon: 'fa-clone', text: t('viewer.similar'), click: () => emit('similar', props.photo) }] : []),
   ...(original.value
     ? [
@@ -256,7 +260,7 @@ const next = computed(() => ready.value[index.value + 1])
 
 const details = computed(() => {
   const date = new Date(shown.value.takenAt ?? shown.value.createdAt)
-  const owner = shown.value.ownerId === auth.user?.id ? null : users.login(shown.value.ownerId)
+  const owner = shown.value.ownerId === auth.user?.id ? null : users.author(shown.value.ownerId)
   const duration = shown.value.duration !== null && formatDuration(shown.value.duration)
   return [selectedVersion.value === 'edited' && t('viewer.originalVersion'), rawFormats.get(shown.value.mime), owner && t('viewer.sharedBy', { owner }), libraryFile.value?.path && t('viewer.inFolder', { path: libraryFile.value.path }), formatDateTime(date), shown.value.width && `${shown.value.width} × ${shown.value.height}`, duration]
     .filter(Boolean)

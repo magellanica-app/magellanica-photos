@@ -459,7 +459,7 @@ export interface paths {
         get: operations["listWebDAVAlbums"];
         put?: never;
         /**
-         * Link a WebDAV folder to one of the current user's albums
+         * Link a WebDAV folder to an album the current user owns or can add to
          * @description The folder need not exist yet. "/" links the whole tree. A user can link at most 100 folders.
          */
         post: operations["createWebDAVAlbum"];
@@ -516,7 +516,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the logins of active users, to choose whom to share with */
+        /** List the logins of all users, to choose whom to share with and to name the authors of photos */
         get: operations["listUserDirectory"];
         put?: never;
         post?: never;
@@ -1551,7 +1551,7 @@ export interface paths {
         };
         /**
          * Get who can see an album
-         * @description For the album's owner.
+         * @description For the album's owner. A user the album is shared with by login may be given the right to add their own photos. The photos of a user who loses access to the album leave it until the access returns.
          */
         get: operations["getAlbumSharing"];
         put?: never;
@@ -1577,7 +1577,7 @@ export interface paths {
         put?: never;
         /**
          * Add photos to an album
-         * @description Photos of other users and photos in the trash are ignored.
+         * @description For the owner and users given the right to add. Each adds their own photos: photos of other users and photos in the trash are ignored. Without the right the album answers 404.
          */
         post: operations["addAlbumPhotos"];
         delete?: never;
@@ -1595,7 +1595,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Remove photos from an album and keep them in the library */
+        /**
+         * Remove photos from an album and keep them in the library
+         * @description Everyone removes only their own photos, also after losing the right to add; the album's owner cannot remove another user's. A user who can only look at the album and has none of the photos gets 404.
+         */
         post: operations["removeAlbumPhotos"];
         delete?: never;
         options?: never;
@@ -2393,6 +2396,10 @@ export interface components {
             /** Format: int64 */
             id: number;
             login: string;
+            /** @description Set in the directory for a disabled account */
+            disabled?: boolean;
+            /** @description Set in the sharing of an album for a user who can add photos */
+            canAdd?: boolean;
         };
         /** @enum {string} */
         Visibility: "private" | "all";
@@ -2408,6 +2415,10 @@ export interface components {
             add?: number[];
             /** @description Users to stop sharing with */
             remove?: number[];
+            /** @description Users the album is shared with, who may add photos from now on. Albums only */
+            allowAdding?: number[];
+            /** @description Users who may no longer add photos. Albums only */
+            forbidAdding?: number[];
         };
         MapCluster: {
             /** Format: double */
@@ -2741,6 +2752,12 @@ export interface components {
             coverChosen: boolean;
             /** Format: date-time */
             createdAt: string;
+            /** @description Whether the current user can add photos */
+            canAdd: boolean;
+            /** @description Whether users other than the owner can add photos or have photos in the album */
+            collaborative: boolean;
+            /** @description Whether a public link to the album works. Told to the owner, to those who can add and to those with photos in it; false for others */
+            publicLink: boolean;
         };
         TagRef: {
             /** Format: int64 */
@@ -2798,7 +2815,12 @@ export interface components {
             path: string;
             /** Format: int64 */
             albumId: number;
+            /** @description Empty once the user can no longer see the album */
             albumName: string;
+            /** @description Whether uploads into the folder are added to the album, as the user can add to it */
+            active: boolean;
+            /** @description Whether a public link to the album works */
+            publicLink: boolean;
         };
         NewAppPassword: components["schemas"]["AppPassword"] & {
             /** @description Four groups of five characters, shown only once */
@@ -3545,7 +3567,7 @@ export interface operations {
             query: {
                 /** @description The file's name, which also tells TIFF-based RAWs apart */
                 name: string;
-                /** @description An album of the caller's own to add the photo to, a duplicate included. Another's is 404 */
+                /** @description An album the caller owns or can add to, to add the photo to, a duplicate included. Any other is 404 */
                 album?: number;
             };
             header?: never;
@@ -3736,7 +3758,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Active users, by login */
+            /** @description Users by login. Disabled ones are marked, and nothing new is shared with them */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3835,7 +3857,7 @@ export interface operations {
     uploadPhoto: {
         parameters: {
             query?: {
-                /** @description An album of the user's own to add the photo to, a duplicate included. Checked before the file is read. */
+                /** @description An album the user owns or can add to, to add the photo to, a duplicate included. Checked before the file is read. */
                 album?: number;
             };
             header?: never;

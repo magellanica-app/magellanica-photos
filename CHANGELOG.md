@@ -4,6 +4,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- Albums others can add to: in the sharing of an album its owner chooses who of the recipients may add their own photos, from the browser, over WebDAV or from an API client. Each removes only their own photos, and the owner may make one of another user's the cover. Those photos are seen by everyone who sees the album, its public links included, and leave it while their owner has no access to it. Such an album says at its top that it is shared and whether it has a public link. One migration runs forward only on the first start.
 - People: each user chooses in the profile where faces are found, everywhere (the default) or only in the albums they pick, so that, say, sports events stay out of People. Faces already found elsewhere are hidden, not deleted, and come back with their names. One migration runs forward only on the first start.
 - The "Shared with me" page is gone. The albums page has a "Mine / All" switch, saved for the user, that shows the albums shared with you next to your own, with their owner, and the timeline marks other users' photos as shared. One migration runs forward only on the first start.
 - People: each person has an address of their own, with "People / Name" at the top in place of a button back, so the browser's Back and a reload keep the person.

@@ -30,14 +30,16 @@ WHERE l.token = @token
 -- processed, or hidden under another one (a RAW under its JPEG) are left out.
 -- name: ListPublicPhotos :many
 SELECT p.id, p.mime, p.width, p.height, p.taken_at, p.duration, p.preview_version
-FROM album_photos ap JOIN photos p ON p.id = ap.photo_id
+FROM album_photos ap JOIN photos p ON p.id = ap.photo_id JOIN albums a ON a.id = ap.album_id
 WHERE ap.album_id = @album_id
+  AND (a.owner_id = p.owner_id OR album_visible_to(a, p.owner_id, false))
   AND p.deleted_at IS NULL AND p.status = 'ready'
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
 ORDER BY p.sort_at DESC, p.id DESC;
 
 -- name: GetPublicPhoto :one
-SELECT p.* FROM album_photos ap JOIN photos p ON p.id = ap.photo_id
+SELECT p.* FROM album_photos ap JOIN photos p ON p.id = ap.photo_id JOIN albums a ON a.id = ap.album_id
 WHERE ap.album_id = @album_id AND p.id = @photo_id
+  AND (a.owner_id = p.owner_id OR album_visible_to(a, p.owner_id, false))
   AND p.deleted_at IS NULL AND p.status = 'ready'
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id);

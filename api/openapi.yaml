@@ -623,7 +623,7 @@ paths:
             type: string
         - name: album
           in: query
-          description: An album of the caller's own to add the photo to, a duplicate included. Another's is 404
+          description: An album the caller owns or can add to, to add the photo to, a duplicate included. Any other is 404
           schema:
             type: integer
             format: int64
@@ -687,7 +687,7 @@ paths:
                   $ref: "#/components/schemas/WebDAVAlbum"
     post:
       operationId: createWebDAVAlbum
-      summary: Link a WebDAV folder to one of the current user's albums
+      summary: Link a WebDAV folder to an album the current user owns or can add to
       description: >-
         The folder need not exist yet. "/" links the whole tree. A user can link
         at most 100 folders.
@@ -778,10 +778,10 @@ paths:
   /users/directory:
     get:
       operationId: listUserDirectory
-      summary: List the logins of active users, to choose whom to share with
+      summary: List the logins of all users, to choose whom to share with and to name the authors of photos
       responses:
         "200":
-          description: Active users, by login
+          description: Users by login. Disabled ones are marked, and nothing new is shared with them
           content:
             application/json:
               schema:
@@ -941,8 +941,8 @@ paths:
         - name: album
           in: query
           description: >-
-            An album of the user's own to add the photo to, a duplicate included.
-            Checked before the file is read.
+            An album the user owns or can add to, to add the photo to, a duplicate
+            included. Checked before the file is read.
           schema:
             type: integer
             format: int64
@@ -2388,7 +2388,10 @@ paths:
     get:
       operationId: getAlbumSharing
       summary: Get who can see an album
-      description: For the album's owner.
+      description: >-
+        For the album's owner. A user the album is shared with by login may be given the right to add
+        their own photos. The photos of a user who loses access to the album leave it until the access
+        returns.
       parameters:
         - $ref: "#/components/parameters/Id"
       responses:
@@ -2423,7 +2426,9 @@ paths:
     post:
       operationId: addAlbumPhotos
       summary: Add photos to an album
-      description: Photos of other users and photos in the trash are ignored.
+      description: >-
+        For the owner and users given the right to add. Each adds their own photos: photos of other
+        users and photos in the trash are ignored. Without the right the album answers 404.
       parameters:
         - $ref: "#/components/parameters/Id"
       requestBody:
@@ -2439,6 +2444,10 @@ paths:
     post:
       operationId: removeAlbumPhotos
       summary: Remove photos from an album and keep them in the library
+      description: >-
+        Everyone removes only their own photos, also after losing the right to add; the album's owner
+        cannot remove another user's. A user who can only look at the album and has none of the photos
+        gets 404.
       parameters:
         - $ref: "#/components/parameters/Id"
       requestBody:
@@ -3639,6 +3648,12 @@ components:
           format: int64
         login:
           type: string
+        disabled:
+          description: Set in the directory for a disabled account
+          type: boolean
+        canAdd:
+          description: Set in the sharing of an album for a user who can add photos
+          type: boolean
     Visibility:
       type: string
       enum: [private, all]
@@ -3667,6 +3682,18 @@ components:
             format: int64
         remove:
           description: Users to stop sharing with
+          type: array
+          items:
+            type: integer
+            format: int64
+        allowAdding:
+          description: Users the album is shared with, who may add photos from now on. Albums only
+          type: array
+          items:
+            type: integer
+            format: int64
+        forbidAdding:
+          description: Users who may no longer add photos. Albums only
           type: array
           items:
             type: integer
@@ -4175,7 +4202,7 @@ components:
           type: boolean
     Album:
       type: object
-      required: [id, ownerId, name, shared, photoCount, coverPhotoId, coverChosen, createdAt]
+      required: [id, ownerId, name, shared, photoCount, coverPhotoId, coverChosen, createdAt, canAdd, collaborative, publicLink]
       properties:
         id:
           type: integer
@@ -4201,6 +4228,17 @@ components:
         createdAt:
           type: string
           format: date-time
+        canAdd:
+          description: Whether the current user can add photos
+          type: boolean
+        collaborative:
+          description: Whether users other than the owner can add photos or have photos in the album
+          type: boolean
+        publicLink:
+          description: >-
+            Whether a public link to the album works. Told to the owner, to those who can add and to
+            those with photos in it; false for others
+          type: boolean
     TagRef:
       type: object
       required: [id, name]
@@ -4281,7 +4319,7 @@ components:
           enum: [present, trashed, purged]
     WebDAVAlbum:
       type: object
-      required: [id, path, albumId, albumName]
+      required: [id, path, albumId, albumName, active, publicLink]
       properties:
         id:
           type: integer
@@ -4293,7 +4331,14 @@ components:
           type: integer
           format: int64
         albumName:
+          description: Empty once the user can no longer see the album
           type: string
+        active:
+          description: Whether uploads into the folder are added to the album, as the user can add to it
+          type: boolean
+        publicLink:
+          description: Whether a public link to the album works
+          type: boolean
     NewAppPassword:
       allOf:
         - $ref: "#/components/schemas/AppPassword"

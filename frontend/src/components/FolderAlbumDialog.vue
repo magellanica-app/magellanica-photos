@@ -4,6 +4,7 @@
 import { ref, shallowRef, watch } from 'vue'
 
 import { api, type Album, type WebDAVAlbum } from '../api/client'
+import { addableAlbums } from '../lib/addableAlbums'
 import { apiError } from '../i18n/apiErrors'
 import AppAutocomplete from './AppAutocomplete.vue'
 import AppDialog from './AppDialog.vue'
@@ -27,9 +28,9 @@ watch(open, async (isOpen) => {
   folder.value = null
   albumId.value = null
   error.value = ''
-  const [foldersRes, albumsRes] = await Promise.all([api.GET('/me/webdav-folders'), api.GET('/albums')])
+  const [foldersRes, addable] = await Promise.all([api.GET('/me/webdav-folders'), addableAlbums()])
   folders.value = foldersRes.data ?? []
-  albums.value = albumsRes.data ?? []
+  albums.value = addable
 })
 
 async function create() {

@@ -96,24 +96,28 @@ SELECT to_char(date_trunc('month', p.sort_at AT TIME ZONE $1::text), 'YYYY-MM'):
 FROM photos p
 WHERE (p.owner_id = $2
        OR ($3::boolean AND p.status = 'ready'
-           AND (photo_shared_directly(p, $2::bigint) OR photo_in_visible_album(p, $2::bigint))))
+           AND (photo_shared_directly(p, $2::bigint) OR photo_in_visible_album(p, $2::bigint)))
+       -- An album is listed by its photos, whoever they belong to.
+       OR $4::bigint IS NOT NULL)
   AND p.deleted_at IS NULL
   -- A photo not processed yet has no date or size to place it by.
   AND p.status <> 'pending'
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
-  AND (NOT $4::boolean
+  AND (NOT $5::boolean
        OR EXISTS (SELECT 1 FROM photo_favorites f WHERE f.photo_id = p.id AND f.user_id = $2))
   -- The user's archived photos leave the timeline and stay in albums, people
   -- and favorites; the archived filter lists only them.
-  AND (CASE WHEN $5::boolean
+  AND (CASE WHEN $6::boolean
             THEN EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = $2)
-            WHEN $6::bigint IS NULL AND $7::bigint IS NULL AND NOT $4::boolean
+            WHEN $4::bigint IS NULL AND $7::bigint IS NULL AND NOT $5::boolean
             THEN NOT EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = $2)
             ELSE true END)
   AND ($8::timestamptz IS NULL OR p.sort_at >= $8::timestamptz)
   AND ($9::timestamptz IS NULL OR p.sort_at < $9::timestamptz)
-  AND ($6::bigint IS NULL
-       OR EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = $6::bigint))
+  AND ($4::bigint IS NULL
+       OR EXISTS (SELECT 1 FROM album_photos ap JOIN albums a ON a.id = ap.album_id
+                  WHERE ap.photo_id = p.id AND ap.album_id = $4::bigint
+                    AND (a.owner_id = p.owner_id OR album_visible_to(a, p.owner_id, false))))
   -- The photos with a face of one of the owner's people. Face groups are
   -- private: another user's person matches nothing.
   AND ($7::bigint IS NULL
@@ -140,9 +144,9 @@ type CountTimelineMonthsParams struct {
 	Tz         string
 	OwnerID    int64
 	WithShared bool
+	AlbumID    *int64
 	Favorites  bool
 	Archived   bool
-	AlbumID    *int64
 	PersonID   *int64
 	FromTime   *time.Time
 	ToTime     *time.Time
@@ -168,9 +172,9 @@ func (q *Queries) CountTimelineMonths(ctx context.Context, arg CountTimelineMont
 		arg.Tz,
 		arg.OwnerID,
 		arg.WithShared,
+		arg.AlbumID,
 		arg.Favorites,
 		arg.Archived,
-		arg.AlbumID,
 		arg.PersonID,
 		arg.FromTime,
 		arg.ToTime,
@@ -682,25 +686,29 @@ SELECT p.camera::text AS name, count(*) AS count
 FROM photos p
 WHERE (p.owner_id = $1
        OR ($2::boolean AND p.status = 'ready'
-           AND (photo_shared_directly(p, $1::bigint) OR photo_in_visible_album(p, $1::bigint))))
+           AND (photo_shared_directly(p, $1::bigint) OR photo_in_visible_album(p, $1::bigint)))
+       -- An album is listed by its photos, whoever they belong to.
+       OR $3::bigint IS NOT NULL)
   AND p.deleted_at IS NULL
   -- A photo not processed yet has no date or size to place it by.
   AND p.status <> 'pending'
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
-  AND (NOT $3::boolean
+  AND (NOT $4::boolean
        OR EXISTS (SELECT 1 FROM photo_favorites f WHERE f.photo_id = p.id AND f.user_id = $1))
   -- The user's archived photos leave the timeline and stay in albums, people
   -- and favorites; the archived filter lists only them.
-  AND (CASE WHEN $4::boolean
+  AND (CASE WHEN $5::boolean
             THEN EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = $1)
-            WHEN $5::bigint IS NULL AND $6::bigint IS NULL AND NOT $3::boolean
+            WHEN $3::bigint IS NULL AND $6::bigint IS NULL AND NOT $4::boolean
             THEN NOT EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = $1)
             ELSE true END)
   AND p.camera IS NOT NULL
   AND ($7::timestamptz IS NULL OR p.sort_at >= $7::timestamptz)
   AND ($8::timestamptz IS NULL OR p.sort_at < $8::timestamptz)
-  AND ($5::bigint IS NULL
-       OR EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = $5::bigint))
+  AND ($3::bigint IS NULL
+       OR EXISTS (SELECT 1 FROM album_photos ap JOIN albums a ON a.id = ap.album_id
+                  WHERE ap.photo_id = p.id AND ap.album_id = $3::bigint
+                    AND (a.owner_id = p.owner_id OR album_visible_to(a, p.owner_id, false))))
   -- The photos with a face of one of the owner's people. Face groups are
   -- private: another user's person matches nothing.
   AND ($6::bigint IS NULL
@@ -718,9 +726,9 @@ ORDER BY p.camera
 type ListCamerasParams struct {
 	OwnerID    int64
 	WithShared bool
+	AlbumID    *int64
 	Favorites  bool
 	Archived   bool
-	AlbumID    *int64
 	PersonID   *int64
 	FromTime   *time.Time
 	ToTime     *time.Time
@@ -743,9 +751,9 @@ func (q *Queries) ListCameras(ctx context.Context, arg ListCamerasParams) ([]Lis
 	rows, err := q.db.Query(ctx, listCameras,
 		arg.OwnerID,
 		arg.WithShared,
+		arg.AlbumID,
 		arg.Favorites,
 		arg.Archived,
-		arg.AlbumID,
 		arg.PersonID,
 		arg.FromTime,
 		arg.ToTime,
@@ -980,24 +988,28 @@ FROM photos p
 CROSS JOIN LATERAL unnest(photo_kinds(p.mime, p.has_motion, p.has_raw)) AS k(name)
 WHERE (p.owner_id = $1
        OR ($2::boolean AND p.status = 'ready'
-           AND (photo_shared_directly(p, $1::bigint) OR photo_in_visible_album(p, $1::bigint))))
+           AND (photo_shared_directly(p, $1::bigint) OR photo_in_visible_album(p, $1::bigint)))
+       -- An album is listed by its photos, whoever they belong to.
+       OR $3::bigint IS NOT NULL)
   AND p.deleted_at IS NULL
   -- A photo not processed yet has no date or size to place it by.
   AND p.status <> 'pending'
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
-  AND (NOT $3::boolean
+  AND (NOT $4::boolean
        OR EXISTS (SELECT 1 FROM photo_favorites f WHERE f.photo_id = p.id AND f.user_id = $1))
   -- The user's archived photos leave the timeline and stay in albums, people
   -- and favorites; the archived filter lists only them.
-  AND (CASE WHEN $4::boolean
+  AND (CASE WHEN $5::boolean
             THEN EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = $1)
-            WHEN $5::bigint IS NULL AND $6::bigint IS NULL AND NOT $3::boolean
+            WHEN $3::bigint IS NULL AND $6::bigint IS NULL AND NOT $4::boolean
             THEN NOT EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = $1)
             ELSE true END)
   AND ($7::timestamptz IS NULL OR p.sort_at >= $7::timestamptz)
   AND ($8::timestamptz IS NULL OR p.sort_at < $8::timestamptz)
-  AND ($5::bigint IS NULL
-       OR EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = $5::bigint))
+  AND ($3::bigint IS NULL
+       OR EXISTS (SELECT 1 FROM album_photos ap JOIN albums a ON a.id = ap.album_id
+                  WHERE ap.photo_id = p.id AND ap.album_id = $3::bigint
+                    AND (a.owner_id = p.owner_id OR album_visible_to(a, p.owner_id, false))))
   -- The photos with a face of one of the owner's people. Face groups are
   -- private: another user's person matches nothing.
   AND ($6::bigint IS NULL
@@ -1015,9 +1027,9 @@ ORDER BY 1
 type ListKindsParams struct {
 	OwnerID    int64
 	WithShared bool
+	AlbumID    *int64
 	Favorites  bool
 	Archived   bool
-	AlbumID    *int64
 	PersonID   *int64
 	FromTime   *time.Time
 	ToTime     *time.Time
@@ -1035,9 +1047,9 @@ func (q *Queries) ListKinds(ctx context.Context, arg ListKindsParams) ([]ListKin
 	rows, err := q.db.Query(ctx, listKinds,
 		arg.OwnerID,
 		arg.WithShared,
+		arg.AlbumID,
 		arg.Favorites,
 		arg.Archived,
-		arg.AlbumID,
 		arg.PersonID,
 		arg.FromTime,
 		arg.ToTime,
@@ -1068,25 +1080,29 @@ SELECT p.lens::text AS name, count(*) AS count
 FROM photos p
 WHERE (p.owner_id = $1
        OR ($2::boolean AND p.status = 'ready'
-           AND (photo_shared_directly(p, $1::bigint) OR photo_in_visible_album(p, $1::bigint))))
+           AND (photo_shared_directly(p, $1::bigint) OR photo_in_visible_album(p, $1::bigint)))
+       -- An album is listed by its photos, whoever they belong to.
+       OR $3::bigint IS NOT NULL)
   AND p.deleted_at IS NULL
   -- A photo not processed yet has no date or size to place it by.
   AND p.status <> 'pending'
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
-  AND (NOT $3::boolean
+  AND (NOT $4::boolean
        OR EXISTS (SELECT 1 FROM photo_favorites f WHERE f.photo_id = p.id AND f.user_id = $1))
   -- The user's archived photos leave the timeline and stay in albums, people
   -- and favorites; the archived filter lists only them.
-  AND (CASE WHEN $4::boolean
+  AND (CASE WHEN $5::boolean
             THEN EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = $1)
-            WHEN $5::bigint IS NULL AND $6::bigint IS NULL AND NOT $3::boolean
+            WHEN $3::bigint IS NULL AND $6::bigint IS NULL AND NOT $4::boolean
             THEN NOT EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = $1)
             ELSE true END)
   AND p.lens IS NOT NULL
   AND ($7::timestamptz IS NULL OR p.sort_at >= $7::timestamptz)
   AND ($8::timestamptz IS NULL OR p.sort_at < $8::timestamptz)
-  AND ($5::bigint IS NULL
-       OR EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = $5::bigint))
+  AND ($3::bigint IS NULL
+       OR EXISTS (SELECT 1 FROM album_photos ap JOIN albums a ON a.id = ap.album_id
+                  WHERE ap.photo_id = p.id AND ap.album_id = $3::bigint
+                    AND (a.owner_id = p.owner_id OR album_visible_to(a, p.owner_id, false))))
   -- The photos with a face of one of the owner's people. Face groups are
   -- private: another user's person matches nothing.
   AND ($6::bigint IS NULL
@@ -1104,9 +1120,9 @@ ORDER BY p.lens
 type ListLensesParams struct {
 	OwnerID    int64
 	WithShared bool
+	AlbumID    *int64
 	Favorites  bool
 	Archived   bool
-	AlbumID    *int64
 	PersonID   *int64
 	FromTime   *time.Time
 	ToTime     *time.Time
@@ -1124,9 +1140,9 @@ func (q *Queries) ListLenses(ctx context.Context, arg ListLensesParams) ([]ListL
 	rows, err := q.db.Query(ctx, listLenses,
 		arg.OwnerID,
 		arg.WithShared,
+		arg.AlbumID,
 		arg.Favorites,
 		arg.Archived,
-		arg.AlbumID,
 		arg.PersonID,
 		arg.FromTime,
 		arg.ToTime,
@@ -1547,26 +1563,30 @@ SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at
 FROM photos p
 WHERE (p.owner_id = $1
        OR ($2::boolean AND p.status = 'ready'
-           AND (photo_shared_directly(p, $1::bigint) OR photo_in_visible_album(p, $1::bigint))))
+           AND (photo_shared_directly(p, $1::bigint) OR photo_in_visible_album(p, $1::bigint)))
+       -- An album is listed by its photos, whoever they belong to.
+       OR $3::bigint IS NOT NULL)
   AND p.deleted_at IS NULL
   -- A photo not processed yet has no date or size to place it by.
   AND p.status <> 'pending'
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
-  AND (NOT $3::boolean
+  AND (NOT $4::boolean
        OR EXISTS (SELECT 1 FROM photo_favorites f WHERE f.photo_id = p.id AND f.user_id = $1))
   -- The user's archived photos leave the timeline and stay in albums, people
   -- and favorites; the archived filter lists only them.
-  AND (CASE WHEN $4::boolean
+  AND (CASE WHEN $5::boolean
             THEN EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = $1)
-            WHEN $5::bigint IS NULL AND $6::bigint IS NULL AND NOT $3::boolean
+            WHEN $3::bigint IS NULL AND $6::bigint IS NULL AND NOT $4::boolean
             THEN NOT EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = $1)
             ELSE true END)
   AND ($7::timestamptz IS NULL
        OR (p.sort_at, p.id) < ($7::timestamptz, $8::bigint))
   AND ($9::timestamptz IS NULL OR p.sort_at >= $9::timestamptz)
   AND ($10::timestamptz IS NULL OR p.sort_at < $10::timestamptz)
-  AND ($5::bigint IS NULL
-       OR EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = $5::bigint))
+  AND ($3::bigint IS NULL
+       OR EXISTS (SELECT 1 FROM album_photos ap JOIN albums a ON a.id = ap.album_id
+                  WHERE ap.photo_id = p.id AND ap.album_id = $3::bigint
+                    AND (a.owner_id = p.owner_id OR album_visible_to(a, p.owner_id, false))))
   -- The photos with a face of one of the owner's people. Face groups are
   -- private: another user's person matches nothing.
   AND ($6::bigint IS NULL
@@ -1592,9 +1612,9 @@ LIMIT $19
 type ListTimelineParams struct {
 	OwnerID     int64
 	WithShared  bool
+	AlbumID     *int64
 	Favorites   bool
 	Archived    bool
-	AlbumID     *int64
 	PersonID    *int64
 	AfterSortAt *time.Time
 	AfterID     *int64
@@ -1625,9 +1645,9 @@ func (q *Queries) ListTimeline(ctx context.Context, arg ListTimelineParams) ([]P
 	rows, err := q.db.Query(ctx, listTimeline,
 		arg.OwnerID,
 		arg.WithShared,
+		arg.AlbumID,
 		arg.Favorites,
 		arg.Archived,
-		arg.AlbumID,
 		arg.PersonID,
 		arg.AfterSortAt,
 		arg.AfterID,

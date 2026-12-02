@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -372,8 +373,13 @@ func TestUserDirectory(t *testing.T) {
 	for i, u := range users {
 		logins[i] = u.Login
 	}
-	if len(logins) != 3 || logins[0] != "anna" || logins[1] != "boris" || logins[2] != "root" {
+	if !slices.Equal(logins, []string{"anna", "boris", "root", "vera"}) {
 		t.Errorf("directory = %v", logins)
+	}
+	for _, u := range users {
+		if u.Disabled != (u.ID == s.veraID) {
+			t.Errorf("%s: disabled = %v", u.Login, u.Disabled)
+		}
 	}
 
 	t.Run("a disabled user cannot receive photos", func(t *testing.T) {

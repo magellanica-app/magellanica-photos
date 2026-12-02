@@ -189,7 +189,7 @@ const ja: typeof en = {
     network: 'ネットワークエラー',
     status: 'アップロードに失敗しました (ステータス {status})',
     into: '{album} へ',
-    albumGone: 'アルバム {album} はもう存在しません',
+    albumGone: 'アルバム {album} は存在しないか、追加する権限がなくなりました',
   },
   uploadDialog: {
     title: 'アップロード',
@@ -301,6 +301,8 @@ const ja: typeof en = {
     with: '共有相手',
     stop: '共有を停止する相手',
     note: '共有相手は元ファイルをダウンロードできます。元ファイルには撮影場所を含むメタデータが残ります。',
+    canAdd: '写真を追加できる人',
+    canAddHint: '自分の写真をアルバムに追加でき、アルバムを見られる全員に表示されます。',
   },
   addToAlbum: {
     title: 'アルバムに追加',
@@ -405,6 +407,9 @@ const ja: typeof en = {
     upload: 'アルバムにアップロード',
     uploadPhotos: '写真をアップロード',
     drop: 'ドロップしてこのアルバムにアップロード',
+    noticeShared: '共有アルバム：他のユーザーが写真を追加できます',
+    noticePublic: '共有アルバム：他のユーザーが写真を追加でき、公開リンクを持つ人は誰でも閲覧できます',
+    noticeOriginals: 'ここでアルバムを見られる人は、あなたの写真のオリジナルを GPS データ付きでダウンロードできます。公開リンクではプレビューのみ表示されます。',
   },
   tags: {
     description: 'タグを開くと、その写真をタイムラインで表示します。',
@@ -576,6 +581,9 @@ const ja: typeof en = {
     unlinkText: '{name} でログインできなくなります。',
     unlinkAction: '連携を解除',
     providerUnlinked: 'プロバイダーの連携を解除しました',
+    folderAlbumHidden: '閲覧できないアルバム',
+    folderInactive: '追加されません：このアルバムに追加する権限がなくなりました',
+    folderPublic: 'このアルバムには公開リンクがあります',
   },
   users: {
     title: 'ユーザー',
@@ -592,6 +600,7 @@ const ja: typeof en = {
     resetTwoFactorTitle: '{login} の2段階認証をリセット',
     resetTwoFactorText: '再設定するまで、{login} はパスワードだけでログインします。アプリとリカバリーコードの両方を紛失した場合にのみ行ってください。',
     resetHint: 'このユーザーはすべての場所でログアウトされます。',
+    disabledAuthor: '{login}（アカウント無効）',
   },
   logs: {
     title: 'ログ',

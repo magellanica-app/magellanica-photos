@@ -60,10 +60,13 @@ func (q *Queries) CreateAppPassword(ctx context.Context, arg CreateAppPasswordPa
 
 const createWebDAVAlbum = `-- name: CreateWebDAVAlbum :one
 WITH album AS (
-    SELECT a.id, a.owner_id, a.name FROM albums a WHERE a.id = $1 AND a.owner_id = $2
+    SELECT a.id, a.owner_id, a.name FROM albums a
+    WHERE a.id = $1
+      AND (a.owner_id = $2::bigint
+           OR EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id AND s.user_id = $2::bigint AND s.can_add))
 ), link AS (
     INSERT INTO webdav_albums (user_id, path, album_id)
-    SELECT album.owner_id, $3, album.id FROM album
+    SELECT $2::bigint, $3, album.id FROM album
     RETURNING webdav_albums.id, webdav_albums.path, webdav_albums.album_id
 )
 SELECT link.id, link.path, link.album_id, album.name AS album_name
@@ -83,8 +86,8 @@ type CreateWebDAVAlbumRow struct {
 	AlbumName string
 }
 
-// Links a folder to an album of the same user. Returns no row if the album is
-// not the user's, and fails on a unique violation if the folder is linked.
+// Links a folder to an album the user can add to. Returns no row for any other
+// album, and fails on a unique violation if the folder is linked.
 func (q *Queries) CreateWebDAVAlbum(ctx context.Context, arg CreateWebDAVAlbumParams) (CreateWebDAVAlbumRow, error) {
 	row := q.db.QueryRow(ctx, createWebDAVAlbum, arg.AlbumID, arg.UserID, arg.Path)
 	var i CreateWebDAVAlbumRow
@@ -343,20 +346,30 @@ func (q *Queries) ListAppPasswords(ctx context.Context, userID int64) ([]AppPass
 }
 
 const listWebDAVAlbums = `-- name: ListWebDAVAlbums :many
-SELECT l.id, l.path, l.album_id, a.name AS album_name
+SELECT l.id, l.path, l.album_id,
+       (CASE WHEN album_visible_to(a, l.user_id, false) THEN a.name ELSE '' END)::text AS album_name,
+       (a.owner_id = l.user_id
+        OR EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id AND s.user_id = l.user_id AND s.can_add))::boolean AS active,
+       (album_visible_to(a, l.user_id, false)
+        AND EXISTS (SELECT 1 FROM album_links k JOIN users u ON u.id = a.owner_id
+                    WHERE k.album_id = a.id AND (k.expires_at IS NULL OR k.expires_at > now()) AND NOT u.disabled))::boolean AS public_link
 FROM webdav_albums l
 JOIN albums a ON a.id = l.album_id
-WHERE l.user_id = $1
+WHERE l.user_id = $1::bigint
 ORDER BY l.path
 `
 
 type ListWebDAVAlbumsRow struct {
-	ID        int64
-	Path      string
-	AlbumID   int64
-	AlbumName string
+	ID         int64
+	Path       string
+	AlbumID    int64
+	AlbumName  string
+	Active     bool
+	PublicLink bool
 }
 
+// A link is active while its user can add to the album. The name is left out
+// once the user cannot see the album.
 func (q *Queries) ListWebDAVAlbums(ctx context.Context, userID int64) ([]ListWebDAVAlbumsRow, error) {
 	rows, err := q.db.Query(ctx, listWebDAVAlbums, userID)
 	if err != nil {
@@ -371,6 +384,8 @@ func (q *Queries) ListWebDAVAlbums(ctx context.Context, userID int64) ([]ListWeb
 			&i.Path,
 			&i.AlbumID,
 			&i.AlbumName,
+			&i.Active,
+			&i.PublicLink,
 		); err != nil {
 			return nil, err
 		}

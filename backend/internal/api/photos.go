@@ -680,7 +680,7 @@ func (s *server) uploadPhoto(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusNotFound, "not found")
 			return
 		}
-		if _, ok := s.ownAlbum(w, r, id); !ok {
+		if _, ok := s.memberAlbum(w, r, id, true); !ok {
 			return
 		}
 		albumID = id
@@ -723,7 +723,7 @@ func (s *server) uploadPhoto(w http.ResponseWriter, r *http.Request) {
 		// A duplicate is added too, as a WebDAV album does. A duplicate of a
 		// hidden file answers with the photo shown at the top of its chain.
 		if albumID != 0 {
-			err := s.Queries.AddPhotosToAlbum(r.Context(), store.AddPhotosToAlbumParams{AlbumID: albumID, OwnerID: currentUser(r).ID, Ids: []int64{res.Photo.ID}})
+			err := s.Queries.AddPhotosToAlbum(r.Context(), store.AddPhotosToAlbumParams{AlbumID: albumID, UserID: currentUser(r).ID, Ids: []int64{res.Photo.ID}})
 			if err != nil {
 				internalError(w, r, err)
 				return

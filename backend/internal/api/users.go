@@ -49,6 +49,9 @@ type userJSON struct {
 type userRefJSON struct {
 	ID    int64  `json:"id"`
 	Login string `json:"login"`
+	// Disabled is set in the directory, and CanAdd in the sharing of an album.
+	Disabled bool `json:"disabled,omitempty"`
+	CanAdd   bool `json:"canAdd,omitempty"`
 }
 
 func toUserJSON(u store.User) userJSON {
@@ -126,16 +129,17 @@ func (s *server) listUsers(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// listUserDirectory gives every user the logins to choose from when sharing.
+// listUserDirectory gives every user the logins to choose from when sharing and
+// to name the authors of photos. Disabled users are marked.
 func (s *server) listUserDirectory(w http.ResponseWriter, r *http.Request) {
-	users, err := s.Queries.ListActiveUserLogins(r.Context())
+	users, err := s.Queries.ListUserLogins(r.Context())
 	if err != nil {
 		internalError(w, r, err)
 		return
 	}
 	out := make([]userRefJSON, len(users))
 	for i, u := range users {
-		out[i] = userRefJSON{ID: u.ID, Login: u.Login}
+		out[i] = userRefJSON{ID: u.ID, Login: u.Login, Disabled: u.Disabled}
 	}
 	writeJSON(w, http.StatusOK, out)
 }

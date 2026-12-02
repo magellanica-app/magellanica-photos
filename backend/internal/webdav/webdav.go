@@ -276,7 +276,7 @@ func (h *Handler) addToAlbum(ctx context.Context, userID int64, name string, pho
 	if err != nil {
 		return fmt.Errorf("find the album of %s: %w", name, err)
 	}
-	err = h.Queries.AddPhotosToAlbum(ctx, store.AddPhotosToAlbumParams{AlbumID: albumID, OwnerID: userID, Ids: []int64{photo.ID}})
+	err = h.Queries.AddPhotosToAlbum(ctx, store.AddPhotosToAlbumParams{AlbumID: albumID, UserID: userID, Ids: []int64{photo.ID}})
 	if err != nil {
 		return fmt.Errorf("add a photo to album %d: %w", albumID, err)
 	}

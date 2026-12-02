@@ -189,7 +189,7 @@ const it: typeof en = {
     network: 'Errore di rete',
     status: 'Caricamento non riuscito con stato {status}',
     into: 'In {album}',
-    albumGone: 'L’album {album} non esiste più',
+    albumGone: 'L’album {album} non esiste più o non puoi più aggiungervi foto',
   },
   uploadDialog: {
     title: 'Carica',
@@ -302,6 +302,8 @@ const it: typeof en = {
     with: 'Condividi con',
     stop: 'Smetti di condividere con',
     note: 'I destinatari possono scaricare i file originali, che conservano i loro metadati, compreso il luogo.',
+    canAdd: 'Possono aggiungere foto',
+    canAddHint: 'Mettono le proprie foto nell’album, e le vedono tutti quelli che vedono l’album.',
   },
   addToAlbum: {
     title: 'Aggiungi a un album',
@@ -406,6 +408,9 @@ const it: typeof en = {
     upload: 'Carica nell’album',
     uploadPhotos: 'Carica foto',
     drop: 'Rilascia le foto per caricarle in questo album',
+    noticeShared: 'Album condiviso: altri possono aggiungervi foto',
+    noticePublic: 'Album condiviso: altri possono aggiungervi foto, e i link pubblici lo mostrano a chiunque li abbia',
+    noticeOriginals: 'Chi vede l’album qui può scaricare gli originali delle tue foto, con i dati GPS. I link pubblici mostrano solo le anteprime.',
   },
   tags: {
     description: 'Apri un tag per vedere le sue foto nella cronologia.',
@@ -577,6 +582,9 @@ const it: typeof en = {
     unlinkText: 'Non potrai più accedere con {name}.',
     unlinkAction: 'Scollega',
     providerUnlinked: 'Il provider è scollegato',
+    folderAlbumHidden: 'Un album che non puoi vedere',
+    folderInactive: 'Non vengono aggiunte: non puoi più aggiungere a questo album',
+    folderPublic: 'L’album ha un link pubblico',
   },
   users: {
     title: 'Utenti',
@@ -593,6 +601,7 @@ const it: typeof en = {
     resetTwoFactorTitle: "Reimposta l'accesso in due passaggi di {login}",
     resetTwoFactorText: "{login} accederà solo con la password finché non lo configura di nuovo. Fallo solo se l'app e i codici di recupero sono andati persi.",
     resetHint: 'Questo utente verrà disconnesso ovunque.',
+    disabledAuthor: '{login} (account disattivato)',
   },
   logs: {
     title: 'Registri',

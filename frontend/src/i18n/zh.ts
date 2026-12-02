@@ -189,7 +189,7 @@ const zh: typeof en = {
     network: '网络错误',
     status: '上传失败，状态码 {status}',
     into: '上传到 {album}',
-    albumGone: '相册 {album} 已不存在',
+    albumGone: '相册 {album} 已不存在，或你已无权向其中添加照片',
   },
   uploadDialog: {
     title: '上传',
@@ -301,6 +301,8 @@ const zh: typeof en = {
     with: '共享给',
     stop: '停止共享给',
     note: '接收者可以下载原始文件，原始文件保留其元数据，包括位置。',
+    canAdd: '可以添加照片',
+    canAddHint: '他们将自己的照片放入相册，所有能看到相册的人都能看到这些照片。',
   },
   addToAlbum: {
     title: '添加到相册',
@@ -405,6 +407,9 @@ const zh: typeof en = {
     upload: '上传到相册',
     uploadPhotos: '上传照片',
     drop: '松开即可将照片上传到此相册',
+    noticeShared: '共享相册：其他人可以向其中添加照片',
+    noticePublic: '共享相册：其他人可以向其中添加照片，任何持有公开链接的人都能查看',
+    noticeOriginals: '能在此处查看该相册的人可以下载你照片的原件，其中包含 GPS 数据。公开链接只显示预览图。',
   },
   tags: {
     description: '打开一个标签，在时间线中查看它的照片。',
@@ -576,6 +581,9 @@ const zh: typeof en = {
     unlinkText: '你将无法再用 {name} 登录。',
     unlinkAction: '取消关联',
     providerUnlinked: '已取消关联提供方',
+    folderAlbumHidden: '你无法查看的相册',
+    folderInactive: '未添加：你已无权向此相册添加照片',
+    folderPublic: '此相册有公开链接',
   },
   users: {
     title: '用户',
@@ -592,6 +600,7 @@ const zh: typeof en = {
     resetTwoFactorTitle: '重置 {login} 的两步验证',
     resetTwoFactorText: '在重新设置之前，{login} 将只用密码登录。仅在应用和恢复码都丢失时才这样做。',
     resetHint: '此用户将在所有设备上退出登录。',
+    disabledAuthor: '{login}（账户已停用）',
   },
   logs: {
     title: '日志',

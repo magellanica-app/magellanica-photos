@@ -38,6 +38,9 @@ export interface ExtraAction {
 const props = defineProps<{
   mode: 'library' | 'trash' | 'admin' | 'shared'
   extraActions?: (ids: number[]) => ExtraAction[]
+  // For an album's owner: choosing another user's photo, which cannot be
+  // selected, as the cover.
+  setCover?: (photoId: number) => Promise<void>
   // For a list of short sections, such as memories: on a phone one fills the width.
   fillShortSections?: boolean
 }>()
@@ -251,6 +254,17 @@ async function trashOpened(photo: Photo) {
   }
 }
 
+const viewerCanSetCover = computed(() => props.setCover !== undefined && opened.value !== null && !selectable(opened.value))
+
+async function coverOpened(photo: Photo) {
+  try {
+    await props.setCover!(photo.id)
+    say(t('album.coverChanged'))
+  } catch (failure) {
+    say(apiError((failure as Error).message), 'error')
+  }
+}
+
 function findSimilar(photo: Photo) {
   opened.value = null
   void router.push({ path: '/search', query: { similar: String(photo.id) } })
@@ -395,6 +409,8 @@ defineExpose({ clearSelection, say })
       :can-find-similar="props.mode !== 'trash'"
       :can-archive="props.mode !== 'trash' && props.mode !== 'admin'"
       :paused="dialogOpen"
+      :can-set-cover="viewerCanSetCover"
+      @cover="coverOpened"
       @close="opened = null"
       @navigate="opened = $event"
       @changed="opened = $event"

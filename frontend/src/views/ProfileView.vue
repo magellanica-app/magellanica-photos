@@ -584,7 +584,10 @@ onMounted(() => {
           <tr v-for="link in folderAlbums" :key="link.id">
             <td>{{ link.path }}</td>
             <td>
-              <router-link :to="`/albums/${link.albumId}`">{{ link.albumName }}</router-link>
+              <router-link v-if="link.albumName" :to="`/albums/${link.albumId}`">{{ link.albumName }}</router-link>
+              <span v-else>{{ t('profile.folderAlbumHidden') }}</span>
+              <div v-if="!link.active" class="text-medium-emphasis">{{ t('profile.folderInactive') }}</div>
+              <div v-else-if="link.publicLink" class="text-medium-emphasis">{{ t('profile.folderPublic') }}</div>
             </td>
             <td class="text-right">
               <v-btn icon="fa-link-slash" size="small" variant="text" :aria-label="t('profile.unlink', { path: link.path })" @click="unlink(link)" />

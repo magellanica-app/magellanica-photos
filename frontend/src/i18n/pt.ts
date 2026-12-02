@@ -189,7 +189,7 @@ const pt: typeof en = {
     network: 'Erro de rede',
     status: 'Falha no envio com status {status}',
     into: 'Para {album}',
-    albumGone: 'O álbum {album} não existe mais',
+    albumGone: 'O álbum {album} não existe mais ou você não pode mais adicionar a ele',
   },
   uploadDialog: {
     title: 'Enviar',
@@ -302,6 +302,8 @@ const pt: typeof en = {
     with: 'Compartilhar com',
     stop: 'Parar de compartilhar com',
     note: 'Os destinatários podem baixar os arquivos originais, que mantêm seus metadados, incluindo o local.',
+    canAdd: 'Podem adicionar fotos',
+    canAddHint: 'Colocam as próprias fotos no álbum, e todos os que veem o álbum as veem.',
   },
   addToAlbum: {
     title: 'Adicionar a um álbum',
@@ -406,6 +408,9 @@ const pt: typeof en = {
     upload: 'Enviar para o álbum',
     uploadPhotos: 'Enviar fotos',
     drop: 'Solte as fotos para enviá-las a este álbum',
+    noticeShared: 'Álbum compartilhado: outras pessoas podem adicionar fotos',
+    noticePublic: 'Álbum compartilhado: outras pessoas podem adicionar fotos, e links públicos o mostram a quem os tiver',
+    noticeOriginals: 'Quem vê o álbum aqui pode baixar os originais das suas fotos, com os dados de GPS. Links públicos mostram apenas prévias.',
   },
   tags: {
     description: 'Abra uma etiqueta para ver as fotos dela na linha do tempo.',
@@ -577,6 +582,9 @@ const pt: typeof en = {
     unlinkText: 'Você não poderá mais entrar com {name}.',
     unlinkAction: 'Desvincular',
     providerUnlinked: 'O provedor foi desvinculado',
+    folderAlbumHidden: 'Um álbum que você não pode ver',
+    folderInactive: 'Não está adicionando: você não pode mais adicionar a este álbum',
+    folderPublic: 'O álbum tem um link público',
   },
   users: {
     title: 'Usuários',
@@ -593,6 +601,7 @@ const pt: typeof en = {
     resetTwoFactorTitle: 'Redefinir o login em duas etapas de {login}',
     resetTwoFactorText: '{login} entrará só com a senha até configurar de novo. Faça isso apenas se o aplicativo e os códigos de recuperação foram perdidos.',
     resetHint: 'Este usuário será desconectado em todos os lugares.',
+    disabledAuthor: '{login} (conta desativada)',
   },
   logs: {
     title: 'Registos',

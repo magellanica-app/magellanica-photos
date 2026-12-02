@@ -22,6 +22,12 @@ type albumJSON struct {
 	CoverPhotoID *int64    `json:"coverPhotoId"`
 	CoverChosen  bool      `json:"coverChosen"`
 	CreatedAt    time.Time `json:"createdAt"`
+	// CanAdd says whether the current user can add photos, Collaborative
+	// whether others than the owner can or have, and PublicLink, told to those
+	// whose photos it shows or may show, whether a public link works.
+	CanAdd        bool `json:"canAdd"`
+	Collaborative bool `json:"collaborative"`
+	PublicLink    bool `json:"publicLink"`
 }
 
 func toAlbumJSON(a store.ListAlbumsRow) albumJSON {
@@ -34,6 +40,10 @@ func toAlbumJSON(a store.ListAlbumsRow) albumJSON {
 		// A chosen cover that left the album or went to the trash no longer applies.
 		CoverChosen: a.ChosenCoverID != nil && *a.ChosenCoverID == a.CoverID,
 		CreatedAt:   a.CreatedAt,
+
+		CanAdd:        a.CanAdd,
+		Collaborative: a.Collaborative,
+		PublicLink:    a.PublicLink,
 	}
 	if a.CoverID != 0 {
 		out.CoverPhotoID = &a.CoverID
@@ -67,6 +77,22 @@ func (s *server) ownAlbum(w http.ResponseWriter, r *http.Request, id int64) (sto
 		return store.ListAlbumsRow{}, false
 	}
 	return albums[0], true
+}
+
+// memberAlbum is an album the user sees as its owner or through sharing: an
+// administrator's view of all albums gives no way to put photos into them.
+// It answers 404 for any other, and, with adding, for one the user cannot add to.
+func (s *server) memberAlbum(w http.ResponseWriter, r *http.Request, id int64, adding bool) (store.GetVisibleAlbumRow, bool) {
+	album, err := s.Queries.GetVisibleAlbum(r.Context(), store.GetVisibleAlbumParams{ID: id, ViewerID: currentUser(r).ID})
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && adding && !album.CanAdd {
+		writeError(w, http.StatusNotFound, "not found")
+		return album, false
+	}
+	if err != nil {
+		internalError(w, r, err)
+		return album, false
+	}
+	return album, true
 }
 
 // visibleAlbum answers 404 for albums the user may not see.
@@ -179,10 +205,10 @@ func (s *server) addAlbumPhotos(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if _, ok := s.ownAlbum(w, r, id); !ok {
+	if _, ok := s.memberAlbum(w, r, id, true); !ok {
 		return
 	}
-	err := s.Queries.AddPhotosToAlbum(r.Context(), store.AddPhotosToAlbumParams{AlbumID: id, OwnerID: currentUser(r).ID, Ids: ids})
+	err := s.Queries.AddPhotosToAlbum(r.Context(), store.AddPhotosToAlbumParams{AlbumID: id, UserID: currentUser(r).ID, Ids: ids})
 	if err != nil {
 		internalError(w, r, err)
 		return
@@ -199,12 +225,18 @@ func (s *server) removeAlbumPhotos(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if _, ok := s.ownAlbum(w, r, id); !ok {
+	album, ok := s.memberAlbum(w, r, id, false)
+	if !ok {
 		return
 	}
-	err := s.Queries.RemovePhotosFromAlbum(r.Context(), store.RemovePhotosFromAlbumParams{AlbumID: id, OwnerID: currentUser(r).ID, Ids: ids})
+	removed, err := s.Queries.RemovePhotosFromAlbum(r.Context(), store.RemovePhotosFromAlbumParams{AlbumID: id, UserID: currentUser(r).ID, Ids: ids})
 	if err != nil {
 		internalError(w, r, err)
+		return
+	}
+	// A user who may only look has nothing to take out.
+	if removed == 0 && !album.CanAdd {
+		writeError(w, http.StatusNotFound, "not found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

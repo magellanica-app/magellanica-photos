@@ -137,15 +137,16 @@ func (q *Queries) GetOwnAlbumVisibility(ctx context.Context, arg GetOwnAlbumVisi
 }
 
 const listAlbumShareUsers = `-- name: ListAlbumShareUsers :many
-SELECT u.id, u.login
+SELECT u.id, u.login, s.can_add
 FROM album_shares s JOIN users u ON u.id = s.user_id
 WHERE s.album_id = $1
 ORDER BY lower(u.login)
 `
 
 type ListAlbumShareUsersRow struct {
-	ID    int64
-	Login string
+	ID     int64
+	Login  string
+	CanAdd bool
 }
 
 func (q *Queries) ListAlbumShareUsers(ctx context.Context, albumID int64) ([]ListAlbumShareUsersRow, error) {
@@ -157,7 +158,7 @@ func (q *Queries) ListAlbumShareUsers(ctx context.Context, albumID int64) ([]Lis
 	var items []ListAlbumShareUsersRow
 	for rows.Next() {
 		var i ListAlbumShareUsersRow
-		if err := rows.Scan(&i.ID, &i.Login); err != nil {
+		if err := rows.Scan(&i.ID, &i.Login, &i.CanAdd); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -384,6 +385,33 @@ func (q *Queries) ListSharedPhotos(ctx context.Context, arg ListSharedPhotosPara
 		return nil, err
 	}
 	return items, nil
+}
+
+const setAlbumShareCanAdd = `-- name: SetAlbumShareCanAdd :exec
+UPDATE album_shares s SET can_add = $1
+FROM albums a
+WHERE s.album_id = a.id
+  AND a.id = $2
+  AND a.owner_id = $3
+  AND s.user_id = ANY ($4::bigint[])
+`
+
+type SetAlbumShareCanAddParams struct {
+	CanAdd  bool
+	AlbumID int64
+	OwnerID int64
+	UserIds []int64
+}
+
+// Gives or takes the right to add photos, for users the album is shared with.
+func (q *Queries) SetAlbumShareCanAdd(ctx context.Context, arg SetAlbumShareCanAddParams) error {
+	_, err := q.db.Exec(ctx, setAlbumShareCanAdd,
+		arg.CanAdd,
+		arg.AlbumID,
+		arg.OwnerID,
+		arg.UserIds,
+	)
+	return err
 }
 
 const setAlbumVisibility = `-- name: SetAlbumVisibility :exec

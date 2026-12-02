@@ -28,6 +28,10 @@ type sharingChange struct {
 	Visibility *string `json:"visibility"`
 	Add        []int64 `json:"add"`
 	Remove     []int64 `json:"remove"`
+	// AllowAdding and ForbidAdding give and take the right to add photos, for
+	// users an album is shared with. Albums only.
+	AllowAdding  []int64 `json:"allowAdding"`
+	ForbidAdding []int64 `json:"forbidAdding"`
 }
 
 func (c sharingChange) valid(w http.ResponseWriter) bool {
@@ -213,6 +217,10 @@ func (s *server) changePhotoSharing(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) || !validBulkIDs(w, req.IDs) || !req.valid(w) {
 		return
 	}
+	if len(req.AllowAdding)+len(req.ForbidAdding) > 0 {
+		writeError(w, http.StatusBadRequest, "only an album can give the right to add photos")
+		return
+	}
 	user := currentUser(r)
 	actorIsAdmin := isAdmin(user)
 	err := s.inTx(r.Context(), func(q *store.Queries) error {
@@ -267,7 +275,7 @@ func (s *server) getAlbumSharing(w http.ResponseWriter, r *http.Request) {
 	}
 	refs := make([]userRefJSON, len(users))
 	for i, u := range users {
-		refs[i] = userRefJSON{ID: u.ID, Login: u.Login}
+		refs[i] = userRefJSON{ID: u.ID, Login: u.Login, CanAdd: u.CanAdd}
 	}
 	writeJSON(w, http.StatusOK, sharingJSON{Visibility: visibility, Users: refs})
 }
@@ -299,7 +307,23 @@ func (s *server) changeAlbumSharing(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if len(req.Add) > 0 {
-			return q.ShareAlbum(r.Context(), store.ShareAlbumParams{AlbumID: id, OwnerID: owner, UserIds: req.Add})
+			if err := q.ShareAlbum(r.Context(), store.ShareAlbumParams{AlbumID: id, OwnerID: owner, UserIds: req.Add}); err != nil {
+				return err
+			}
+		}
+		for _, change := range []struct {
+			canAdd bool
+			users  []int64
+		}{{true, req.AllowAdding}, {false, req.ForbidAdding}} {
+			if len(change.users) == 0 {
+				continue
+			}
+			err := q.SetAlbumShareCanAdd(r.Context(), store.SetAlbumShareCanAddParams{
+				CanAdd: change.canAdd, AlbumID: id, OwnerID: owner, UserIds: change.users,
+			})
+			if err != nil {
+				return err
+			}
 		}
 		return nil
 	})

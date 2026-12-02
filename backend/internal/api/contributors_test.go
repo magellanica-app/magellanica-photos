@@ -1,0 +1,207 @@
+package api
+
+import (
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+)
+
+type albumPhotos struct {
+	s     sharingEnv
+	album int64
+	own   int64 // anna's photo, the album's first.
+	added int64 // boris's photo, once he adds it.
+}
+
+// setupContributors shares anna's album with boris, who may add, and vera, who
+// may only look.
+func setupContributors(t *testing.T) albumPhotos {
+	t.Helper()
+	s := setupSharing(t)
+	own := s.anna.addPhoto("landscape.jpg")
+	added := s.boris.addPhoto("rotated.jpg")
+	markReady(t, s.e, own)
+	markReady(t, s.e, added)
+	album := s.anna.newAlbum(t, "Trip", own)
+	shareAlbum(t, s.anna, album, map[string]any{"add": []int64{s.borisID, s.veraID}, "allowAdding": []int64{s.borisID}})
+	return albumPhotos{s, album, own, added}
+}
+
+func (a albumPhotos) path(rest string) string { return "/api/v1/albums/" + itoa(a.album) + rest }
+
+func (a albumPhotos) info(t *testing.T, b *browser) albumJSON {
+	t.Helper()
+	res := b.get(a.path(""))
+	wantStatus(t, res, http.StatusOK)
+	return decode[albumJSON](t, res)
+}
+
+// wantAlbum checks the photos b finds in the album, in any order, and the count.
+func (a albumPhotos) wantAlbum(t *testing.T, b *browser, want ...int64) {
+	t.Helper()
+	got := b.photoIDs("/api/v1/photos?album=" + itoa(a.album))
+	slices.Sort(got)
+	slices.Sort(want)
+	wantIDs(t, got, want...)
+	if count := a.info(t, b).PhotoCount; count != int64(len(want)) {
+		t.Errorf("photoCount = %d, want %d", count, len(want))
+	}
+}
+
+func TestAlbumContributors(t *testing.T) {
+	a := setupContributors(t)
+	s := a.s
+
+	// Only a user with the right adds, and only their own photos.
+	wantStatus(t, s.vera.json(http.MethodPost, a.path("/photos"), ids(a.added)), http.StatusNotFound)
+	wantStatus(t, s.root.json(http.MethodPost, a.path("/photos"), ids(a.added)), http.StatusNotFound)
+	wantStatus(t, s.boris.json(http.MethodPost, a.path("/photos"), ids(a.own)), http.StatusNoContent)
+	wantStatus(t, s.anna.json(http.MethodPost, a.path("/photos"), ids(a.added)), http.StatusNoContent)
+	a.wantAlbum(t, s.anna, a.own)
+	s.vera.shareFiles(t, a.added, http.StatusNotFound)
+	wantStatus(t, s.boris.json(http.MethodPost, a.path("/photos"), ids(a.added)), http.StatusNoContent)
+
+	// Everyone who sees the album sees the added photo and its files.
+	for _, b := range []*browser{s.anna, s.boris, s.vera, s.root} {
+		a.wantAlbum(t, b, a.own, a.added)
+		b.shareFiles(t, a.added, http.StatusOK)
+	}
+
+	for name, want := range map[string]struct {
+		b      *browser
+		canAdd bool
+	}{"owner": {s.anna, true}, "contributor": {s.boris, true}, "viewer": {s.vera, false}, "administrator": {s.root, false}} {
+		got := a.info(t, want.b)
+		if got.CanAdd != want.canAdd || !got.Collaborative || got.PublicLink {
+			t.Errorf("%s: album = %+v", name, got)
+		}
+	}
+
+	// Nobody takes out another user's photo, the owner included.
+	wantStatus(t, s.anna.json(http.MethodPost, a.path("/photos/remove"), ids(a.added)), http.StatusNoContent)
+	wantStatus(t, s.boris.json(http.MethodPost, a.path("/photos/remove"), ids(a.own)), http.StatusNoContent)
+	wantStatus(t, s.vera.json(http.MethodPost, a.path("/photos/remove"), ids(a.added)), http.StatusNotFound)
+	a.wantAlbum(t, s.anna, a.own, a.added)
+
+	// The owner chooses it as the cover; the contributor chooses none.
+	wantStatus(t, s.boris.json(http.MethodPut, a.path("/cover"), map[string]any{"photoId": a.added}), http.StatusNotFound)
+	res := s.anna.json(http.MethodPut, a.path("/cover"), map[string]any{"photoId": a.added})
+	wantStatus(t, res, http.StatusOK)
+	if got := decode[albumJSON](t, res); !got.CoverChosen || *got.CoverPhotoID != a.added {
+		t.Errorf("album = %+v", got)
+	}
+
+	// Losing the right keeps the photos, and their owner can still remove them.
+	shareAlbum(t, s.anna, a.album, map[string]any{"forbidAdding": []int64{s.borisID}})
+	a.wantAlbum(t, s.vera, a.own, a.added)
+	if a.info(t, s.boris).CanAdd {
+		t.Error("boris can still add")
+	}
+	wantStatus(t, s.boris.json(http.MethodPost, a.path("/photos"), ids(a.added)), http.StatusNotFound)
+	wantStatus(t, s.boris.json(http.MethodPost, a.path("/photos/remove"), ids(a.added)), http.StatusNoContent)
+	a.wantAlbum(t, s.anna, a.own)
+	if got := a.info(t, s.anna); got.Collaborative {
+		t.Errorf("album = %+v, want it no longer collaborative", got)
+	}
+}
+
+func TestContributorLosesAccess(t *testing.T) {
+	a := setupContributors(t)
+	s := a.s
+	wantStatus(t, s.boris.json(http.MethodPost, a.path("/photos"), ids(a.added)), http.StatusNoContent)
+	wantStatus(t, s.anna.json(http.MethodPut, a.path("/cover"), map[string]any{"photoId": a.added}), http.StatusOK)
+	link := newLink(t, s.anna, a.album, map[string]any{})
+	visitor := s.e.browser()
+	public := func(want int, status int) {
+		t.Helper()
+		if got := decode[[]publicPhotoJSON](t, visitor.get(publicURL(link, "/photos"))); len(got) != want {
+			t.Errorf("the link shows %d photos, want %d", len(got), want)
+		}
+		wantStatus(t, visitor.get(publicURL(link, "/photos/"+itoa(a.added)+"/previews/grid")), status)
+	}
+	public(2, http.StatusOK)
+	for name, want := range map[string]struct {
+		b    *browser
+		link bool
+	}{"owner": {s.anna, true}, "contributor": {s.boris, true}, "viewer": {s.vera, false}} {
+		if got := a.info(t, want.b).PublicLink; got != want.link {
+			t.Errorf("%s: publicLink = %v", name, got)
+		}
+	}
+
+	// Without access the photos leave the album for everyone.
+	shareAlbum(t, s.anna, a.album, map[string]any{"remove": []int64{s.borisID}})
+	a.wantAlbum(t, s.anna, a.own)
+	a.wantAlbum(t, s.vera, a.own)
+	s.anna.shareFiles(t, a.added, http.StatusNotFound)
+	s.vera.shareFiles(t, a.added, http.StatusNotFound)
+	public(1, http.StatusNotFound)
+	if got := a.info(t, s.anna); got.CoverChosen || *got.CoverPhotoID != a.own || got.Collaborative {
+		t.Errorf("album = %+v", got)
+	}
+	wantStatus(t, s.anna.json(http.MethodPut, a.path("/cover"), map[string]any{"photoId": a.added}), http.StatusNotFound)
+
+	// They return with the access, without the right.
+	shareAlbum(t, s.anna, a.album, map[string]any{"add": []int64{s.borisID}})
+	a.wantAlbum(t, s.vera, a.own, a.added)
+	public(2, http.StatusOK)
+	if a.info(t, s.boris).CanAdd {
+		t.Error("sharing again gave the right back")
+	}
+
+	// An album visible to all is access too.
+	shareAlbum(t, s.anna, a.album, map[string]any{"visibility": "all", "remove": []int64{s.borisID}})
+	a.wantAlbum(t, s.vera, a.own, a.added)
+}
+
+func TestDisabledContributor(t *testing.T) {
+	a := setupContributors(t)
+	s := a.s
+	wantStatus(t, s.boris.json(http.MethodPost, a.path("/photos"), ids(a.added)), http.StatusNoContent)
+	wantStatus(t, s.root.json(http.MethodPatch, "/api/v1/users/"+itoa(s.borisID), map[string]bool{"disabled": true}), http.StatusOK)
+	a.wantAlbum(t, s.vera, a.own, a.added)
+	s.vera.shareFiles(t, a.added, http.StatusOK)
+}
+
+// The right to add belongs to a share by login of an album.
+func TestRightToAdd(t *testing.T) {
+	a := setupContributors(t)
+	s := a.s
+	res := s.anna.get(a.path("/sharing"))
+	wantStatus(t, res, http.StatusOK)
+	for _, u := range decode[sharingJSON](t, res).Users {
+		if u.CanAdd != (u.ID == s.borisID) {
+			t.Errorf("%s: canAdd = %v", u.Login, u.CanAdd)
+		}
+	}
+	wantStatus(t, s.boris.json(http.MethodPost, a.path("/sharing"), map[string]any{"allowAdding": []int64{s.veraID}}), http.StatusNotFound)
+	wantStatus(t, s.anna.json(http.MethodPost, "/api/v1/photos/sharing", map[string]any{"ids": []int64{a.own}, "allowAdding": []int64{s.veraID}}), http.StatusBadRequest)
+
+	// Visible to all gives no right, and neither does allowing a user without a share.
+	shareAlbum(t, s.anna, a.album, map[string]any{"visibility": "all", "remove": []int64{s.veraID}, "allowAdding": []int64{s.veraID}})
+	if a.info(t, s.vera).CanAdd {
+		t.Error("vera can add without a share")
+	}
+}
+
+func TestUploadIntoAnothersAlbum(t *testing.T) {
+	a := setupContributors(t)
+	s := a.s
+	wantStatus(t, s.vera.uploadTo("/api/v1/photos?album="+itoa(a.album), "landscape.png", fixture(t, "landscape.png")), http.StatusNotFound)
+	res := s.boris.uploadTo("/api/v1/photos?album="+itoa(a.album), "landscape.png", fixture(t, "landscape.png"))
+	wantStatus(t, res, http.StatusCreated)
+	id := decode[uploadResult](t, res).Photo.ID
+	markReady(t, s.e, id)
+	a.wantAlbum(t, s.anna, a.own, id)
+}
+
+func fixture(t *testing.T, name string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "media", "testdata", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}

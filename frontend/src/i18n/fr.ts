@@ -189,7 +189,7 @@ const fr: typeof en = {
     network: 'Erreur réseau',
     status: 'Échec de l’importation, statut {status}',
     into: 'Dans {album}',
-    albumGone: 'L’album {album} n’existe plus',
+    albumGone: 'L’album {album} n’existe plus, ou vous ne pouvez plus y ajouter',
   },
   uploadDialog: {
     title: 'Importer',
@@ -302,6 +302,8 @@ const fr: typeof en = {
     with: 'Partager avec',
     stop: 'Arrêter le partage avec',
     note: 'Les destinataires peuvent télécharger les fichiers originaux, qui gardent leurs métadonnées, y compris le lieu.',
+    canAdd: 'Peuvent ajouter des photos',
+    canAddHint: 'Ils mettent leurs propres photos dans l’album, et tous ceux qui voient l’album les voient.',
   },
   addToAlbum: {
     title: 'Ajouter à un album',
@@ -406,6 +408,9 @@ const fr: typeof en = {
     upload: 'Importer dans l’album',
     uploadPhotos: 'Importer des photos',
     drop: 'Déposez des photos pour les importer dans cet album',
+    noticeShared: 'Album partagé : d’autres peuvent y ajouter des photos',
+    noticePublic: 'Album partagé : d’autres peuvent y ajouter des photos, et des liens publics le montrent à quiconque les possède',
+    noticeOriginals: 'Ceux qui voient l’album ici peuvent télécharger les originaux de vos photos, avec leurs données GPS. Les liens publics ne montrent que des aperçus.',
   },
   tags: {
     description: 'Ouvrez une étiquette pour voir ses photos dans la chronologie.',
@@ -577,6 +582,9 @@ const fr: typeof en = {
     unlinkText: 'Vous ne pourrez plus vous connecter avec {name}.',
     unlinkAction: 'Délier',
     providerUnlinked: 'Le fournisseur est délié',
+    folderAlbumHidden: 'Un album que vous ne pouvez pas voir',
+    folderInactive: 'Aucun ajout : vous ne pouvez plus ajouter à cet album',
+    folderPublic: 'L’album a un lien public',
   },
   users: {
     title: 'Utilisateurs',
@@ -593,6 +601,7 @@ const fr: typeof en = {
     resetTwoFactorTitle: 'Réinitialiser la connexion en deux étapes de {login}',
     resetTwoFactorText: "{login} se connectera avec le mot de passe seul jusqu'à une nouvelle configuration. À faire seulement si l'application et les codes de récupération sont perdus.",
     resetHint: 'Cet utilisateur sera déconnecté partout.',
+    disabledAuthor: '{login} (compte désactivé)',
   },
   logs: {
     title: 'Journaux',

@@ -188,7 +188,7 @@ export default {
     network: 'Network error',
     status: 'Upload failed with status {status}',
     into: 'Into {album}',
-    albumGone: 'The album {album} no longer exists',
+    albumGone: 'The album {album} no longer exists, or you can no longer add to it',
   },
   uploadDialog: {
     title: 'Upload',
@@ -301,6 +301,8 @@ export default {
     with: 'Share with',
     stop: 'Stop sharing with',
     note: 'Recipients can download the original files, which keep their metadata, including location.',
+    canAdd: 'Can add photos',
+    canAddHint: 'They put their own photos into the album, and everyone who sees it sees them.',
   },
   addToAlbum: {
     title: 'Add to album',
@@ -405,6 +407,9 @@ export default {
     upload: 'Upload to album',
     uploadPhotos: 'Upload photos',
     drop: 'Drop photos to upload them into this album',
+    noticeShared: 'Shared album: others can add photos to it',
+    noticePublic: 'Shared album: others can add photos to it, and public links show it to anyone who has them',
+    noticeOriginals: 'Those who see the album here can download the originals of your photos, with their GPS data. Public links show previews only.',
   },
   tags: {
     description: 'Open a tag to see its photos in the timeline.',
@@ -577,6 +582,9 @@ export default {
     unlinkText: 'You will no longer be able to sign in with {name}.',
     unlinkAction: 'Unlink',
     providerUnlinked: 'The provider is unlinked',
+    folderAlbumHidden: 'An album you cannot see',
+    folderInactive: 'Not adding: you can no longer add to this album',
+    folderPublic: 'The album has a public link',
   },
   users: {
     title: 'Users',
@@ -593,6 +601,7 @@ export default {
     resetTwoFactorTitle: 'Reset two-factor sign-in of {login}',
     resetTwoFactorText: '{login} will sign in with the password alone until they set it up again. Do it only when the app and the recovery codes are lost.',
     resetHint: 'This user will be logged out everywhere.',
+    disabledAuthor: '{login} (account disabled)',
   },
   logs: {
     title: 'Logs',

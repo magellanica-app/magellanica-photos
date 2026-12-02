@@ -188,7 +188,7 @@ const es: typeof en = {
     network: 'Error de red',
     status: 'Error al subir, estado {status}',
     into: 'En {album}',
-    albumGone: 'El álbum {album} ya no existe',
+    albumGone: 'El álbum {album} ya no existe o ya no puedes añadir a él',
   },
   uploadDialog: {
     title: 'Subir',
@@ -301,6 +301,8 @@ const es: typeof en = {
     with: 'Compartir con',
     stop: 'Dejar de compartir con',
     note: 'Los destinatarios pueden descargar los archivos originales, que conservan sus metadatos, incluida la ubicación.',
+    canAdd: 'Pueden añadir fotos',
+    canAddHint: 'Ponen sus propias fotos en el álbum y las ven todos los que ven el álbum.',
   },
   addToAlbum: {
     title: 'Añadir a un álbum',
@@ -405,6 +407,9 @@ const es: typeof en = {
     upload: 'Subir al álbum',
     uploadPhotos: 'Subir fotos',
     drop: 'Suelta las fotos para subirlas a este álbum',
+    noticeShared: 'Álbum compartido: otros pueden añadirle fotos',
+    noticePublic: 'Álbum compartido: otros pueden añadirle fotos, y los enlaces públicos lo muestran a quien los tenga',
+    noticeOriginals: 'Quienes ven el álbum aquí pueden descargar los originales de tus fotos, con sus datos GPS. Los enlaces públicos solo muestran vistas previas.',
   },
   tags: {
     description: 'Abre una etiqueta para ver sus fotos en la cronología.',
@@ -576,6 +581,9 @@ const es: typeof en = {
     unlinkText: 'Ya no podrás iniciar sesión con {name}.',
     unlinkAction: 'Desvincular',
     providerUnlinked: 'El proveedor está desvinculado',
+    folderAlbumHidden: 'Un álbum que no puedes ver',
+    folderInactive: 'No se añade: ya no puedes añadir a este álbum',
+    folderPublic: 'El álbum tiene un enlace público',
   },
   users: {
     title: 'Usuarios',
@@ -592,6 +600,7 @@ const es: typeof en = {
     resetTwoFactorTitle: 'Restablecer el inicio de sesión en dos pasos de {login}',
     resetTwoFactorText: '{login} entrará solo con la contraseña hasta que lo configure de nuevo. Hazlo solo si se han perdido la aplicación y los códigos de recuperación.',
     resetHint: 'Se cerrará la sesión de este usuario en todas partes.',
+    disabledAuthor: '{login} (cuenta desactivada)',
   },
   logs: {
     title: 'Registros',

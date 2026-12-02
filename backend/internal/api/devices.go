@@ -343,7 +343,7 @@ func (s *server) receiveFile(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusNotFound, "not found")
 			return
 		}
-		if _, ok := s.ownAlbum(w, r, id); !ok {
+		if _, ok := s.memberAlbum(w, r, id, true); !ok {
 			return
 		}
 		albumID = id
@@ -372,7 +372,7 @@ func (s *server) receiveFile(w http.ResponseWriter, r *http.Request) {
 	}
 	event.MediaID = &res.Photo.ID
 	if albumID != 0 {
-		err := s.Queries.AddPhotosToAlbum(r.Context(), store.AddPhotosToAlbumParams{AlbumID: albumID, OwnerID: user.ID, Ids: []int64{res.Photo.ID}})
+		err := s.Queries.AddPhotosToAlbum(r.Context(), store.AddPhotosToAlbumParams{AlbumID: albumID, UserID: user.ID, Ids: []int64{res.Photo.ID}})
 		if err != nil {
 			internalError(w, r, err)
 			return

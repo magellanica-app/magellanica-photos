@@ -3,6 +3,7 @@ import { ref, shallowRef, watch } from 'vue'
 
 import { api, type Album } from '../api/client'
 import { inBatches } from '../stores/photos'
+import { addableAlbums } from '../lib/addableAlbums'
 import { apiError } from '../i18n/apiErrors'
 import AppDialog from './AppDialog.vue'
 import AppFormGroup from './AppFormGroup.vue'
@@ -24,8 +25,7 @@ watch(open, async (isOpen) => {
   }
   newName.value = ''
   error.value = ''
-  const { data } = await api.GET('/albums')
-  albums.value = data ?? []
+  albums.value = await addableAlbums()
 })
 
 async function addTo(album: Album) {

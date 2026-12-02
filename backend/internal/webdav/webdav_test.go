@@ -438,3 +438,77 @@ func TestFolderAlbums(t *testing.T) {
 		t.Errorf("Phone has %d photos, want 1", got)
 	}
 }
+
+func TestFolderAlbumOfAnotherUser(t *testing.T) {
+	e := setup(t)
+	anna, boris := e.addUser("anna"), e.addUser("boris")
+	album := e.addAlbum(anna, "Trip")
+	ctx := context.Background()
+	link := func() error {
+		_, err := e.queries.CreateWebDAVAlbum(ctx, store.CreateWebDAVAlbumParams{UserID: boris.user.ID, Path: "/Camera", AlbumID: album})
+		return err
+	}
+	share := func(canAdd bool) {
+		t.Helper()
+		if err := e.queries.ShareAlbum(ctx, store.ShareAlbumParams{AlbumID: album, OwnerID: anna.user.ID, UserIds: []int64{boris.user.ID}}); err != nil {
+			t.Fatal(err)
+		}
+		err := e.queries.SetAlbumShareCanAdd(ctx, store.SetAlbumShareCanAddParams{CanAdd: canAdd, AlbumID: album, OwnerID: anna.user.ID, UserIds: []int64{boris.user.ID}})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	listed := func() store.ListWebDAVAlbumsRow {
+		t.Helper()
+		links, err := e.queries.ListWebDAVAlbums(ctx, boris.user.ID)
+		if err != nil || len(links) != 1 {
+			t.Fatalf("links = %v, %v", links, err)
+		}
+		return links[0]
+	}
+	count := func() (n int) {
+		t.Helper()
+		if err := e.pool.QueryRow(ctx, "SELECT count(*) FROM album_photos WHERE album_id = $1", album).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+
+	share(false)
+	if err := link(); err == nil {
+		t.Fatal("a folder was linked to an album without the right to add")
+	}
+	share(true)
+	if err := link(); err != nil {
+		t.Fatal(err)
+	}
+	if got := listed(); !got.Active || got.AlbumName != "Trip" {
+		t.Errorf("link = %+v", got)
+	}
+	wantStatus(t, boris.do("MKCOL", "/webdav/Camera", nil, nil), http.StatusCreated)
+	wantStatus(t, boris.put("/webdav/Camera/a.jpg", "landscape.jpg"), http.StatusCreated)
+	if got := count(); got != 1 {
+		t.Fatalf("%d photos in the album, want 1", got)
+	}
+
+	// Without the right the upload still reaches the library.
+	share(false)
+	wantStatus(t, boris.put("/webdav/Camera/b.png", "landscape.png"), http.StatusCreated)
+	if got := count(); got != 1 {
+		t.Errorf("%d photos in the album after the right went", got)
+	}
+	if got := e.photoCount(boris.user.ID); got != 2 {
+		t.Errorf("boris has %d photos, want 2", got)
+	}
+	if got := listed(); got.Active || got.AlbumName != "Trip" {
+		t.Errorf("link = %+v", got)
+	}
+
+	// Without access the album's name is not told either.
+	if err := e.queries.UnshareAlbum(ctx, store.UnshareAlbumParams{AlbumID: album, OwnerID: anna.user.ID, UserIds: []int64{boris.user.ID}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := listed(); got.Active || got.AlbumName != "" {
+		t.Errorf("link = %+v", got)
+	}
+}

@@ -22,9 +22,10 @@ UPDATE users SET password_hash = @password_hash WHERE id = @id;
 -- name: SetUserSharedIncludesAlbums :one
 UPDATE users SET shared_includes_albums = @shared_includes_albums WHERE id = @id RETURNING *;
 
--- The logins any user can choose from when sharing. Disabled users cannot log in, so they are left out.
--- name: ListActiveUserLogins :many
-SELECT id, login FROM users WHERE NOT disabled ORDER BY lower(login);
+-- The logins of all users, to choose from when sharing and to name the authors
+-- of photos. Disabled users are marked, as nothing new is shared with them.
+-- name: ListUserLogins :many
+SELECT id, login, disabled FROM users ORDER BY lower(login);
 
 -- name: SetUserViewerShowsOriginals :one
 UPDATE users SET viewer_shows_originals = @viewer_shows_originals WHERE id = @id RETURNING *;

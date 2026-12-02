@@ -3,7 +3,7 @@
 // the file picker within the same click, as browsers require.
 import { ref, shallowRef, watch } from 'vue'
 
-import { api } from '../api/client'
+import { addableAlbums } from '../lib/addableAlbums'
 import { canPickFolders } from '../lib/uploadFiles'
 import { useUploadsStore, type UploadAlbum } from '../stores/uploads'
 import AppDialog from './AppDialog.vue'
@@ -33,8 +33,7 @@ watch(
       return
     }
     loaded.value = false
-    const { data } = await api.GET('/albums')
-    albums.value = (data ?? []).map(({ id, name }) => ({ id, name }))
+    albums.value = (await addableAlbums()).map(({ id, name }) => ({ id, name }))
     chosen.value = uploads.dialogAlbum
     loaded.value = true
   },
