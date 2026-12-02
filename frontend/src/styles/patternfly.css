@@ -125,17 +125,17 @@
   /* A table too wide for a phone, marked with v-stack-table: each row becomes a
      block with a line for each column, its heading before the value. */
   @media (max-width: 599.98px) {
-    .stack-table thead {
+    [data-stack-table] thead {
       display: none;
     }
 
-    .stack-table table,
-    .stack-table tbody {
+    [data-stack-table] table,
+    [data-stack-table] tbody {
       display: block;
       width: 100%;
     }
 
-    .stack-table tbody tr {
+    [data-stack-table] tbody tr {
       display: block;
       padding: 8px 0;
       border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
@@ -143,7 +143,7 @@
 
     /* The heading stands in the cell's left padding, so that the value flows
        beside it as it would in the table. */
-    .stack-table.v-table tbody tr > td {
+    [data-stack-table].v-table tbody tr > td {
       position: relative;
       display: block;
       height: auto;
@@ -156,7 +156,7 @@
       overflow-wrap: anywhere;
     }
 
-    .stack-table.v-table tbody tr > td::before {
+    [data-stack-table].v-table tbody tr > td::before {
       content: attr(data-label);
       position: absolute;
       inset-block-start: 2px;
@@ -165,7 +165,7 @@
       color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
     }
 
-    .stack-table.v-table tbody tr > td[data-empty] {
+    [data-stack-table].v-table tbody tr > td[data-empty] {
       display: none;
     }
   }

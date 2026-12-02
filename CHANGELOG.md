@@ -13,6 +13,10 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 - The license changes from MIT to [AGPL-3.0-only](LICENSE). Releases up to 0.5.0 stay under MIT. The sign-in page, public album pages and the account menu link to the source code.
 - Connect a phone: the profile has a Phones section with a QR code and a one-time code that pair an API client with the account. The client gets a device token, listed in the profile and revoked there. A token can upload photos (`PUT /api/v1/device/files`, the file as the body), ask whether files are already in the library (`POST /api/v1/photos/check`), and list or create albums, and read the library (the lists, photos, previews and originals the account can see), but cannot change or delete photos or change the account. One migration runs forward only on the first start.
 
+### Fixed
+
+- On a phone, tables keep showing each row as a block after the theme is changed; they turned back into wide tables until the page was opened again.
+
 ## 0.5.0 - 2026-11-29
 
 - Compare photos: a full-screen window shows two or three photos side by side, with a slider that wipes one over the other, or blinking between two. Zoom and position are shared, and the original is loaded for JPEG, PNG and WebP once you zoom in. It opens from the Similar photos page, where each group has a Compare button and the window can choose the photo to keep, and from the selection bar on any photo page when two or three photos are selected. It changes nothing by itself.
