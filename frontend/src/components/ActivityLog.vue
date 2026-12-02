@@ -5,6 +5,7 @@ import { api, type Activity } from "../api/client";
 import { apiError } from "../i18n/apiErrors";
 import { formatBytes, formatDate, formatDateTime, t } from "../i18n";
 import EmptyState from "./EmptyState.vue";
+import { vStackTable } from "../lib/stackTable";
 
 type ActivityEvent = Activity["events"][number];
 
@@ -101,7 +102,7 @@ function failed(event: ActivityEvent) {
 
       <template v-else-if="journal">
         <h2>{{ t("activity.days") }}</h2>
-        <v-table class="mb-6" data-testid="activity-days">
+        <v-table v-stack-table class="mb-6" data-testid="activity-days">
           <thead>
             <tr>
               <th>{{ t("activity.day") }}</th>
@@ -137,7 +138,7 @@ function failed(event: ActivityEvent) {
         </v-table>
 
         <h2>{{ t("activity.events") }}</h2>
-        <v-table data-testid="activity-events">
+        <v-table v-stack-table data-testid="activity-events">
           <thead>
             <tr>
               <th>{{ t("activity.time") }}</th>

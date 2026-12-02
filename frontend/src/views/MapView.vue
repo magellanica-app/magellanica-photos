@@ -354,6 +354,15 @@ function back() {
   background: #ddd;
 }
 
+/* Smaller markers on a phone, so that fewer cover each other. */
+@media (max-width: 599px) {
+  .fp-marker,
+  .fp-marker img {
+    width: 42px;
+    height: 42px;
+  }
+}
+
 .fp-marker__count {
   position: absolute;
   top: -8px;

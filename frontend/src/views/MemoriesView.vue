@@ -14,7 +14,7 @@ onMounted(() => void photos.open({ memories: true }))
 </script>
 
 <template>
-  <PhotoBrowser mode="library">
+  <PhotoBrowser mode="library" fill-short-sections>
     <template #header>
       <AppPageHeader :title="t('nav.memories')" :description="t('memories.description')" />
     </template>

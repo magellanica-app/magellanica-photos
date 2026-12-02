@@ -55,11 +55,11 @@ export interface TimelineLayout {
 
 // Rows of a section are reused while its photos, the width and the tile size
 // stay the same, so loading one month does not lay out all the others again.
-const rowCache = new WeakMap<Photo[], { width: number; target: number; square: number | null; rows: Row[]; height: number }>()
+const rowCache = new WeakMap<Photo[], { width: number; target: number; square: number | null; fill: boolean; rows: Row[]; height: number }>()
 
-function rowsOf(photos: Photo[], width: number, target: number, square: number | null) {
+function rowsOf(photos: Photo[], width: number, target: number, square: number | null, fill: boolean) {
   const cached = rowCache.get(photos)
-  if (cached && cached.width === width && cached.target === target && cached.square === square) {
+  if (cached && cached.width === width && cached.target === target && cached.square === square && cached.fill === fill) {
     return cached
   }
   const { rows, height } = square
@@ -69,8 +69,9 @@ function rowsOf(photos: Photo[], width: number, target: number, square: number |
         width,
         target,
         GAP,
+        fill && width < NARROW_WIDTH ? width : 0,
       )
-  const entry = { width, target, square, rows, height }
+  const entry = { width, target, square, fill, rows, height }
   rowCache.set(photos, entry)
   return entry
 }
@@ -111,6 +112,8 @@ export function layoutTimeline(
   withHeaders: boolean,
   target: number,
   square: number | null = null,
+  // A section of one short row fills a narrow width.
+  fill = false,
 ): TimelineLayout {
   const out: SectionLayout[] = []
   if (width <= 0) {
@@ -119,7 +122,7 @@ export function layoutTimeline(
   let y = 0
   for (const section of sections) {
     const header = withHeaders ? HEADER_HEIGHT : 0
-    const rows = rowsOf(section.photos, width, target, square)
+    const rows = rowsOf(section.photos, width, target, square, fill)
     const pending = pendingHeight(section, width, target, square)
     const pendingY = header + rows.height + (rows.height > 0 && pending > 0 ? GAP : 0)
     const height = pendingY + pending

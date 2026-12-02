@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref } from 'vue'
 
 import { API_BASE, type QueueStats } from '../api/client'
 import { formatDateTime, t } from '../i18n'
+import { vStackTable } from '../lib/stackTable'
 
 const kinds = ['process_photo', 'render_grid', 'render_previews', 'folder_scan', 'embed_photos', 'backfill_motion', 'pair_live_photos', 'cleanup'] as const
 
@@ -50,7 +51,7 @@ onUnmounted(() => {
 
     <template v-if="stats">
       <p v-if="stats.kinds.length === 0" class="mb-6">{{ t('queue.empty') }}</p>
-      <v-table v-else class="mb-6">
+      <v-table v-stack-table v-else class="mb-6">
         <thead>
           <tr>
             <th>{{ t('queue.job') }}</th>
@@ -77,7 +78,7 @@ onUnmounted(() => {
 
       <template v-if="stats.errors.length">
         <h3 class="mb-2">{{ t('queue.errors') }}</h3>
-        <v-table class="mb-6">
+        <v-table v-stack-table class="mb-6">
           <thead>
             <tr>
               <th>{{ t('queue.time') }}</th>

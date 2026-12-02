@@ -103,5 +103,12 @@ function when(year: MemoryYear) {
   .memories {
     padding-inline: 16px;
   }
+
+  /* Lower and wider cards leave the photos more height and keep the date on
+     one line. */
+  .card {
+    width: 160px;
+    height: 112px;
+  }
 }
 </style>

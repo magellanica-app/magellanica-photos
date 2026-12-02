@@ -413,7 +413,7 @@ const es: typeof en = {
   },
   map: {
     back: 'Volver al mapa',
-    description: 'Tus fotos según dónde se tomaron, junto con las que comparten contigo. Un clic en un grupo acerca el mapa; con el máximo zoom muestra sus fotos.',
+    description: 'Tus fotos según dónde se tomaron, junto con las que comparten contigo. Elige un grupo para acercar el mapa; con el máximo zoom muestra sus fotos.',
     empty: 'No hay fotos con ubicación',
     emptyText: 'Aquí aparecen las fotos cuyos archivos tienen datos GPS o una ubicación de una importación.',
     failed: 'No se pudo cargar el mapa',

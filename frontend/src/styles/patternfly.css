@@ -122,6 +122,54 @@
     }
   }
 
+  /* A table too wide for a phone, marked with v-stack-table: each row becomes a
+     block with a line for each column, its heading before the value. */
+  @media (max-width: 599.98px) {
+    .stack-table thead {
+      display: none;
+    }
+
+    .stack-table table,
+    .stack-table tbody {
+      display: block;
+      width: 100%;
+    }
+
+    .stack-table tbody tr {
+      display: block;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+    }
+
+    /* The heading stands in the cell's left padding, so that the value flows
+       beside it as it would in the table. */
+    .stack-table.v-table tbody tr > td {
+      position: relative;
+      display: block;
+      height: auto;
+      /* Over Vuetify's own padding of the first and last cells. */
+      padding: 2px 0 2px 45% !important;
+      border: 0;
+      /* Over Vuetify's alignment of the numeric columns. */
+      text-align: start !important;
+      white-space: normal !important;
+      overflow-wrap: anywhere;
+    }
+
+    .stack-table.v-table tbody tr > td::before {
+      content: attr(data-label);
+      position: absolute;
+      inset-block-start: 2px;
+      inset-inline-start: 0;
+      width: calc(45% - 12px);
+      color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+    }
+
+    .stack-table.v-table tbody tr > td[data-empty] {
+      display: none;
+    }
+  }
+
   /* Helper text under a control, at the body size as PatternFly sets it. */
   .v-messages {
     font-size: 0.875rem;

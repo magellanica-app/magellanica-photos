@@ -28,8 +28,10 @@ const MAX_STRETCH = 1.4
 // overflows a row at the target height, the row ends with it or before it,
 // whichever brings the row's height closer to the target by ratio, so rows are
 // a little shorter or taller than the target. The last row keeps the target
-// height instead of stretching a few photos across the whole width.
-export function justify(items: JustifyItem[], width: number, targetHeight: number, gap: number): Layout {
+// height instead of stretching a few photos across the whole width. With
+// onlyRowMax, a list that fits in one row grows to fill the width, up to that
+// height.
+export function justify(items: JustifyItem[], width: number, targetHeight: number, gap: number, onlyRowMax = 0): Layout {
   const rows: Row[] = []
   if (width <= 0) {
     return { rows, height: 0 }
@@ -72,7 +74,8 @@ export function justify(items: JustifyItem[], width: number, targetHeight: numbe
     closeRow(i + 1, withIt)
   }
   if (start < items.length) {
-    closeRow(items.length, targetHeight)
+    const filled = rows.length === 0 ? (width - gap * (items.length - start - 1)) / aspectSum : 0
+    closeRow(items.length, Math.max(targetHeight, Math.min(filled, onlyRowMax)))
   }
 
   return { rows, height: Math.max(0, y - gap) }

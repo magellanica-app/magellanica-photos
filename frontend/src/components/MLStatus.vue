@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import { api, type MLStatus } from '../api/client'
 import { formatDateTime, t } from '../i18n'
+import { vStackTable } from '../lib/stackTable'
 
 const stateColors: Record<MLStatus['state'], string> = {
   available: 'success',
@@ -84,7 +85,7 @@ onUnmounted(() => clearInterval(timer))
 
       <template v-if="status.failures.length">
         <h3 class="mb-2">{{ t('ml.failures') }}</h3>
-        <v-table>
+        <v-table v-stack-table>
           <thead>
             <tr>
               <th>{{ t('ml.photo') }}</th>

@@ -414,7 +414,7 @@ const fr: typeof en = {
   },
   map: {
     back: 'Retour à la carte',
-    description: 'Vos photos selon le lieu de prise de vue, avec celles qu’on partage avec vous. Un clic sur un groupe zoome ; au zoom maximal, il liste ses photos.',
+    description: 'Vos photos selon le lieu de prise de vue, avec celles qu’on partage avec vous. Choisissez un groupe pour zoomer ; au zoom maximal, ses photos sont listées.',
     empty: 'Aucune photo avec un lieu',
     emptyText: 'Les photos dont les fichiers contiennent des données GPS, ou un lieu venant d’un import, apparaissent ici.',
     failed: 'Impossible de charger la carte',

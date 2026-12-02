@@ -37,6 +37,8 @@ export interface ExtraAction {
 const props = defineProps<{
   mode: 'library' | 'trash' | 'admin' | 'shared'
   extraActions?: (ids: number[]) => ExtraAction[]
+  // For a list of short sections, such as memories: on a phone one fills the width.
+  fillShortSections?: boolean
 }>()
 const emit = defineEmits<{ tagged: [] }>()
 
@@ -370,6 +372,7 @@ defineExpose({ clearSelection, say })
       <PhotoGrid
         v-else
         :sections="photos.sections"
+        :fill-short-sections="fillShortSections"
         :by-month="photos.byMonth"
         :titled="photos.titled"
         :selected="selected"

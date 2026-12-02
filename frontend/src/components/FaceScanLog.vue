@@ -5,6 +5,7 @@ import { api, type FaceScans, type PhotoFaceScan } from "../api/client";
 import { formatDateTime, t } from "../i18n";
 import AppFormGroup from "./AppFormGroup.vue";
 import EmptyState from "./EmptyState.vue";
+import { vStackTable } from "../lib/stackTable";
 
 const log = ref<FaceScans | null>(null);
 const photoId = ref("");
@@ -90,7 +91,7 @@ onUnmounted(() => clearInterval(timer));
         :title="t('faceLog.none')"
         :text="t('faceLog.noneText')"
       />
-      <v-table v-else>
+      <v-table v-stack-table v-else>
         <thead>
           <tr>
             <th>{{ t("faceLog.time") }}</th>

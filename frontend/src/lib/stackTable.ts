@@ -1,0 +1,22 @@
+import type { Directive } from 'vue'
+
+// On a phone a wide table shows each row as a block of "heading: value" lines
+// (the .stack-table styles). This copies the column headings onto the cells,
+// for the styles to print before each value.
+function label(el: HTMLElement) {
+  const headings = Array.from(el.querySelectorAll('thead th'), (th) => th.textContent?.trim() ?? '')
+  for (const row of el.querySelectorAll('tbody tr')) {
+    Array.from(row.children).forEach((cell, i) => {
+      cell.setAttribute('data-label', headings[i] ?? '')
+      cell.toggleAttribute('data-empty', !cell.textContent?.trim())
+    })
+  }
+}
+
+export const vStackTable: Directive<HTMLElement> = {
+  mounted(el) {
+    el.classList.add('stack-table')
+    label(el)
+  },
+  updated: label,
+}

@@ -413,7 +413,7 @@ const de: typeof en = {
   },
   map: {
     back: 'Zurück zur Karte',
-    description: 'Ihre Fotos nach Aufnahmeort, zusammen mit den mit Ihnen geteilten. Ein Klick auf eine Gruppe zoomt hinein; in der größten Stufe listet er ihre Fotos auf.',
+    description: 'Ihre Fotos nach Aufnahmeort, zusammen mit den mit Ihnen geteilten. Wählen Sie eine Gruppe, um hineinzuzoomen; in der größten Stufe werden ihre Fotos aufgelistet.',
     empty: 'Keine Fotos mit Ort',
     emptyText: 'Hier erscheinen Fotos, deren Dateien GPS-Daten oder einen Ort aus einem Import haben.',
     failed: 'Die Karte konnte nicht geladen werden',

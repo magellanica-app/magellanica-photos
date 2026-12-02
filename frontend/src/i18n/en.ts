@@ -413,7 +413,7 @@ export default {
   },
   map: {
     back: 'Back to the map',
-    description: 'Your photos by where they were taken, with those shared with you. A click on a group zooms in; at the closest zoom it lists its photos.',
+    description: 'Your photos by where they were taken, with those shared with you. Choose a group to zoom in; at the closest zoom its photos are listed.',
     empty: 'No photos with a location',
     emptyText: 'Photos whose files have GPS data, or a location from an import, show up here.',
     failed: 'The map could not be loaded',

@@ -414,7 +414,7 @@ const it: typeof en = {
   },
   map: {
     back: 'Torna alla mappa',
-    description: 'Le tue foto in base al luogo di scatto, insieme a quelle condivise con te. Un clic su un gruppo ingrandisce la mappa; al massimo zoom ne elenca le foto.',
+    description: 'Le tue foto in base al luogo di scatto, insieme a quelle condivise con te. Scegli un gruppo per ingrandire la mappa; al massimo zoom ne vengono elencate le foto.',
     empty: 'Nessuna foto con una posizione',
     emptyText: 'Qui compaiono le foto i cui file hanno dati GPS o una posizione da un’importazione.',
     failed: 'Impossibile caricare la mappa',

@@ -414,7 +414,7 @@ const pt: typeof en = {
   },
   map: {
     back: 'Voltar ao mapa',
-    description: 'As suas fotos por local de captura, com as que partilham consigo. Um clique num grupo aproxima o mapa; no zoom máximo lista as suas fotos.',
+    description: 'As suas fotos por local de captura, com as que partilham consigo. Escolha um grupo para aproximar o mapa; no zoom máximo lista as suas fotos.',
     empty: 'Sem fotos com localização',
     emptyText: 'Aqui aparecem as fotos cujos ficheiros têm dados GPS ou uma localização de uma importação.',
     failed: 'Não foi possível carregar o mapa',
