@@ -33,8 +33,10 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 27 | [Manual rotation](#27-manual-rotation) | Built; checked in tests and the browser test | A check on a photo on its side with faces, on the NAS |
 | 28 | [Comparing photos](#28-comparing-photos) | Built; checked by hand on 2026-12-02 | A step in the browser test |
 | 29 | [Device tokens and QR pairing for API clients](#29-device-tokens-and-qr-pairing-for-api-clients) | Built; checked with the API, a simulator client and the web dialog in Chrome | Resumable uploads; a check with a real phone |
-| 30 | [Shared content without a page of its own](#30-shared-content-without-a-page-of-its-own) | Built; checked in backend tests, the browser test and on the development stack | A check by hand |
+| 30 | [Shared content without a page of its own](#30-shared-content-without-a-page-of-its-own) | Done; checked in backend tests, the browser test, on the development stack and by hand | |
 | 31 | [Faces only in chosen albums](#31-faces-only-in-chosen-albums) | Done; checked in backend tests, with a script on the development stack and by hand | |
+| 32 | [The viewer's star does not blink](#32-the-viewers-star-does-not-blink) | Planned | Everything |
+| 33 | [Albums others can add to](#33-albums-others-can-add-to) | Planned | The build |
 
 ## 1. Administration page
 
@@ -896,7 +898,7 @@ Left: tags, favorites and the people pages for tokens if a client needs them, re
 
 ## 30. Shared content without a page of its own
 
-**Status:** built on 2026-12-02; checked in backend tests, the browser test and with a script in a headless browser on the development stack. A check by hand is left.
+**Status:** done on 2026-12-02; checked in backend tests, the browser test, with a script in a headless browser on the development stack, and by hand by the maintainer.
 
 Decided on 2026-12-02: the "Shared with me" page is removed, as the timeline already shows shared photos and the albums page can show shared albums.
 
@@ -918,3 +920,42 @@ Decided on 2026-12-02:
 
 Storage is `users.faces_in_albums_only` and `albums.find_faces` (migration 00052). One condition, written in the view `visible_photo_faces` and in the scan's eligibility (`ml/people.go`), covers both: every reader of faces goes through the view, and the scan picks, rechecks and reports a photo through the eligibility. A photo added to a marked album is scanned by the next periodic job. A person whose faces are hidden meanwhile does not attract new faces, so after they return one person can be in two groups, which a merge joins. The administrator's face log counts all scans made, hidden ones included. The API is `GET` and `PUT /people/scope`.
 
+## 32. The viewer's star does not blink
+
+**Status:** planned, proposed on 2026-12-02.
+
+Swiping to another photo in the viewer makes the favorite star blink: whether the photo is a favorite comes only with `GET /photos/{id}`, and the button is hidden until it does (`favorite` in `PhotoViewer.vue`).
+
+Proposed: draw the star at once as an outline, and fill it when the answer says the photo is a favorite. To settle while building:
+
+- A click before the answer must not set a wrong mark.
+- Where the answer carries no mark, the button must still not show, without bringing the blink back.
+- The archive action waits for the same answer; check whether it makes the top bar move too.
+
+## 33. Albums others can add to
+
+**Status:** planned; decided on 2026-12-02, the plan below is not built.
+
+Sharing is read-only for recipients (see [decisions](architecture.md#decisions)). The owner of an album can let chosen users add their own photos to it, and those users can remove what they added. Ownership of the album and ownership of each photo stay separate.
+
+Decided on 2026-12-02:
+
+- **The right** is given to each recipient of a direct share. A share with all users cannot carry it.
+- **Notice.** An album that others can add to shows at its top that it is shared and, when it has a working link, open by public links. A contributor is told there that those who see the album in the application can download the originals, with their GPS data; public links give previews only.
+- **Public links** of the owner include the added photos.
+- **The owner and other users' photos.** The owner cannot remove them from the album for now, as there is no need yet. The owner can use one as the cover.
+- **Uploading.** A contributor can upload straight into the album, both in the web interface and over WebDAV.
+- **A disabled contributor** (accounts cannot be deleted): the photos stay, and their author is marked as disabled.
+- **The right to add taken away:** the photos stay, and the contributor can still remove them.
+- **Access to the album taken away:** the contributor's photos leave the album for everyone, its public links included, and return if the access does, so that nobody is shown in an album they cannot see or take their photos out of.
+
+Accepted consequences: the owner has no way to take one unwanted photo of another user out of the album, apart from taking that user's access away, which hides all of their photos, though not those of a disabled user who still has the share until it is removed. A contributor learns of a public link made later only on opening the album, also when a WebDAV folder keeps filling it.
+
+### Plan
+
+1. **Membership and rights, in the database.** A migration adds `album_shares.can_add` (false by default) and a view of the album memberships that count: those whose photo belongs to the album's owner, or to a user who can see the album (`album_visible_to`, not as an administrator). Every reader of `album_photos` that shows an album goes through the view: `photo_in_visible_album`, the counts and covers in `albums.sql`, the album filter of the lists in `photos.sql`, and the public list and photo in `album_links.sql`. Rows are never deleted when access goes. The choice of albums for faces already takes only the owner's photos. The down migration deletes the memberships of other users' photos, which the earlier code would show without checking access.
+2. **Writing.** `AddPhotosToAlbum` takes the user's own photos into an album they own or can add to. `RemovePhotosFromAlbum` removes only the user's own photos, from their own album or one they can see, so the owner no longer matches other users' rows. The cover stays the owner's choice, among the memberships that count. Renaming, deleting, sharing, links and the faces mark stay with the owner.
+3. **API.** The list of an album's photos, its month counts and its camera, lens and kind choices stop being limited to the album owner's photos: `timelineFilter` replaces the user with the owner, and the queries in `photos.sql` ask for `p.owner_id`, so added photos would not show. With an album they select by the counted memberships instead; a tag filter still finds only the owner's photos, in the owner's own album. Previews, originals and videos, public ones included, already find files by the photo's owner. The sharing of an album reports and changes the right of each recipient; removing a share removes it. An album says whether the user can add to it, whether others can or have, and, to the owner and those who can add, whether it has a working public link. `POST /photos?album=` and the upload of API clients accept an album the user can add to; one whose right is gone answers 404, as a deleted album does. The list of logins that names the authors of photos includes disabled users, marked as such, as today it leaves them out; the choice of recipients still does not offer them.
+4. **WebDAV.** A folder can be linked to an album the user can add to. While the right is gone, uploads into the folder still reach the user's library and are not added, and the profile shows the link as inactive. The profile also marks a linked album that has a public link.
+5. **Interface.** A switch per recipient in the share dialog of an album. For a contributor: upload and drop on the album page, "Add to album" and the upload dialog listing the album, and removing their own photos. The notice at the top of the album. "Set as cover" for the owner on another user's photo, which today cannot be selected. "(account disabled)" after the author's login. New strings in all ten languages.
+6. **Documents and checks.** Update the decisions on sharing and on a recipient's rights in `architecture.md`, WebDAV albums and public links in `architecture.md` and `deployment.md`, and OpenAPI. Backend tests of the permission predicate: a third recipient sees an added photo; losing access hides it from lists, counts, the cover, the original and public links, and regaining it brings it back; losing the right alone does not; a disabled contributor's photo stays; nobody can add or remove another user's photo; uploads without the right, over the web and WebDAV. A browser test step with two users. Measure the album and timeline lists before and after the view.
