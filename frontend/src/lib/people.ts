@@ -6,15 +6,29 @@ export type Person = components['schemas']['PersonItem']
 
 export const personName = (person: Person) => person.name || `${t('people.unnamed')} ${person.id}`
 
-// All of the user's people; the server gives them in pages of 100.
+// The server gives people in pages of this size, in the order of their ids.
+const PAGE = 100
+
+// The people after the given one, or the first page.
+export async function peoplePage(after?: number) {
+  const { data } = await api.GET('/people', { params: { query: { after } } })
+  if (!data) throw new Error()
+  return { people: data, more: data.length === PAGE }
+}
+
+// One person, or undefined if they are gone: the page that starts just before their id begins with them.
+export async function findPerson(id: number) {
+  const { people } = await peoplePage(id - 1)
+  return people[0]?.id === id ? people[0] : undefined
+}
+
+// All of the user's people, for a choice among them. It takes a request per page, so ask only when needed.
 export async function listPeople() {
   const rows: Person[] = []
-  let batch: Person[]
+  let page: Awaited<ReturnType<typeof peoplePage>>
   do {
-    const { data } = await api.GET('/people', { params: { query: { after: rows.at(-1)?.id } } })
-    if (!data) throw new Error()
-    batch = data
-    rows.push(...batch)
-  } while (batch.length === 100)
+    page = await peoplePage(rows.at(-1)?.id)
+    rows.push(...page.people)
+  } while (page.more)
   return rows
 }

@@ -28,6 +28,13 @@ const PADDING_TOP = 0
 const paddingBottom = computed(() => paddingX.value)
 // Rows kept rendered outside the viewport, in pixels, so that scrolling does not flash.
 const OVERSCAN = 800
+// Scrolling faster than this, in screens within SPEED_WINDOW milliseconds, holds
+// back new thumbnails until it has been calmer for SETTLE milliseconds. Else
+// every row passed would ask for its images, and those on the screen where the
+// scrolling stops would wait behind all of them.
+const FAST_SCREENS = 0.5
+const SPEED_WINDOW = 100
+const SETTLE = 150
 // Sections this close to the viewport load ahead of time, in pixels.
 const LOAD_MARGIN = 1500
 // The scrubber is shown when the list is at least this many screens long.
@@ -107,6 +114,7 @@ const tiles = computed(() => {
     return s.rows.slice(start, end).flatMap((row) =>
       row.tiles.map((tile) => ({
         photo: s.section.photos[tile.index]!,
+        onScreen: offset + row.y + row.height > scrollTop.value && offset + row.y < scrollTop.value + viewportHeight.value,
         style: {
           transform: at(tile.x, offset + row.y),
           width: `${tile.width}px`,
@@ -116,6 +124,57 @@ const tiles = computed(() => {
     )
   })
 })
+
+// Whether the list is being scrolled too fast to load what passes by.
+const fast = ref(false)
+// Photos whose thumbnail has been asked for: showing it again costs nothing.
+const started = new Set<number>()
+// The distances of the latest scroll events.
+let moves: { at: number; by: number }[] = []
+let settleTimer: ReturnType<typeof setTimeout> | undefined
+
+function trackSpeed(by: number) {
+  const now = performance.now()
+  moves = [...moves.filter((m) => now - m.at < SPEED_WINDOW), { at: now, by }]
+  if (moves.reduce((sum, m) => sum + m.by, 0) < viewportHeight.value * FAST_SCREENS) {
+    return
+  }
+  fast.value = true
+  clearTimeout(settleTimer)
+  settleTimer = setTimeout(() => {
+    moves = []
+    fast.value = false
+  }, SETTLE)
+}
+
+function loads(photo: Photo) {
+  return !fast.value || started.has(photo.id)
+}
+
+watch(
+  [tiles, fast],
+  () => {
+    if (!fast.value) {
+      for (const { photo } of tiles.value) {
+        if (photo.status === 'ready') {
+          started.add(photo.id)
+        }
+      }
+    }
+  },
+  { immediate: true },
+)
+
+// A thumbnail still on its way when its tile leaves is given up, so that it
+// does not hold back those of the tiles now shown.
+const vAbandon = {
+  beforeUnmount(image: HTMLImageElement, binding: { value: number }) {
+    if (!image.complete) {
+      image.removeAttribute('src')
+      started.delete(binding.value)
+    }
+  },
+}
 
 // Asks for the sections whose unloaded part is near the screen, nearest first.
 function requestSections() {
@@ -188,7 +247,9 @@ watch(
 )
 
 function onScroll() {
-  scrollTop.value = scroller.value?.scrollTop ?? 0
+  const top = scroller.value?.scrollTop ?? 0
+  trackSpeed(Math.abs(top - scrollTop.value))
+  scrollTop.value = top
   rememberAnchor()
   scheduleRequest()
 }
@@ -229,6 +290,7 @@ onMounted(() => resizeObserver.observe(scroller.value!))
 onBeforeUnmount(() => {
   resizeObserver.disconnect()
   clearTimeout(requestTimer)
+  clearTimeout(settleTimer)
 })
 </script>
 
@@ -249,7 +311,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <div
-          v-for="{ photo, style } in tiles"
+          v-for="{ photo, style, onScreen } in tiles"
           :key="photo.id"
           class="tile"
           data-testid="tile"
@@ -264,7 +326,17 @@ onBeforeUnmount(() => {
             :aria-label="photo.name"
             @click="onTileClick(photo, $event)"
           >
-            <img v-if="photo.status === 'ready'" :src="previewUrl(photo.id, 'grid', photo.previewVersion)" :alt="photo.name" decoding="async" />
+            <template v-if="photo.status === 'ready'">
+              <!-- The priority goes before the address, which starts the request. -->
+              <img
+                v-if="loads(photo)"
+                v-abandon="photo.id"
+                :fetchpriority="onScreen ? 'high' : 'low'"
+                :src="previewUrl(photo.id, 'grid', photo.previewVersion)"
+                :alt="photo.name"
+                decoding="async"
+              />
+            </template>
             <v-progress-circular v-else-if="photo.status === 'pending'" indeterminate size="24" width="2" />
             <v-tooltip v-else :text="t('grid.failed', { name: photo.name })" location="top">
               <template #activator="{ props: tooltip }">

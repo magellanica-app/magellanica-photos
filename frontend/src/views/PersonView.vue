@@ -12,7 +12,7 @@ import NameDialog from '../components/NameDialog.vue'
 import PhotoBrowser, { type ExtraAction } from '../components/PhotoBrowser.vue'
 import { t } from '../i18n'
 import { apiError } from '../i18n/apiErrors'
-import { listPeople, personName, type Person } from '../lib/people'
+import { findPerson, listPeople, personName, type Person } from '../lib/people'
 import { usePhotosStore } from '../stores/photos'
 
 type Edit = components['schemas']['PersonEdit']
@@ -24,8 +24,10 @@ const browser = useTemplateRef('browser')
 
 // The router makes the page anew for each address.
 const id = Number(route.params.id)
+const person = shallowRef<Person>()
+// Everyone, loaded when a merge or a move first needs a target.
 const people = shallowRef<Person[]>([])
-const person = computed(() => people.value.find((item) => item.id === id))
+const loadingPeople = ref(false)
 const others = computed(() => people.value.filter((item) => item.id !== id).map((item) => ({ title: personName(item), value: item.id })))
 const failed = ref(false)
 
@@ -40,7 +42,9 @@ const error = ref('')
 
 // Leaves for the list once the person is gone, as after the last face left.
 async function loadPerson() {
-  people.value = await listPeople()
+  person.value = await findPerson(id)
+  // A move may have made a new person.
+  people.value = []
   if (!person.value) await router.replace('/people')
   return Boolean(person.value)
 }
@@ -76,10 +80,23 @@ async function remove(ids: number[], action: 'move' | 'ignore', to?: number) {
   return null
 }
 
+async function loadPeople() {
+  if (people.value.length || loadingPeople.value) return
+  loadingPeople.value = true
+  try {
+    people.value = await listPeople()
+  } catch {
+    error.value = t('people.loadFailed')
+  } finally {
+    loadingPeople.value = false
+  }
+}
+
 function openMerge() {
   target.value = null
   error.value = ''
   mergeOpen.value = true
+  void loadPeople()
 }
 
 async function merge() {
@@ -120,6 +137,7 @@ function selectionActions(ids: number[]): ExtraAction[] {
         target.value = 0
         error.value = ''
         moveOpen.value = true
+        void loadPeople()
       },
     },
     {
@@ -160,7 +178,7 @@ function selectionActions(ids: number[]): ExtraAction[] {
             </template>
             <v-list density="compact">
               <v-list-item :title="t('common.rename')" prepend-icon="fa-pen" @click="renameOpen = true" />
-              <v-list-item :title="t('people.merge')" prepend-icon="fa-users" :disabled="!others.length" @click="openMerge" />
+              <v-list-item :title="t('people.merge')" prepend-icon="fa-users" @click="openMerge" />
             </v-list>
           </v-menu>
         </template>
@@ -174,12 +192,12 @@ function selectionActions(ids: number[]): ExtraAction[] {
   <NameDialog v-model="renameOpen" :title="t('people.rename')" :label="t('common.name')" :action="t('common.rename')" :initial="person?.name" :save="rename" />
   <AppDialog v-model="mergeOpen" :title="t('people.merge')" :action="t('people.mergeAction')" :error="error" :loading="saving" :disabled="!target" @submit="merge">
     <AppFormGroup v-slot="field" :label="t('people.target')" required>
-      <v-select v-bind="field" v-model="target" :items="others" variant="outlined" />
+      <v-select v-bind="field" v-model="target" :items="others" :loading="loadingPeople" variant="outlined" />
     </AppFormGroup>
   </AppDialog>
   <AppDialog v-model="moveOpen" :title="t('people.move')" :action="t('people.moveAction')" :error="error" :loading="saving" @submit="move">
     <AppFormGroup v-slot="field" :label="t('people.target')" required>
-      <v-select v-bind="field" v-model="target" :items="[{ title: t('people.new'), value: 0 }, ...others]" variant="outlined" />
+      <v-select v-bind="field" v-model="target" :items="[{ title: t('people.new'), value: 0 }, ...others]" :loading="loadingPeople" variant="outlined" />
     </AppFormGroup>
   </AppDialog>
 </template>

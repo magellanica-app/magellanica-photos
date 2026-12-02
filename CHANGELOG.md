@@ -15,6 +15,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ### Fixed
 
+- After a fast scroll through the photos, those on the screen appear without waiting for all the rows passed by: thumbnails are not asked for while the list flies past, one still on its way is dropped when its row leaves, and those on the screen are asked for first.
+- The People page loads people as you scroll, 100 at a time, instead of all of them at once, and a person's page loads the full list only for a merge or a move.
 - On a phone, tables keep showing each row as a block after the theme is changed; they turned back into wide tables until the page was opened again.
 
 ## 0.5.0 - 2026-11-29
