@@ -1,6 +1,6 @@
 # Roadmap
 
-**Status:** stages 0 to 6 are done, and version 0.1.0 was released on 2026-11-21. Stage 7 works: search by description and similar photos, with the ML service on a Mac; the speed on the NAS is still to be measured. Stage 8 works on the NAS: videos, motion photos and Live Photos upload and play, and the Intel transcoder makes H.264 copies of videos that browsers cannot play. Left in stage 8: HDR tone mapping on AMD graphics. An iPhone library uploaded over WebDAV was checked on 2026-11-22. Work beyond the stages, such as the Google Takeout import, RAW photos and the ten interface languages, is tracked in [improvements](improvements.md).
+**Status:** stages 0 to 6 are done, and version 0.1.0 was released on 2026-11-21. Stage 7 works: search by description and similar photos, with the ML service on a Mac. Stage 8 works on the NAS: videos, motion photos and Live Photos upload and play, and the Intel transcoder makes H.264 copies of videos that browsers cannot play. Left in stage 8: HDR tone mapping on AMD graphics. An iPhone library uploaded over WebDAV was checked on 2026-11-22. Work beyond the stages, such as the Google Takeout import, RAW photos and the ten interface languages, is tracked in [improvements](improvements.md).
 
 Decisions are in the [architecture](architecture.md).
 
@@ -29,8 +29,9 @@ Decisions are in the [architecture](architecture.md).
   - [x] The ML service in `ml/`, with the health check and both embedding endpoints
   - [x] `pgvector` image in every compose file, the embedding tables, the availability monitor and the embedding job
   - [x] Text search on a page of its own and similar photos in the viewer, in the API and the interface
-  - [ ] Measure embedding speed on the Mac and search time on the NAS
-    - On a Mac with an M5 Pro, the application embedded the 117 photos of the development library in 4 seconds with base and 14 seconds with so400m, reading viewer previews. The NAS is not measured yet
+  - [x] Measure embedding speed on the Mac and search time on the NAS
+    - On a Mac with an M5 Pro, the application embedded the 117 photos of the development library in 4 seconds with base and 14 seconds with so400m, reading viewer previews
+    - Measured on 2026-12-02 on the NAS with a library of about 4,000 items, in the browser's network panel, whole requests: search by description took 124 and 132 ms in two queries, with the ML service running, and similar photos took 310 to 444 ms in five requests that returned results (median 337 ms, 112 to 119 kB each)
   - Later candidates, on the same embedding: near-duplicates and bursts, tag suggestions, separating screenshots and documents. Faces need a model of their own and are processed at home only, as face vectors are biometric data
 - [ ] **Stage 8: video.** Upload and playback of videos from phones, through the same ingest path as photos. Transcoding is left out of the first step and decided after a benchmark on the NAS.
   - Decided on 2026-11-11:
