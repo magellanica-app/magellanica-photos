@@ -5,7 +5,25 @@ import { API_BASE, type QueueStats } from '../api/client'
 import { formatDateTime, t } from '../i18n'
 import { vStackTable } from '../lib/stackTable'
 
-const kinds = ['process_photo', 'render_grid', 'render_previews', 'folder_scan', 'embed_photos', 'backfill_motion', 'pair_live_photos', 'cleanup'] as const
+// Every job kind of the server; one without a name here shows as its identifier.
+const kinds = [
+  'process_photo',
+  'render_grid',
+  'render_previews',
+  'folder_scan',
+  'library_scan',
+  'library_due',
+  'embed_photos',
+  'scan_people',
+  'regroup_people',
+  'find_similar',
+  'transcode_video',
+  'queue_transcodes',
+  'backfill_motion',
+  'backfill_video_hdr',
+  'pair_live_photos',
+  'cleanup',
+] as const
 
 const stats = ref<QueueStats | null>(null)
 // Set while the connection is down: "retrying" while the browser reconnects,

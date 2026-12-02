@@ -6,6 +6,7 @@ import { apiError } from '../i18n/apiErrors'
 import AppFormGroup from '../components/AppFormGroup.vue'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import MLStatus from '../components/MLStatus.vue'
+import PageSections, { type Section } from '../components/PageSections.vue'
 import QueueStatus from '../components/QueueStatus.vue'
 import { useNoticesStore } from '../stores/notices'
 import { t } from '../i18n'
@@ -66,6 +67,21 @@ const valid = computed(() => {
   ]
   return checks.every(([value, rule]) => rule(value) === true)
 })
+
+// The sections of the form are there once the settings have loaded.
+const sections = computed<Section[]>(() => [
+  ...(settings.value
+    ? [
+        { id: 'admin-previews', title: t('admin.previews') },
+        { id: 'admin-details', title: t('profile.details') },
+        { id: 'admin-video', title: t('admin.video') },
+        { id: 'admin-faces', title: t('admin.faces') },
+        { id: 'admin-sign-in', title: t('admin.signIn') },
+      ]
+    : []),
+  { id: 'admin-ml', title: t('ml.title') },
+  { id: 'admin-queue', title: t('queue.title') },
+])
 
 onMounted(async () => {
   const [previews, meta, videos, signing, options, face] = await Promise.all([
@@ -131,11 +147,11 @@ async function save() {
   <div class="page">
     <AppPageHeader :title="t('admin.title')" :description="t('admin.description')" />
     <div class="page-section">
-
+      <PageSections :sections="sections" class="admin">
       <v-alert v-if="error" type="error" density="compact" class="mb-4" :title="error" />
 
       <v-form v-if="settings && metadata && video && faces && signIn && signInOptions" class="settings" @submit.prevent="save">
-        <h2 class="mb-2">{{ t('admin.previews') }}</h2>
+        <h2 id="admin-previews" class="mb-2">{{ t('admin.previews') }}</h2>
         <v-alert
           type="info"
           density="compact"
@@ -205,7 +221,7 @@ async function save() {
           />
         </AppFormGroup>
 
-        <h2 class="mb-2">{{ t('profile.details') }}</h2>
+        <h2 id="admin-details" class="mb-2">{{ t('profile.details') }}</h2>
         <v-switch
           v-model="metadata.showLocation"
           data-testid="show-location"
@@ -217,7 +233,7 @@ async function save() {
           class="mb-4"
         />
 
-        <h2 class="mb-2">{{ t('admin.video') }}</h2>
+        <h2 id="admin-video" class="mb-2">{{ t('admin.video') }}</h2>
         <v-alert
           v-if="video.hardware"
           type="info"
@@ -249,7 +265,7 @@ async function save() {
           />
         </AppFormGroup>
 
-        <h2 class="mb-2">{{ t('admin.faces') }}</h2>
+        <h2 id="admin-faces" class="mb-2">{{ t('admin.faces') }}</h2>
         <AppFormGroup v-slot="field" :label="t('admin.retryMinScore')" required>
           <v-text-field
             v-bind="field"
@@ -264,7 +280,7 @@ async function save() {
           />
         </AppFormGroup>
 
-        <h2 class="mb-2">{{ t('admin.signIn') }}</h2>
+        <h2 id="admin-sign-in" class="mb-2">{{ t('admin.signIn') }}</h2>
         <v-alert
           v-if="signInOptions.providers.length === 0"
           type="info"
@@ -322,13 +338,19 @@ async function save() {
         <v-btn type="submit" color="primary" :text="t('common.save')" :disabled="!valid" :loading="saving" />
       </v-form>
 
-      <MLStatus class="mt-10" />
-      <QueueStatus class="mt-10" />
+      <MLStatus id="admin-ml" class="mt-10" />
+      <QueueStatus id="admin-queue" class="mt-10" />
+      </PageSections>
     </div>
   </div>
 </template>
 
 <style scoped>
+/* The queue table is the widest part of the page. */
+.admin {
+  --sections-width: 840px;
+}
+
 .settings {
   max-width: 600px;
 }

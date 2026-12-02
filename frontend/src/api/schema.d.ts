@@ -1966,7 +1966,7 @@ export interface components {
         };
         /** @description Jobs of one kind. Finished jobs are kept for a day, so the finished counts cover a day at most */
         JobKindStats: {
-            /** @description process_photo, render_grid, render_previews, folder_scan, embed_photos, backfill_motion, pair_live_photos or cleanup */
+            /** @description process_photo, render_grid, render_previews, folder_scan, library_scan, library_due, embed_photos, scan_people, regroup_people, find_similar, transcode_video, queue_transcodes, backfill_motion, backfill_video_hdr, pair_live_photos or cleanup */
             kind: string;
             /** Format: int64 */
             waiting: number;

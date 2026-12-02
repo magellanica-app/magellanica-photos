@@ -17,6 +17,7 @@ import {
 import AppFormGroup from '../components/AppFormGroup.vue'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import AppPasswordDialog from '../components/AppPasswordDialog.vue'
+import PageSections, { type Section } from '../components/PageSections.vue'
 import PairPhoneDialog from '../components/PairPhoneDialog.vue'
 import ChangePasswordDialog from '../components/ChangePasswordDialog.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
@@ -55,7 +56,7 @@ type Changes = {
   language?: Language
 }
 
-// Each change is saved at once, like the switch on the "Shared with me" page.
+// Each change is saved at once.
 async function save(body: Changes) {
   saving.value = true
   error.value = ''
@@ -273,6 +274,19 @@ async function twoFactorChanged() {
   }
 }
 
+// The sections the template shows, under the same conditions.
+const sections = computed<Section[]>(() => [
+  { id: 'profile-language', title: t('profile.language') },
+  { id: 'profile-grid', title: t('profile.grid') },
+  { id: 'profile-viewer', title: t('profile.viewer') },
+  { id: 'profile-menu', title: t('profile.phone') },
+  { id: 'profile-password', title: t('profile.password') },
+  ...(auth.user?.hasPassword && twoFactor.value ? [{ id: 'profile-two-factor', title: t('twoFactor.title') }] : []),
+  ...(providers.value.length > 0 || identities.value.length > 0 ? [{ id: 'profile-providers', title: t('profile.providers') }] : []),
+  { id: 'profile-phones', title: t('profile.phones') },
+  { id: 'profile-webdav', title: t('profile.webdav') },
+])
+
 onMounted(() => {
   void loadTwoFactor()
   showLinkOutcome()
@@ -286,11 +300,12 @@ onMounted(() => {
 <template>
   <div v-if="auth.user" class="page">
     <AppPageHeader :title="auth.user.login" :description="auth.isAdmin ? t('roles.admin') : t('roles.user')" keep-description />
-    <div class="page-section profile">
+    <div class="page-section">
+      <PageSections :sections="sections">
 
       <v-alert v-if="error" type="error" density="compact" class="mb-4" :title="error" />
 
-      <h2 class="mb-2">{{ t('profile.language') }}</h2>
+      <h2 id="profile-language" class="mb-2">{{ t('profile.language') }}</h2>
       <AppFormGroup v-slot="field" :label="t('profile.interfaceLanguage')" class="language mb-6">
         <v-select
           v-bind="field"
@@ -302,7 +317,7 @@ onMounted(() => {
         />
       </AppFormGroup>
 
-      <h2 class="mb-2">{{ t('profile.grid') }}</h2>
+      <h2 id="profile-grid" class="mb-2">{{ t('profile.grid') }}</h2>
       <v-switch
         :model-value="auth.user.gridSquares"
         :disabled="saving"
@@ -335,7 +350,7 @@ onMounted(() => {
         </div>
       </AppFormGroup>
 
-      <h2 class="mb-2">{{ t('profile.viewer') }}</h2>
+      <h2 id="profile-viewer" class="mb-2">{{ t('profile.viewer') }}</h2>
       <v-switch
         :model-value="auth.user.viewerShowsOriginals"
         :disabled="saving"
@@ -366,7 +381,7 @@ onMounted(() => {
         />
       </div>
 
-      <h2 class="mb-2">{{ t('profile.phone') }}</h2>
+      <h2 id="profile-menu" class="mb-2">{{ t('profile.phone') }}</h2>
       <v-switch
         :model-value="auth.user.navigationHiddenOnPhones"
         :disabled="saving"
@@ -379,7 +394,7 @@ onMounted(() => {
         @update:model-value="save({ navigationHiddenOnPhones: Boolean($event) })"
       />
 
-      <h2 class="mb-2">{{ t('profile.password') }}</h2>
+      <h2 id="profile-password" class="mb-2">{{ t('profile.password') }}</h2>
       <template v-if="!auth.user.hasPassword">
         <div class="text-medium-emphasis mb-4">{{ t('profile.noPassword') }}</div>
         <template v-if="providers.length > 0">
@@ -406,7 +421,7 @@ onMounted(() => {
       </template>
 
       <template v-if="auth.user.hasPassword && twoFactor">
-        <h2 class="mb-2">{{ t('twoFactor.title') }}</h2>
+        <h2 id="profile-two-factor" class="mb-2">{{ t('twoFactor.title') }}</h2>
         <div class="text-medium-emphasis mb-4">{{ t('twoFactor.hint') }}</div>
         <div v-if="!twoFactor.available && !twoFactor.enabled" class="text-medium-emphasis mb-6">{{ t('twoFactor.unavailable') }}</div>
         <div v-else class="mb-6">
@@ -421,7 +436,7 @@ onMounted(() => {
       </template>
 
       <template v-if="providers.length > 0 || identities.length > 0">
-        <h2 class="mb-2">{{ t('profile.providers') }}</h2>
+        <h2 id="profile-providers" class="mb-2">{{ t('profile.providers') }}</h2>
         <div class="text-medium-emphasis mb-4">{{ t('profile.providersHint') }}</div>
         <v-table v-if="identities.length > 0" class="mb-4">
           <thead>
@@ -465,7 +480,7 @@ onMounted(() => {
         />
       </template>
 
-      <h2 class="mb-2">{{ t('profile.phones') }}</h2>
+      <h2 id="profile-phones" class="mb-2">{{ t('profile.phones') }}</h2>
       <div class="text-medium-emphasis mb-4">
         {{ t('profile.phonesHint') }}
       </div>
@@ -503,7 +518,7 @@ onMounted(() => {
         @confirm="disconnect"
       />
 
-      <h2 class="mb-2">{{ t('profile.webdav') }}</h2>
+      <h2 id="profile-webdav" class="mb-2">{{ t('profile.webdav') }}</h2>
       <div class="text-medium-emphasis mb-4">
         {{ t('profile.webdavHint') }}
       </div>
@@ -575,15 +590,12 @@ onMounted(() => {
       <div v-else-if="folderAlbumsLoaded" class="text-medium-emphasis mb-4">{{ t('profile.noFolders') }}</div>
       <v-btn prepend-icon="fa-link" variant="tonal" :text="t('profile.linkFolder')" @click="folderAlbumDialog = true" />
       <FolderAlbumDialog v-model="folderAlbumDialog" @created="linked" />
+      </PageSections>
     </div>
   </div>
 </template>
 
 <style scoped>
-.profile {
-  max-width: 768px;
-}
-
 .webdav-access {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));

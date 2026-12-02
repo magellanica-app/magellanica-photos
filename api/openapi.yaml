@@ -3044,7 +3044,9 @@ components:
       required: [kind, waiting, running, retrying, doneHour, doneDay, failedDay]
       properties:
         kind:
-          description: process_photo, render_grid, render_previews, folder_scan, embed_photos, backfill_motion, pair_live_photos or cleanup
+          description: >-
+            process_photo, render_grid, render_previews, folder_scan, library_scan, library_due, embed_photos, scan_people, regroup_people, find_similar, transcode_video, queue_transcodes, backfill_motion, backfill_video_hdr, pair_live_photos or
+            cleanup
           type: string
         waiting:
           type: integer
