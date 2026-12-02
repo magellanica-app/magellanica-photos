@@ -36,7 +36,7 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 30 | [Shared content without a page of its own](#30-shared-content-without-a-page-of-its-own) | Done; checked in backend tests, the browser test, on the development stack and by hand | |
 | 31 | [Faces only in chosen albums](#31-faces-only-in-chosen-albums) | Done; checked in backend tests, with a script on the development stack and by hand | |
 | 32 | [The viewer's star does not blink](#32-the-viewers-star-does-not-blink) | Planned | Everything |
-| 33 | [Albums others can add to](#33-albums-others-can-add-to) | Built; checked in backend tests and the browser test | A check by hand |
+| 33 | [Albums others can add to](#33-albums-others-can-add-to) | Built; checked in backend tests, the browser test and on the development stack | A check by hand, with a phone over WebDAV |
 
 ## 1. Administration page
 
@@ -934,7 +934,7 @@ Proposed: draw the star at once as an outline, and fill it when the answer says 
 
 ## 33. Albums others can add to
 
-**Status:** built on 2026-12-02; checked in backend tests and the browser test. A check by hand is left.
+**Status:** built on 2026-12-02; checked in backend tests, the browser test and with a script in a headless browser on the development stack, WebDAV requests included. A check by hand, with a sync app on a phone, is left.
 
 Sharing was read-only for recipients (see [decisions](architecture.md#decisions)). The owner of an album can let chosen users add their own photos to it, and those users can remove what they added. Ownership of the album and ownership of each photo stay separate.
 
