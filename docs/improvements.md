@@ -16,7 +16,7 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 10 | [Import from Google Takeout and iCloud](#10-import-from-google-takeout-and-icloud) | Takeout done, iCloud plan drafted | iCloud: a real export from the library's owner (step 0), then the build |
 | 11 | [Grid tile size](#11-grid-tile-size) | Done | |
 | 12 | [Upload into an album, and whole folders](#12-upload-into-an-album-and-whole-folders) | Done | Check "Choose folder" on iPhone and Android |
-| 13 | [Public links to albums](#13-public-links-to-albums) | Built; checked in the browser test only | A check from outside the home network, through the tunnel |
+| 13 | [Public links to albums](#13-public-links-to-albums) | Built; checked in the browser test only | A check from outside the home network, on the public demo behind its tunnel |
 | 14 | [Memories: on this day](#14-memories-on-this-day) | Done, released in 0.2.0 | |
 | 15 | [Wait for the copy of an HDR video](#15-wait-for-the-copy-of-an-hdr-video) | Done | Check in Firefox on the NAS |
 | 16 | [Ten interface languages](#16-ten-interface-languages) | Done | Check date fields and fonts in Chinese, Japanese and Korean |
@@ -310,7 +310,7 @@ Plan, three changes in this order, merged in one commit:
 
 ## 13. Public links to albums
 
-**Status:** built on 2026-11-25, with backend tests (`internal/api/links_test.go`) and a step in the browser test. Not checked through a real tunnel from outside the home network.
+**Status:** built on 2026-11-25, with backend tests (`internal/api/links_test.go`) and a step in the browser test. Not checked through a real tunnel from outside the home network. Decided on 2026-12-02: the check is made on the public demo, which is behind a Cloudflare Tunnel, so the home server is not opened to the internet; links had only been opened at home. The demo serves the whole application, so the path filter of a tunnel is not part of this check.
 
 The owner of an album makes a link that opens it without an account, to show photos to people who do not use the server. Today sharing between users is described under [sharing](architecture.md#decisions); a public link is a separate way in that never gives a visitor a user.
 
@@ -324,7 +324,7 @@ Decided on 2026-11-25 (the answers to the open questions, from the defaults the 
 
 How it is kept: the table `album_links` (migration 00041) holds the token itself, not a hash, so that the owner sees a link again later; reading the database already gives access to everything else a link shows. An unknown, expired or revoked token, a deleted album and a disabled owner all answer 404. A link works while its owner is active, and a photo that leaves the album, goes to the trash or is hidden under another one (a RAW under its JPEG) leaves the link with it.
 
-Not done: a way for a visitor to download the whole album or one original (the default is off, and no setting turns it on), a view count, editing a link's expiry or password after it is made (revoke and make another), and the tunnel check.
+Not done: a way for a visitor to download the whole album or one original (the default is off, and no setting turns it on), a view count, editing a link's expiry or password after it is made (revoke and make another), and the check on the demo.
 
 ## 14. Memories: on this day
 
