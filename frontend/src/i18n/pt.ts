@@ -139,6 +139,7 @@ const pt: typeof en = {
     glassColors: { fuchsia: 'Fúcsia', orchid: 'Orquídea', raspberry: 'Framboesa', twilight: 'Crepúsculo', rose: 'Rosa', plum: 'Ameixa' },
   },
   pageHeader: {
+    about: 'Sobre esta página',
     breadcrumb: 'Trilha de navegação',
   },
   copy: {

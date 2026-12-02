@@ -131,7 +131,7 @@ async function resetCover() {
   <UploadDropZone v-if="album" :hint="t('album.drop')" :disabled="!owned" @files="(chosen) => uploads.add(chosen.files, uploadTarget, chosen.skipped)">
     <PhotoBrowser ref="browser" :mode="owned ? 'library' : 'shared'" :extra-actions="owned ? albumActions : undefined" @tagged="loadAlbum">
       <template #header>
-        <AppPageHeader :title="album.name" :description="photoCount" :breadcrumbs="breadcrumbs">
+        <AppPageHeader :title="album.name" :description="photoCount" keep-description :breadcrumbs="breadcrumbs">
           <template v-if="owned" #actions>
             <v-menu>
               <template #activator="{ props }">

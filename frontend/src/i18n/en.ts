@@ -138,6 +138,7 @@ export default {
     glassColors: { fuchsia: 'Fuchsia', orchid: 'Orchid', raspberry: 'Raspberry', twilight: 'Twilight', rose: 'Rose', plum: 'Plum' },
   },
   pageHeader: {
+    about: 'About this page',
     breadcrumb: 'Breadcrumb',
   },
   copy: {

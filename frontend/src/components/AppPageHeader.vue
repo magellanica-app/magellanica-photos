@@ -3,6 +3,9 @@
 // above, the page title, a short description, and the page actions on the
 // right. The title is the page's only h1.
 
+import { computed } from 'vue'
+import { useDisplay } from 'vuetify'
+
 import { t } from '../i18n'
 
 export interface Crumb {
@@ -10,11 +13,19 @@ export interface Crumb {
   to: string
 }
 
-defineProps<{
+const props = defineProps<{
   title: string
   description?: string
+  // For a description that is a fact about the page, such as a count, and so
+  // short enough to stay under the title on a phone.
+  keepDescription?: boolean
   breadcrumbs?: Crumb[]
 }>()
+
+// On a phone an explanation takes much of the screen: it waits behind an "i"
+// button beside the title.
+const { xs } = useDisplay()
+const folded = computed(() => xs.value && !props.keepDescription)
 </script>
 
 <template>
@@ -30,8 +41,20 @@ defineProps<{
     </nav>
     <div class="page-header__main">
       <div class="page-header__text">
-        <h1>{{ title }}</h1>
-        <p v-if="description || $slots.description" class="page-header__description">
+        <div class="page-header__title">
+          <h1>{{ title }}</h1>
+          <v-menu v-if="folded && (description || $slots.description)" location="bottom" :close-on-content-click="false">
+            <template #activator="{ props: menu }">
+              <v-btn v-bind="menu" icon="fa-circle-info" variant="text" density="comfortable" :aria-label="t('pageHeader.about')" />
+            </template>
+            <v-card class="page-header__info">
+              <v-card-text>
+                <slot name="description">{{ description }}</slot>
+              </v-card-text>
+            </v-card>
+          </v-menu>
+        </div>
+        <p v-if="!folded && (description || $slots.description)" class="page-header__description">
           <slot name="description">{{ description }}</slot>
         </p>
       </div>
@@ -95,6 +118,16 @@ defineProps<{
 
   .page-header__text h1 {
     overflow-wrap: anywhere;
+  }
+
+  .page-header__title {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .page-header__info {
+    max-width: min(360px, calc(100vw - 32px));
   }
 
   .page-header__description {

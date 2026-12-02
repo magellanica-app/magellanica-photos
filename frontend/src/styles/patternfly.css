@@ -111,6 +111,17 @@
     font-size: 0.875rem;
   }
 
+  /* On touch screens fields are typed into at 16px: iOS zooms the page in on a
+     smaller field and leaves it zoomed, cut off at the sides. */
+  @media (pointer: coarse) {
+    .v-field,
+    input,
+    select,
+    textarea {
+      font-size: 1rem;
+    }
+  }
+
   /* Helper text under a control, at the body size as PatternFly sets it. */
   .v-messages {
     font-size: 0.875rem;

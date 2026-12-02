@@ -139,6 +139,7 @@ const ja: typeof en = {
     glassColors: { fuchsia: 'フューシャ', orchid: 'オーキッド', raspberry: 'ラズベリー', twilight: 'トワイライト', rose: 'ローズ', plum: 'プラム' },
   },
   pageHeader: {
+    about: 'このページについて',
     breadcrumb: 'パンくずリスト',
   },
   copy: {

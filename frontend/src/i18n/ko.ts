@@ -139,6 +139,7 @@ const ko: typeof en = {
     glassColors: { fuchsia: '푸크시아', orchid: '오키드', raspberry: '라즈베리', twilight: '트와일라잇', rose: '로즈', plum: '플럼' },
   },
   pageHeader: {
+    about: '이 페이지 정보',
     breadcrumb: '탐색 경로',
   },
   copy: {

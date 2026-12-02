@@ -139,6 +139,7 @@ const ru: typeof en = {
     glassColors: { fuchsia: 'Фуксия', orchid: 'Орхидея', raspberry: 'Малина', twilight: 'Сумерки', rose: 'Роза', plum: 'Слива' },
   },
   pageHeader: {
+    about: 'Об этой странице',
     breadcrumb: 'Навигационная цепочка',
   },
   copy: {

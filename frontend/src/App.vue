@@ -138,7 +138,7 @@ window.addEventListener('beforeunload', (event) => {
       <v-app-bar-title>
         <router-link to="/" class="brand">
           <img :src="logo" alt="" class="brand-logo" />
-          Magellanica Photos
+          <span class="brand-name">Magellanica Photos</span>
         </router-link>
       </v-app-bar-title>
 
@@ -247,5 +247,18 @@ html {
 .brand-logo {
   width: 32px;
   height: 32px;
+}
+
+/* Beside the app bar's buttons a phone has no room for the whole name: only the
+   logo shows, and the name still labels the link. */
+@media (max-width: 479.98px) {
+  .brand-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 </style>

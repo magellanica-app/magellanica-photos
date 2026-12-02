@@ -105,6 +105,11 @@ function choose(cluster: Cluster) {
   if (!map || cluster.count === 1 || point || zoom >= LIST_ZOOM) {
     opened.value = cluster
     void photos.open({ withShared: true, bbox: cluster.box.join(',') })
+    // The map shrinks to make room for the list: keep the chosen marker in sight.
+    void nextTick(() => {
+      map?.resize()
+      map?.easeTo({ center: [cluster.longitude, cluster.latitude] })
+    })
     return
   }
   const fit = map.cameraForBounds([[west, south], [east, north]], { padding: PADDING, maxZoom: MAX_ZOOM })
@@ -304,6 +309,17 @@ function back() {
 @media (max-width: 599px) {
   .map-wrap {
     padding-inline: 16px;
+  }
+
+  /* With photos listed, a phone gives them most of the height, so that one
+     shows whole under the map. */
+  .map-wrap.short {
+    flex: 0 0 30%;
+    min-height: 180px;
+  }
+
+  .map-wrap.short .map {
+    min-height: 0;
   }
 
   .listed-bar {

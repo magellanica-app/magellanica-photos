@@ -139,6 +139,7 @@ const zh: typeof en = {
     glassColors: { fuchsia: '紫红', orchid: '兰花紫', raspberry: '覆盆子红', twilight: '暮色', rose: '玫瑰', plum: '梅子紫' },
   },
   pageHeader: {
+    about: '关于此页面',
     breadcrumb: '面包屑导航',
   },
   copy: {

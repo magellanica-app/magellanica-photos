@@ -285,7 +285,7 @@ onMounted(() => {
 
 <template>
   <div v-if="auth.user" class="page">
-    <AppPageHeader :title="auth.user.login" :description="auth.isAdmin ? t('roles.admin') : t('roles.user')" />
+    <AppPageHeader :title="auth.user.login" :description="auth.isAdmin ? t('roles.admin') : t('roles.user')" keep-description />
     <div class="page-section profile">
 
       <v-alert v-if="error" type="error" density="compact" class="mb-4" :title="error" />

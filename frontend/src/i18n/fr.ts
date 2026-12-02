@@ -139,6 +139,7 @@ const fr: typeof en = {
     glassColors: { fuchsia: 'Fuchsia', orchid: 'Orchidée', raspberry: 'Framboise', twilight: 'Crépuscule', rose: 'Rose', plum: 'Prune' },
   },
   pageHeader: {
+    about: 'À propos de cette page',
     breadcrumb: 'Fil d’Ariane',
   },
   copy: {
