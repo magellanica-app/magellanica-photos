@@ -3,6 +3,7 @@ name = "magellanica-photos-ml"
 version = "0.1.0"
 description = "Stateless ML service of Magellanica Photos: image and text embeddings"
 requires-python = ">=3.12"
+license = "AGPL-3.0-only"
 dependencies = [
     "fastapi>=0.162.2",
     "pillow>=13.0.0",

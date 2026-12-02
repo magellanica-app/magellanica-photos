@@ -17,6 +17,7 @@ const ja: typeof en = {
     renameNamed: '{name} の名前を変更',
     retry: '再試行',
     save: '保存',
+    sourceCode: 'ソースコード',
   },
   roles: {
     admin: '管理者',

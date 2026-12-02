@@ -17,6 +17,7 @@ const ko: typeof en = {
     renameNamed: '{name} 이름 바꾸기',
     retry: '다시 시도',
     save: '저장',
+    sourceCode: '소스 코드',
   },
   roles: {
     admin: '관리자',

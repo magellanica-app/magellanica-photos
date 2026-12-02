@@ -17,6 +17,7 @@ const zh: typeof en = {
     renameNamed: '重命名 {name}',
     retry: '重试',
     save: '保存',
+    sourceCode: '源代码',
   },
   roles: {
     admin: '管理员',

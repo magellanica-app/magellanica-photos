@@ -150,6 +150,7 @@ RUN --mount=type=bind,from=libraw,source=/out,target=/tmp/libraw \
         /tmp/libraw/libraw25_*.deb \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/ /usr/local/bin/
+COPY LICENSE NOTICE.md /usr/share/doc/magellanica-photos/
 # libvips allocates from several threads, and glibc gives each thread an arena
 # of its own that keeps freed memory. On the NAS on 2026-11-28 the process
 # held 680 MiB after the previews of a whole library were hashed; with two
@@ -166,6 +167,7 @@ RUN apt-get update \
     && apt-get install --yes --no-install-recommends libdav1d7 libzimg2 libva2 libva-drm2 vainfo \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=transcoder-build /out/magellanica-photos-transcoder /usr/local/bin/
+COPY LICENSE NOTICE.md /usr/share/doc/magellanica-photos/
 EXPOSE 8091
 CMD ["magellanica-photos-transcoder"]
 

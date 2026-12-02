@@ -17,6 +17,7 @@ const pt: typeof en = {
     renameNamed: 'Renomear {name}',
     retry: 'Tentar novamente',
     save: 'Salvar',
+    sourceCode: 'Código-fonte',
   },
   roles: {
     admin: 'Administrador',

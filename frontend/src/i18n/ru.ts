@@ -17,6 +17,7 @@ const ru: typeof en = {
     renameNamed: 'Переименовать {name}',
     retry: 'Повторить',
     save: 'Сохранить',
+    sourceCode: 'Исходный код',
   },
   roles: {
     admin: 'Администратор',

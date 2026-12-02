@@ -17,6 +17,7 @@ const it: typeof en = {
     renameNamed: 'Rinomina {name}',
     retry: 'Riprova',
     save: 'Salva',
+    sourceCode: 'Codice sorgente',
   },
   roles: {
     admin: 'Amministratore',

@@ -22,4 +22,4 @@ Thanks for looking at Magellanica Photos. Bug reports, ideas and pull requests a
 
 ## License
 
-By contributing you agree that your work is released under the [MIT license](LICENSE).
+By contributing you agree that your work is released under the [GNU Affero General Public License v3.0 only](LICENSE).

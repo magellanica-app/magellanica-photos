@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import logo from '../assets/logo.png'
 import { api, type SignInOptions } from '../api/client'
 import { useAuthStore } from '../stores/auth'
+import { SOURCE_URL } from '../lib/source'
 import AppFormGroup from '../components/AppFormGroup.vue'
 import { t } from '../i18n'
 
@@ -114,6 +115,9 @@ function back() {
         </v-card-text>
       </v-form>
     </v-card>
+    <div class="mt-3">
+      <a :href="SOURCE_URL" target="_blank" rel="noopener">{{ t('common.sourceCode') }} (AGPL-3.0)</a>
+    </div>
   </v-container>
 </template>
 

@@ -7,6 +7,7 @@ import { useRoute } from 'vue-router'
 import logo from '../assets/logo.png'
 import { api, type PublicAlbum, type PublicPhoto } from '../api/client'
 import { apiError } from '../i18n/apiErrors'
+import { SOURCE_URL } from '../lib/source'
 import AppFormGroup from '../components/AppFormGroup.vue'
 import { t } from '../i18n'
 
@@ -98,6 +99,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
     <header class="publicAlbum__bar">
       <img :src="logo" alt="" width="28" height="28" />
       <span class="publicAlbum__brand">Magellanica Photos</span>
+      <v-spacer />
+      <a :href="SOURCE_URL" target="_blank" rel="noopener">{{ t('common.sourceCode') }}</a>
     </header>
 
     <v-progress-linear v-if="loading" indeterminate />

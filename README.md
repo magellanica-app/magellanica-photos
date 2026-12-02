@@ -103,4 +103,8 @@ For tens of thousands of photos, prefer copying them to the NAS and running a fo
 
 ## License
 
-[MIT](LICENSE)
+Copyright (c) 2026 Denis Mikhailychev and contributors.
+
+[GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`). If you run a modified version that others use over a network, offer them its source: point `SOURCE_URL` in `frontend/src/lib/source.ts` to your code.
+
+Releases up to and including 0.5.0 were published under the MIT license; see [NOTICE](NOTICE.md).

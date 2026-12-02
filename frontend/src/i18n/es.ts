@@ -16,6 +16,7 @@ const es: typeof en = {
     renameNamed: 'Cambiar el nombre de {name}',
     retry: 'Reintentar',
     save: 'Guardar',
+    sourceCode: 'Código fuente',
   },
   roles: {
     admin: 'Administrador',

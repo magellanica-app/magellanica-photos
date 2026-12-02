@@ -16,6 +16,7 @@ export default {
     renameNamed: 'Rename {name}',
     retry: 'Retry',
     save: 'Save',
+    sourceCode: 'Source code',
   },
   roles: {
     admin: 'Administrator',
