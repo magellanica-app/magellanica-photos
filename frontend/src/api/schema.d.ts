@@ -2325,6 +2325,8 @@ export interface components {
             gridSize: components["schemas"]["GridSize"];
             /** @description Whether the timeline shows other users' photos that the user can see next to the user's own. The interface passes it to listPhotos as `withShared`. On by default */
             timelineIncludesShared: boolean;
+            /** @description Whether the albums page shows other users' albums that the user can see next to the user's own. The interface adds listSharedAlbums to listAlbums. On by default */
+            albumsIncludeShared: boolean;
             language: components["schemas"]["Language"];
         };
         /**
@@ -3062,6 +3064,7 @@ export interface operations {
                     gridSquares?: boolean;
                     gridSize?: components["schemas"]["GridSize"];
                     timelineIncludesShared?: boolean;
+                    albumsIncludeShared?: boolean;
                     language?: components["schemas"]["Language"];
                 };
             };

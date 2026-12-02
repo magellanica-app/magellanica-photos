@@ -43,7 +43,6 @@ const es: typeof en = {
     processing: 'Procesando {n}',
     profile: 'Perfil',
     search: 'Buscar',
-    shared: 'Compartido conmigo',
     tags: 'Etiquetas',
     archive: 'Archivo',
     favorites: 'Favoritos',
@@ -387,11 +386,6 @@ const es: typeof en = {
     upload: 'Subir al álbum',
     uploadPhotos: 'Subir fotos',
     drop: 'Suelta las fotos para subirlas a este álbum',
-  },
-  shared: {
-    includeAlbums: 'Incluir fotos de álbumes compartidos',
-    noAlbums: 'No hay álbumes compartidos contigo',
-    noPhotos: 'No hay fotos compartidas contigo',
   },
   tags: {
     description: 'Abre una etiqueta para ver sus fotos en la cronología.',

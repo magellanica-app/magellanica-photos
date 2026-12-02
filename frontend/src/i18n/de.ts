@@ -43,7 +43,6 @@ const de: typeof en = {
     processing: 'In Bearbeitung: {n}',
     profile: 'Profil',
     search: 'Suche',
-    shared: 'Mit mir geteilt',
     tags: 'Schlagwörter',
     archive: 'Archiv',
     favorites: 'Favoriten',
@@ -387,11 +386,6 @@ const de: typeof en = {
     upload: 'In Album hochladen',
     uploadPhotos: 'Fotos hochladen',
     drop: 'Fotos ablegen, um sie in dieses Album hochzuladen',
-  },
-  shared: {
-    includeAlbums: 'Fotos aus geteilten Alben einbeziehen',
-    noAlbums: 'Mit dir wurden keine Alben geteilt',
-    noPhotos: 'Mit dir wurden keine Fotos geteilt',
   },
   tags: {
     description: 'Öffne ein Schlagwort, um seine Fotos in der Zeitleiste zu sehen.',

@@ -44,7 +44,6 @@ const zh: typeof en = {
     processing: '正在处理 {n}',
     profile: '个人资料',
     search: '搜索',
-    shared: '与我共享',
     tags: '标签',
     archive: '归档',
     favorites: '收藏',
@@ -387,11 +386,6 @@ const zh: typeof en = {
     upload: '上传到相册',
     uploadPhotos: '上传照片',
     drop: '松开即可将照片上传到此相册',
-  },
-  shared: {
-    includeAlbums: '包含共享相册中的照片',
-    noAlbums: '没有与你共享的相册',
-    noPhotos: '没有与你共享的照片',
   },
   tags: {
     description: '打开一个标签，在时间线中查看它的照片。',

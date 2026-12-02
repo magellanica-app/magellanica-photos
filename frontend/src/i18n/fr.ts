@@ -44,7 +44,6 @@ const fr: typeof en = {
     processing: 'Traitement : {n}',
     profile: 'Profil',
     search: 'Recherche',
-    shared: 'Partagées avec moi',
     tags: 'Étiquettes',
     archive: 'Archives',
     favorites: 'Favoris',
@@ -388,11 +387,6 @@ const fr: typeof en = {
     upload: 'Importer dans l’album',
     uploadPhotos: 'Importer des photos',
     drop: 'Déposez des photos pour les importer dans cet album',
-  },
-  shared: {
-    includeAlbums: 'Inclure les photos des albums partagés',
-    noAlbums: 'Aucun album n’est partagé avec vous',
-    noPhotos: 'Aucune photo n’est partagée avec vous',
   },
   tags: {
     description: 'Ouvrez une étiquette pour voir ses photos dans la chronologie.',

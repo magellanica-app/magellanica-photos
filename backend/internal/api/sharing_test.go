@@ -422,6 +422,20 @@ func TestTimelineWithShared(t *testing.T) {
 		}
 	})
 
+	t.Run("the albums page has a setting of its own", func(t *testing.T) {
+		if !decode[userJSON](t, s.boris.get("/api/v1/me")).AlbumsIncludeShared {
+			t.Error("the setting is off for a new user")
+		}
+		res := s.boris.json(http.MethodPatch, "/api/v1/me", map[string]bool{"albumsIncludeShared": false})
+		wantStatus(t, res, http.StatusOK)
+		if user := decode[userJSON](t, res); user.AlbumsIncludeShared || user.TimelineIncludesShared {
+			t.Errorf("albums %v, timeline %v after turning the albums setting off", user.AlbumsIncludeShared, user.TimelineIncludesShared)
+		}
+		if !decode[userJSON](t, s.vera.get("/api/v1/me")).AlbumsIncludeShared {
+			t.Error("another user's setting changed")
+		}
+	})
+
 	t.Run("the timeline keeps to the user's own photos unless asked", func(t *testing.T) {
 		wantIDs(t, s.boris.photoIDs("/api/v1/photos"), own)
 	})

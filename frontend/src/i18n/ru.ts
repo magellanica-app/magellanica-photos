@@ -44,7 +44,6 @@ const ru: typeof en = {
     processing: 'Обработка: {n}',
     profile: 'Профиль',
     search: 'Поиск',
-    shared: 'Доступные мне',
     tags: 'Теги',
     archive: 'Архив',
     favorites: 'Избранное',
@@ -388,11 +387,6 @@ const ru: typeof en = {
     upload: 'Загрузить в альбом',
     uploadPhotos: 'Загрузить фото',
     drop: 'Отпустите, чтобы загрузить фото в этот альбом',
-  },
-  shared: {
-    includeAlbums: 'Показывать фото из общих альбомов',
-    noAlbums: 'С вами пока не поделились альбомами',
-    noPhotos: 'С вами пока не поделились фото',
   },
   tags: {
     description: 'Откройте тег, чтобы увидеть его фото в ленте.',

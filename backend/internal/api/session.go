@@ -215,6 +215,7 @@ func (s *server) updateMe(w http.ResponseWriter, r *http.Request) {
 		NavigationHiddenOnPhones *bool `json:"navigationHiddenOnPhones"`
 		GridSquares              *bool `json:"gridSquares"`
 		TimelineIncludesShared   *bool `json:"timelineIncludesShared"`
+		AlbumsIncludeShared      *bool `json:"albumsIncludeShared"`
 
 		GridSize *string `json:"gridSize"`
 		Language *string `json:"language"`
@@ -310,6 +311,17 @@ func (s *server) updateMe(w http.ResponseWriter, r *http.Request) {
 		user, err = s.Queries.SetUserTimelineIncludesShared(r.Context(), store.SetUserTimelineIncludesSharedParams{
 			ID:                     user.ID,
 			TimelineIncludesShared: *req.TimelineIncludesShared,
+		})
+		if err != nil {
+			internalError(w, r, err)
+			return
+		}
+	}
+	if req.AlbumsIncludeShared != nil {
+		var err error
+		user, err = s.Queries.SetUserAlbumsIncludeShared(r.Context(), store.SetUserAlbumsIncludeSharedParams{
+			ID:                  user.ID,
+			AlbumsIncludeShared: *req.AlbumsIncludeShared,
 		})
 		if err != nil {
 			internalError(w, r, err)

@@ -367,6 +367,7 @@ type User struct {
 	TotpSecret               []byte
 	TotpEnabled              bool
 	TotpLastStep             int64
+	AlbumsIncludeShared      bool
 }
 
 type UserIdentity struct {

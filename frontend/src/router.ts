@@ -15,7 +15,6 @@ import LoginView from './views/LoginView.vue'
 import PublicAlbumView from './views/PublicAlbumView.vue'
 import ProfileView from './views/ProfileView.vue'
 import SearchView from './views/SearchView.vue'
-import SharedView from './views/SharedView.vue'
 import SimilarView from './views/SimilarView.vue'
 import TagsView from './views/TagsView.vue'
 import TimelineView from './views/TimelineView.vue'
@@ -37,9 +36,11 @@ export const router = createRouter({
     // Loaded when first opened, so that the map library stays out of the main bundle.
     { path: '/map', component: () => import('./views/MapView.vue') },
     { path: '/people', component: () => import('./views/PeopleView.vue') },
+    { path: '/people/:id(\\d+)', component: () => import('./views/PeopleView.vue') },
     { path: '/similar', component: SimilarView },
     { path: '/archive', component: ArchiveView },
-    { path: '/shared', component: SharedView },
+    // Shared albums and photos are in Albums and the timeline.
+    { path: '/shared', redirect: (to) => ({ path: to.query.tab === 'photos' ? '/' : '/albums', query: {} }) },
     { path: '/tags', component: TagsView },
     { path: '/trash', component: TrashView },
     { path: '/profile', component: ProfileView },

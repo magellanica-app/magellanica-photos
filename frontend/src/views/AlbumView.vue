@@ -32,7 +32,7 @@ const shareOpen = ref(false)
 const linksOpen = ref(false)
 // Another user's album is read-only here, even for an administrator.
 const owned = computed(() => album.value?.ownerId === auth.user?.id)
-const breadcrumbs = computed(() => [owned.value ? { title: t('nav.albums'), to: '/albums' } : { title: t('nav.shared'), to: '/shared' }])
+const breadcrumbs = computed(() => [{ title: t('nav.albums'), to: '/albums' }])
 const photoCount = computed(() => t('common.photos', album.value?.photoCount ?? 0))
 
 onMounted(async () => {

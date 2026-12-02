@@ -10,8 +10,6 @@ const BULK_SIZE = 500
 
 export interface PhotoQuery {
   trash?: boolean
-  // Other users' photos shared with the current user.
-  shared?: boolean
   // All users' photos, for an administrator, optionally of one owner.
   everyone?: boolean
   owner?: number
@@ -156,7 +154,7 @@ function earlier(a: string | undefined, b: string | undefined) {
 
 function fetchPage(query: PhotoQuery, section: Section) {
   const cursor = section.cursor ?? undefined
-  const { trash, shared, everyone, owner, album } = query
+  const { trash, everyone, owner, album } = query
   if (ranked(query)) {
     return fetchRanked(query)
   }
@@ -167,9 +165,6 @@ function fetchPage(query: PhotoQuery, section: Section) {
   const from = later(query.from, section.month?.start.toISOString())
   const to = earlier(query.to, section.month?.end.toISOString())
   const limit = section.month ? MONTH_PAGE : undefined
-  if (shared) {
-    return api.GET('/photos/shared', { params: { query: { cursor, limit, from, to } } })
-  }
   if (everyone) {
     return api.GET('/photos/all', { params: { query: { cursor, limit, owner, from, to } } })
   }
@@ -177,11 +172,8 @@ function fetchPage(query: PhotoQuery, section: Section) {
 }
 
 function fetchMonths(query: PhotoQuery) {
-  const { shared, everyone, owner, album, from, to } = query
+  const { everyone, owner, album, from, to } = query
   const tz = timeZone()
-  if (shared) {
-    return api.GET('/photos/shared/months', { params: { query: { tz } } })
-  }
   if (everyone) {
     return api.GET('/photos/all/months', { params: { query: { tz, owner } } })
   }
@@ -231,11 +223,10 @@ export const usePhotosStore = defineStore('photos', () => {
   const uploadedInto = new Map<number, number>()
 
   function withoutFilters(inAlbum?: number) {
-    const { shared, everyone, album, favorites, archived, tags, cameras, lenses, kinds, bbox, from, to } = query.value
+    const { everyone, album, favorites, archived, tags, cameras, lenses, kinds, bbox, from, to } = query.value
     return (
       !ranked(query.value) &&
       !query.value.memories &&
-      !shared &&
       !favorites &&
       !archived &&
       !everyone &&
@@ -580,7 +571,7 @@ export const usePhotosStore = defineStore('photos', () => {
     if (q.archived) {
       return !value
     }
-    return value && !q.trash && !q.shared && !q.everyone && q.album === undefined && !q.favorites && !ranked(q)
+    return value && !q.trash && !q.everyone && q.album === undefined && !q.favorites && !ranked(q)
   }
 
   // Like a favorite mark, the archive sends no event. Returns whether the

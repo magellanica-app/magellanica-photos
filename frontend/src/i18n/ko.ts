@@ -44,7 +44,6 @@ const ko: typeof en = {
     processing: '처리 중 {n}',
     profile: '프로필',
     search: '검색',
-    shared: '나와 공유됨',
     tags: '태그',
     archive: '보관함',
     favorites: '즐겨찾기',
@@ -387,11 +386,6 @@ const ko: typeof en = {
     upload: '앨범에 업로드',
     uploadPhotos: '사진 업로드',
     drop: '놓아서 이 앨범에 사진 업로드',
-  },
-  shared: {
-    includeAlbums: '공유 앨범의 사진 포함',
-    noAlbums: '나와 공유된 앨범이 없습니다',
-    noPhotos: '나와 공유된 사진이 없습니다',
   },
   tags: {
     description: '태그를 열면 해당 사진을 타임라인에서 볼 수 있습니다.',

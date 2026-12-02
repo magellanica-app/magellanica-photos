@@ -43,7 +43,6 @@ export default {
     processing: 'Processing {n}',
     profile: 'Profile',
     search: 'Search',
-    shared: 'Shared with me',
     tags: 'Tags',
     archive: 'Archive',
     favorites: 'Favorites',
@@ -387,11 +386,6 @@ export default {
     upload: 'Upload to album',
     uploadPhotos: 'Upload photos',
     drop: 'Drop photos to upload them into this album',
-  },
-  shared: {
-    includeAlbums: 'Include photos from shared albums',
-    noAlbums: 'No albums are shared with you',
-    noPhotos: 'No photos are shared with you',
   },
   tags: {
     description: 'Open a tag to see its photos in the timeline.',

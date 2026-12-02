@@ -260,18 +260,24 @@ const steps = {
     await guest.getByRole('button', { name: 'All', exact: true }).click()
     await guestTiles(3)
 
-    await guest.goto(`${BASE}/shared`)
+    // Their marks tell them apart from the guest's own.
+    await guest.getByTestId('tile-shared').first().waitFor()
+
+    // The albums page shows the shared album next to the guest's own, unless set to Mine.
+    await guest.goto(`${BASE}/albums`)
+    await guest.getByRole('button', { name: 'Mine', exact: true }).click()
+    await guest.getByText('No albums yet').waitFor()
+    await guest.getByRole('button', { name: 'All', exact: true }).click()
     await guest.getByText('Trip').click()
     await guestTiles(2)
     if ((await guest.getByTestId('tile-check').count()) > 0) {
       throw new Error('another user\'s photos can be selected')
     }
+    await guest.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Albums', exact: true }).click()
+    await guest.getByText('Trip').waitFor()
 
-    await guest.goto(`${BASE}/shared?tab=photos`)
-    await guestTiles(1)
-    await guest.getByLabel('Include photos from shared albums').click()
+    await guest.goto(BASE)
     await guestTiles(3)
-
     await guest.getByTestId('tile-open').first().click()
     await guest.getByTestId('viewer').waitFor()
     if ((await guest.getByRole('button', { name: 'Move to trash', exact: true }).count()) > 0) {

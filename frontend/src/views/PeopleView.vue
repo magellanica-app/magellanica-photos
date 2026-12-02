@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { api, previewUrl, type Photo } from '../api/client'
 import type { components } from '../api/schema'
 import AppPageHeader from '../components/AppPageHeader.vue'
@@ -8,6 +9,10 @@ import PhotoViewer from '../components/PhotoViewer.vue'
 import { t } from '../i18n'
 
 type Item = components['schemas']['PersonItem']
+const route = useRoute()
+const router = useRouter()
+// The person the address names; the router makes the page anew for each address.
+const id = Number(route.params.id) || 0
 const groups = ref<Item[]>([])
 const members = ref<Item[]>([])
 const current = ref<Item>()
@@ -27,6 +32,8 @@ const photos = computed(() => {
   return result
 })
 const label = (item: Item) => item.name || t('people.unnamed') + ' ' + item.id
+const title = computed(() => current.value ? label(current.value) : t('people.title'))
+const breadcrumbs = computed(() => current.value ? [{ title: t('people.title'), to: '/people' }] : undefined)
 const choices = computed(() => [{title:t('people.new'),value:0}, ...groups.value.filter(item => item.id !== current.value?.id).map(item => ({title:label(item),value:item.id}))])
 
 async function page(person?: number, after?: number) {
@@ -48,13 +55,20 @@ async function loadGroups() {
   } while (batch.length === 100)
   groups.value = rows
 }
-async function open(item?: Item) {
-  const batch = item ? await page(item.id) : []
+async function open(item: Item) {
+  const batch = await page(item.id)
   current.value = item
-  name.value = item?.name || ''
+  name.value = item.name
   target.value = 0
   members.value = batch
   more.value = batch.length === 100
+}
+async function load() {
+  await loadGroups()
+  if (!id) return
+  const person = groups.value.find(item => item.id === id)
+  if (person) await open(person)
+  else await router.replace('/people')
 }
 async function viewPhoto(id: number) {
   await run(async () => {
@@ -74,21 +88,21 @@ async function edit(action: 'rename'|'merge'|'move'|'ignore', face?: number) {
   await run(async () => {
     const result = await api.POST('/people',{body:{action,person:person.id,face,target:target.value,name:name.value}})
     if (!result.response.ok) throw new Error()
-    await loadGroups()
-    await open(groups.value.find(item => item.id === (action === 'merge' ? target.value : person.id)))
+    // A merge leads to the group that took the faces. A move or an ignore may leave this one empty.
+    if (action === 'merge') await router.replace(`/people/${target.value}`)
+    else await load()
   })
 }
-onMounted(() => run(loadGroups))
+onMounted(() => run(load))
 </script>
 
 <template>
   <div class="page">
-    <AppPageHeader :title="current ? label(current) : t('people.title')" />
+    <AppPageHeader :title="title" :breadcrumbs="breadcrumbs" />
     <div class="page-section">
-      <v-btn v-if="current" :disabled="busy" @click="run(() => open())">{{ t('people.title') }}</v-btn>
       <v-progress-linear v-if="busy" indeterminate />
-      <v-btn v-if="failed" @click="run(async () => { await loadGroups(); await open(current) })">{{ t('common.retry') }}</v-btn>
-      <EmptyState v-if="!busy && !failed && !groups.length" icon="fa-users" :title="t('people.empty')" />
+      <v-btn v-if="failed" @click="run(load)">{{ t('common.retry') }}</v-btn>
+      <EmptyState v-if="!busy && !failed && !id && !groups.length" icon="fa-users" :title="t('people.empty')" />
       <template v-if="current">
         <div class="controls">
           <v-text-field v-model="name" :label="t('common.name')" maxlength="64" hide-details />
@@ -110,8 +124,8 @@ onMounted(() => run(loadGroups))
         </div>
         <v-btn v-if="more" :disabled="busy" @click="run(loadMore)">{{ t('people.more') }}</v-btn>
       </template>
-      <div v-else class="cards">
-        <button v-for="group in groups" :key="group.id" :disabled="busy" @click="run(() => open(group))">
+      <div v-else-if="!id" class="cards">
+        <button v-for="group in groups" :key="group.id" :disabled="busy" @click="router.push(`/people/${group.id}`)">
           <img class="portrait" :src="`/api/v1/people/faces/${group.face}/thumbnail`" width="104" height="104" alt="" loading="lazy">
           <span>{{ label(group) }}</span>
         </button>

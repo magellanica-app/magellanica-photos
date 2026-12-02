@@ -33,6 +33,7 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 27 | [Manual rotation](#27-manual-rotation) | Built; checked in tests and the browser test | A check on a photo on its side with faces, on the NAS |
 | 28 | [Comparing photos](#28-comparing-photos) | Built; checked by hand on 2026-12-02 | A step in the browser test |
 | 29 | [Device tokens and QR pairing for API clients](#29-device-tokens-and-qr-pairing-for-api-clients) | Built; checked with the API, a simulator client and the web dialog in Chrome | Resumable uploads; a check with a real phone |
+| 30 | [Shared content without a page of its own](#30-shared-content-without-a-page-of-its-own) | Built; checked in backend tests and on the development stack | The browser test and a check by hand |
 
 ## 1. Administration page
 
@@ -67,7 +68,7 @@ Loaded months stay in memory. Unloading the months far from the screen is left f
 
 The timeline filters by camera and by lens, next to the tags and dates. On a phone they sit behind one button with the dates. The counts in each list take the other filters into account. Decisions are in the [architecture](architecture.md#decisions).
 
-The lists offer the photos the timeline shows, including other users' photos when it shows them. Other pages, such as albums and "Shared with me", have no such filters yet.
+The lists offer the photos the timeline shows, including other users' photos when it shows them. Other pages, such as albums, have no such filters yet.
 
 ## 4. Shared photos in the timeline
 
@@ -845,6 +846,8 @@ Planned and built on 2026-11-28 from the calibration above. Decided on 2026-11-2
 
 Open before the limit is fixed: the four different-person pairs do not show where different people begin, so the export and the replay run on an instance with more people first.
 
+A person has an address of their own, `/people/<id>`, with the breadcrumbs "People / Name" in place of a button back (decided on 2026-12-02), so that the browser's Back and a reload keep the person.
+
 ## 27. Manual rotation
 
 **Status:** built on 2026-11-28 as planned below, with backend tests (`rotate_test.go`, the rescan in `people_test.go`, `TestRenderPreviewsKeepsTheRotation`, `TestRotatePreviews`) and a step in the browser test. Not checked yet on a real photo on its side with faces. Two details found while building: a thumbnail read from its file in one pass cannot be turned in place, so its pixels are copied to memory first (`media.rotated`); and the viewer now puts the preview version in its preview addresses, so a turned preview is not taken from the browser's cache. A hidden version whose preview cannot be read is turned by the render from the original that follows. The face, search and hash jobs read a preview outside any lock, so each keeps its result only if `preview_version` is still the one it read, and skips photos whose files are not turned yet (`preview_rotation <> rotation`); a render that finds the photo turned meanwhile snoozes and renders again without using up an attempt (`TestFaceScanOfAPhotoTurnedMeanwhile`). Album covers and public album pages have no preview version in their addresses, so a browser may show their old orientation until its cache expires.
@@ -887,3 +890,14 @@ Decided on 2026-11-30: a phone or any other client that is not a browser needs i
 - **Interface.** A "Phones" section in the profile lists each device with its name, platform, creation and last use, and revokes it after a confirmation; strings in all ten languages.
 
 Left: tags, favorites and the people pages for tokens if a client needs them, resumable uploads for files up to 4 GB, a Live Photo in one request, a `created` header for files without dates, and the device name in the activity journal.
+
+## 30. Shared content without a page of its own
+
+**Status:** built on 2026-12-02; checked in backend tests and with a script in a headless browser on the development stack. The browser test and a check by hand are left.
+
+Decided on 2026-12-02: the "Shared with me" page is removed, as the timeline already shows shared photos and the albums page can show shared albums.
+
+- **Albums.** A "Mine / All" switch, saved for the user apart from the timeline's (`users.albums_include_shared`, migration 00051) and on by default. "All" adds the albums shared with the user, with their owner and without the actions of an owner. The breadcrumbs of any album read "Albums / Name".
+- **Marks.** In the timeline and other library lists, another user's photo carries a "shared" mark. The user's own photos that are shared carry none, as that would need a join in every list.
+- **API.** `/photos/shared`, `/albums/shared` and the `sharedIncludesAlbums` setting stay; the interface no longer shows the setting. `/shared` in the interface leads to the albums page.
+

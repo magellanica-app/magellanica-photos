@@ -44,5 +44,8 @@ UPDATE users SET grid_size = @grid_size WHERE id = @id RETURNING *;
 -- name: SetUserTimelineIncludesShared :one
 UPDATE users SET timeline_includes_shared = @timeline_includes_shared WHERE id = @id RETURNING *;
 
+-- name: SetUserAlbumsIncludeShared :one
+UPDATE users SET albums_include_shared = @albums_include_shared WHERE id = @id RETURNING *;
+
 -- name: SetUserLanguage :one
 UPDATE users SET language = @language WHERE id = @id RETURNING *;

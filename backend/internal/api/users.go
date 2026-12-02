@@ -40,6 +40,8 @@ type userJSON struct {
 	GridSize string `json:"gridSize"`
 	// TimelineIncludesShared adds other users' photos the user can see to the timeline.
 	TimelineIncludesShared bool `json:"timelineIncludesShared"`
+	// AlbumsIncludeShared adds other users' albums the user can see to the albums page.
+	AlbumsIncludeShared bool `json:"albumsIncludeShared"`
 	// Language is the interface language: auto or one of languages.
 	Language string `json:"language"`
 }
@@ -70,6 +72,7 @@ func toUserJSON(u store.User) userJSON {
 		GridSquares:              u.GridSquares,
 		GridSize:                 u.GridSize,
 		TimelineIncludesShared:   u.TimelineIncludesShared,
+		AlbumsIncludeShared:      u.AlbumsIncludeShared,
 		Language:                 u.Language,
 	}
 }

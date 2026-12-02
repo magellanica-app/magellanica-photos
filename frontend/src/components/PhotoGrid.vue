@@ -16,7 +16,7 @@ import { t } from '../i18n'
 // asked for, so that a large library loads only the months being looked at.
 // Selectable tells which photos the user may select: a list can mix the user's
 // photos with other users' read-only ones.
-const props = defineProps<{ sections: Section[]; byMonth: boolean; titled: boolean; selected: ReadonlySet<number>; selectable: (photo: Photo) => boolean; fillShortSections?: boolean }>()
+const props = defineProps<{ sections: Section[]; byMonth: boolean; titled: boolean; selected: ReadonlySet<number>; selectable: (photo: Photo) => boolean; fillShortSections?: boolean; markShared?: boolean }>()
 const emit = defineEmits<{ open: [photo: Photo]; toggle: [photo: Photo, range: boolean]; want: [keys: string[]]; retry: [key: string] }>()
 
 // The photos line up with the page title and the toolbar: their sides keep
@@ -39,6 +39,11 @@ const viewportHeight = ref(0)
 const scrollTop = ref(0)
 
 const auth = useAuthStore()
+
+// Another user's photo, in a list that mixes them with the user's own.
+function sharedWithUser(photo: Photo) {
+  return props.markShared && photo.ownerId !== auth.user?.id
+}
 
 // The width the tiles fill.
 const inner = computed(() => width.value - paddingX.value * 2)
@@ -266,7 +271,10 @@ onBeforeUnmount(() => {
                 <v-icon v-bind="tooltip" icon="fa-triangle-exclamation" data-testid="tile-failed" />
               </template>
             </v-tooltip>
-            <span v-if="isVideo(photo) || photo.hasMotion || photo.hasRaw" class="badges">
+            <span v-if="sharedWithUser(photo) || isVideo(photo) || photo.hasMotion || photo.hasRaw" class="badges">
+              <span v-if="sharedWithUser(photo)" class="badge" data-testid="tile-shared" :title="t('albums.shared')">
+                <v-icon icon="fa-users" size="small" />
+              </span>
               <span
                 v-if="isVideo(photo)"
                 class="badge"

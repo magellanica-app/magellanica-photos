@@ -233,6 +233,8 @@ paths:
                   $ref: "#/components/schemas/GridSize"
                 timelineIncludesShared:
                   type: boolean
+                albumsIncludeShared:
+                  type: boolean
                 language:
                   $ref: "#/components/schemas/Language"
       responses:
@@ -3497,7 +3499,7 @@ components:
           format: int64
     User:
       type: object
-      required: [id, login, role, disabled, hasPassword, twoFactor, createdAt, sharedIncludesAlbums, viewerShowsOriginals, viewerHiddenFields, navigationHiddenOnPhones, gridSquares, gridSize, timelineIncludesShared, language]
+      required: [id, login, role, disabled, hasPassword, twoFactor, createdAt, sharedIncludesAlbums, viewerShowsOriginals, viewerHiddenFields, navigationHiddenOnPhones, gridSquares, gridSize, timelineIncludesShared, albumsIncludeShared, language]
       properties:
         id:
           type: integer
@@ -3538,6 +3540,9 @@ components:
           $ref: "#/components/schemas/GridSize"
         timelineIncludesShared:
           description: Whether the timeline shows other users' photos that the user can see next to the user's own. The interface passes it to listPhotos as `withShared`. On by default
+          type: boolean
+        albumsIncludeShared:
+          description: Whether the albums page shows other users' albums that the user can see next to the user's own. The interface adds listSharedAlbums to listAlbums. On by default
           type: boolean
         language:
           $ref: "#/components/schemas/Language"

@@ -188,7 +188,7 @@ func (q *Queries) FindWebDAVAlbum(ctx context.Context, arg FindWebDAVAlbumParams
 }
 
 const getAppPasswordUser = `-- name: GetAppPasswordUser :one
-SELECT u.id, u.login, u.password_hash, u.role, u.disabled, u.created_at, u.shared_includes_albums, u.viewer_shows_originals, u.viewer_hidden_fields, u.navigation_hidden_on_phones, u.grid_squares, u.timeline_includes_shared, u.language, u.grid_size, u.email, u.totp_secret, u.totp_enabled, u.totp_last_step, p.id AS app_password_id, p.last_used_at
+SELECT u.id, u.login, u.password_hash, u.role, u.disabled, u.created_at, u.shared_includes_albums, u.viewer_shows_originals, u.viewer_hidden_fields, u.navigation_hidden_on_phones, u.grid_squares, u.timeline_includes_shared, u.language, u.grid_size, u.email, u.totp_secret, u.totp_enabled, u.totp_last_step, u.albums_include_shared, p.id AS app_password_id, p.last_used_at
 FROM app_passwords p
 JOIN users u ON u.id = p.user_id
 WHERE p.token_hash = $1 AND p.kind = 'webdav' AND NOT u.disabled
@@ -222,6 +222,7 @@ func (q *Queries) GetAppPasswordUser(ctx context.Context, tokenHash []byte) (Get
 		&i.User.TotpSecret,
 		&i.User.TotpEnabled,
 		&i.User.TotpLastStep,
+		&i.User.AlbumsIncludeShared,
 		&i.AppPasswordID,
 		&i.LastUsedAt,
 	)

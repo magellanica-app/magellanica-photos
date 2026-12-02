@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, ref, shallowRef } from 'vue'
+import { useDisplay } from 'vuetify'
 
 import { api, type Album } from '../api/client'
 import AlbumCard from '../components/AlbumCard.vue'
@@ -9,9 +10,24 @@ import EmptyState from '../components/EmptyState.vue'
 import { apiError } from '../i18n/apiErrors'
 import NameDialog from '../components/NameDialog.vue'
 import ShareDialog from '../components/ShareDialog.vue'
+import { useAuthStore } from '../stores/auth'
+import { useNoticesStore } from '../stores/notices'
+import { useUsersStore } from '../stores/users'
 import { t } from '../i18n'
 
-const albums = shallowRef<Album[]>([])
+const auth = useAuthStore()
+const users = useUsersStore()
+const notices = useNoticesStore()
+const { xs } = useDisplay()
+
+const own = shallowRef<Album[]>([])
+// Other users' albums the user can see.
+const others = shallowRef<Album[]>([])
+// Whether the list shows them next to the user's own: a setting of the user,
+// as the timeline's switch is.
+const withShared = computed(() => auth.user?.albumsIncludeShared ?? true)
+const savingScope = ref(false)
+const albums = computed(() => (withShared.value ? [...own.value, ...others.value].sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id) : own.value))
 const loaded = ref(false)
 const error = ref('')
 
@@ -23,12 +39,41 @@ const deleteOpen = ref(false)
 const sharing = shallowRef<Album | null>(null)
 const shareOpen = ref(false)
 
-onMounted(load)
+onMounted(() => {
+  void users.load()
+  void load()
+})
 
 async function load() {
-  const { data } = await api.GET('/albums')
-  albums.value = data ?? []
+  const [mine, shared] = await Promise.all([api.GET('/albums'), api.GET('/albums/shared')])
+  own.value = mine.data ?? []
+  others.value = shared.data ?? []
   loaded.value = true
+}
+
+async function setWithShared(value: boolean) {
+  if (value === withShared.value) {
+    return
+  }
+  savingScope.value = true
+  const { data, error: failure } = await api.PATCH('/me', { body: { albumsIncludeShared: value } })
+  savingScope.value = false
+  if (data) {
+    auth.user = data
+  } else {
+    notices.notify(apiError(failure, t('profile.saveFailed')), 'error')
+  }
+}
+
+function owned(album: Album) {
+  return album.ownerId === auth.user?.id
+}
+
+// Another user's album names its owner.
+function subtitle(album: Album) {
+  const count = t('common.photos', album.photoCount)
+  const owner = owned(album) ? '' : users.login(album.ownerId)
+  return owner ? `${count} · ${owner}` : count
 }
 
 async function create(name: string) {
@@ -78,7 +123,23 @@ function startDelete(album: Album) {
         <v-btn color="primary" prepend-icon="fa-plus" :text="t('albums.new')" @click="createOpen = true" />
       </template>
     </AppPageHeader>
-    <div class="page-section">
+    <div class="px-4 px-sm-6 pb-4">
+      <v-btn-toggle
+        :model-value="withShared ? 'all' : 'mine'"
+        mandatory
+        divided
+        variant="outlined"
+        density="compact"
+        :disabled="savingScope"
+        @update:model-value="setWithShared($event === 'all')"
+      >
+        <v-btn v-if="xs" value="mine" icon="fa-user" :aria-label="t('timeline.mine')" />
+        <v-btn v-else value="mine" :text="t('timeline.mine')" />
+        <v-btn v-if="xs" value="all" icon="fa-users" :aria-label="t('timeline.all')" />
+        <v-btn v-else value="all" :text="t('timeline.all')" />
+      </v-btn-toggle>
+    </div>
+    <div class="page-section pt-0">
       <v-alert v-if="error" type="error" density="compact" class="mb-4" :title="error" />
 
       <EmptyState
@@ -93,10 +154,10 @@ function startDelete(album: Album) {
       </EmptyState>
 
       <div class="albums">
-        <AlbumCard v-for="album in albums" :key="album.id" :album="album" :subtitle="t('common.photos', album.photoCount)">
+        <AlbumCard v-for="album in albums" :key="album.id" :album="album" :subtitle="subtitle(album)">
           <template #actions>
-            <v-icon v-if="album.shared" icon="fa-users" size="small" class="mr-1" :aria-label="t('albums.shared')" />
-            <v-menu>
+            <v-icon v-if="album.shared || !owned(album)" icon="fa-users" size="small" class="mr-1" :aria-label="t('albums.shared')" />
+            <v-menu v-if="owned(album)">
               <template #activator="{ props }">
                 <v-btn v-bind="props" icon="fa-ellipsis-vertical" size="small" variant="text" :aria-label="t('albums.actions')" @click.prevent />
               </template>

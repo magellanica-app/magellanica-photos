@@ -44,7 +44,6 @@ const pt: typeof en = {
     processing: 'Processando {n}',
     profile: 'Perfil',
     search: 'Pesquisar',
-    shared: 'Compartilhadas comigo',
     tags: 'Etiquetas',
     archive: 'Arquivo',
     favorites: 'Favoritos',
@@ -388,11 +387,6 @@ const pt: typeof en = {
     upload: 'Enviar para o álbum',
     uploadPhotos: 'Enviar fotos',
     drop: 'Solte as fotos para enviá-las a este álbum',
-  },
-  shared: {
-    includeAlbums: 'Incluir fotos de álbuns compartilhados',
-    noAlbums: 'Nenhum álbum foi compartilhado com você',
-    noPhotos: 'Nenhuma foto foi compartilhada com você',
   },
   tags: {
     description: 'Abra uma etiqueta para ver as fotos dela na linha do tempo.',

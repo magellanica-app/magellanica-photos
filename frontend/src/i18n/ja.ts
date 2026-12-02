@@ -44,7 +44,6 @@ const ja: typeof en = {
     processing: '処理中 {n}',
     profile: 'プロフィール',
     search: '検索',
-    shared: '共有アイテム',
     tags: 'タグ',
     archive: 'アーカイブ',
     favorites: 'お気に入り',
@@ -387,11 +386,6 @@ const ja: typeof en = {
     upload: 'アルバムにアップロード',
     uploadPhotos: '写真をアップロード',
     drop: 'ドロップしてこのアルバムにアップロード',
-  },
-  shared: {
-    includeAlbums: '共有アルバムの写真を含める',
-    noAlbums: '共有されたアルバムはありません',
-    noPhotos: '共有された写真はありません',
   },
   tags: {
     description: 'タグを開くと、その写真をタイムラインで表示します。',

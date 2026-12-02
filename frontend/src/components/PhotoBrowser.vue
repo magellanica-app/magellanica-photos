@@ -377,6 +377,7 @@ defineExpose({ clearSelection, say })
         :titled="photos.titled"
         :selected="selected"
         :selectable="selectable"
+        :mark-shared="props.mode === 'library'"
         @open="opened = $event"
         @toggle="toggle"
         @want="photos.want"

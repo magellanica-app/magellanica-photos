@@ -44,7 +44,6 @@ const it: typeof en = {
     processing: 'In elaborazione: {n}',
     profile: 'Profilo',
     search: 'Cerca',
-    shared: 'Condivise con me',
     tags: 'Tag',
     archive: 'Archivio',
     favorites: 'Preferiti',
@@ -388,11 +387,6 @@ const it: typeof en = {
     upload: 'Carica nell’album',
     uploadPhotos: 'Carica foto',
     drop: 'Rilascia le foto per caricarle in questo album',
-  },
-  shared: {
-    includeAlbums: 'Includi le foto degli album condivisi',
-    noAlbums: 'Nessun album è condiviso con te',
-    noPhotos: 'Nessuna foto è condivisa con te',
   },
   tags: {
     description: 'Apri un tag per vedere le sue foto nella cronologia.',
