@@ -14,6 +14,8 @@ export interface PhotoQuery {
   everyone?: boolean
   owner?: number
   album?: number
+  // The photos with a face of one of the user's people.
+  person?: number
   // The user's photos together with other users' photos the user can see, in the timeline.
   withShared?: boolean
   // Only the current user's favorites.
@@ -154,7 +156,7 @@ function earlier(a: string | undefined, b: string | undefined) {
 
 function fetchPage(query: PhotoQuery, section: Section) {
   const cursor = section.cursor ?? undefined
-  const { trash, everyone, owner, album } = query
+  const { trash, everyone, owner, album, person } = query
   if (ranked(query)) {
     return fetchRanked(query)
   }
@@ -168,16 +170,16 @@ function fetchPage(query: PhotoQuery, section: Section) {
   if (everyone) {
     return api.GET('/photos/all', { params: { query: { cursor, limit, owner, from, to } } })
   }
-  return api.GET('/photos', { params: { query: { cursor, limit, album, ...listFilters(query), from, to } } })
+  return api.GET('/photos', { params: { query: { cursor, limit, album, person, ...listFilters(query), from, to } } })
 }
 
 function fetchMonths(query: PhotoQuery) {
-  const { everyone, owner, album, from, to } = query
+  const { everyone, owner, album, person, from, to } = query
   const tz = timeZone()
   if (everyone) {
     return api.GET('/photos/all/months', { params: { query: { tz, owner } } })
   }
-  return api.GET('/photos/months', { params: { query: { tz, album, ...listFilters(query), from, to } } })
+  return api.GET('/photos/months', { params: { query: { tz, album, person, ...listFilters(query), from, to } } })
 }
 
 // The filters of the user's own list, other than the album and the dates. An empty one is left out.
@@ -223,7 +225,7 @@ export const usePhotosStore = defineStore('photos', () => {
   const uploadedInto = new Map<number, number>()
 
   function withoutFilters(inAlbum?: number) {
-    const { everyone, album, favorites, archived, tags, cameras, lenses, kinds, bbox, from, to } = query.value
+    const { everyone, album, person, favorites, archived, tags, cameras, lenses, kinds, bbox, from, to } = query.value
     return (
       !ranked(query.value) &&
       !query.value.memories &&
@@ -231,6 +233,7 @@ export const usePhotosStore = defineStore('photos', () => {
       !archived &&
       !everyone &&
       album === inAlbum &&
+      person === undefined &&
       !tags?.length &&
       !cameras?.length &&
       !lenses?.length &&
@@ -565,13 +568,13 @@ export const usePhotosStore = defineStore('photos', () => {
   // Whether archiving, or taking out of the archive, makes photos leave the
   // open list: the Archive page loses what leaves the archive, and a list of
   // the user's photos that leaves out the archive loses what goes in. Albums,
-  // favorites, search and other users' photos keep them.
+  // people, favorites, search and other users' photos keep them.
   function archiveLeaves(value: boolean) {
     const q = query.value
     if (q.archived) {
       return !value
     }
-    return value && !q.trash && !q.everyone && q.album === undefined && !q.favorites && !ranked(q)
+    return value && !q.trash && !q.everyone && q.album === undefined && q.person === undefined && !q.favorites && !ranked(q)
   }
 
   // Like a favorite mark, the archive sends no event. Returns whether the

@@ -103,30 +103,35 @@ WHERE (p.owner_id = $2
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
   AND (NOT $4::boolean
        OR EXISTS (SELECT 1 FROM photo_favorites f WHERE f.photo_id = p.id AND f.user_id = $2))
-  -- The user's archived photos leave the timeline and stay in albums and
-  -- favorites; the archived filter lists only them.
+  -- The user's archived photos leave the timeline and stay in albums, people
+  -- and favorites; the archived filter lists only them.
   AND (CASE WHEN $5::boolean
             THEN EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = $2)
-            WHEN $6::bigint IS NULL AND NOT $4::boolean
+            WHEN $6::bigint IS NULL AND $7::bigint IS NULL AND NOT $4::boolean
             THEN NOT EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = $2)
             ELSE true END)
-  AND ($7::timestamptz IS NULL OR p.sort_at >= $7::timestamptz)
-  AND ($8::timestamptz IS NULL OR p.sort_at < $8::timestamptz)
+  AND ($8::timestamptz IS NULL OR p.sort_at >= $8::timestamptz)
+  AND ($9::timestamptz IS NULL OR p.sort_at < $9::timestamptz)
   AND ($6::bigint IS NULL
        OR EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = $6::bigint))
-  AND ($9::bigint[] IS NULL
+  -- The photos with a face of one of the owner's people. Face groups are
+  -- private: another user's person matches nothing.
+  AND ($7::bigint IS NULL
+       OR EXISTS (SELECT 1 FROM visible_photo_faces f
+                  WHERE f.photo_id = p.id AND f.person_id = $7::bigint AND f.owner_id = $2))
+  AND ($10::bigint[] IS NULL
        OR (p.owner_id = $2
-           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($9::bigint[]))))
-  AND ($10::text[] IS NULL OR p.camera = ANY ($10::text[]))
-  AND ($11::text[] IS NULL OR p.lens = ANY ($11::text[]))
-  AND ($12::text[] IS NULL OR photo_kinds(p.mime, p.has_motion, p.has_raw) && $12::text[])
+           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($10::bigint[]))))
+  AND ($11::text[] IS NULL OR p.camera = ANY ($11::text[]))
+  AND ($12::text[] IS NULL OR p.lens = ANY ($12::text[]))
+  AND ($13::text[] IS NULL OR photo_kinds(p.mime, p.has_motion, p.has_raw) && $13::text[])
   -- The photos taken inside a box of coordinates, which may cross the date
   -- line (west east of east). The API allows it only where it shows locations.
-  AND ($13::double precision IS NULL
-       OR (p.latitude BETWEEN $13::double precision AND $14::double precision
-           AND (CASE WHEN $15::double precision <= $16::double precision
-                     THEN p.longitude BETWEEN $15::double precision AND $16::double precision
-                     ELSE p.longitude >= $15::double precision OR p.longitude <= $16::double precision END)))
+  AND ($14::double precision IS NULL
+       OR (p.latitude BETWEEN $14::double precision AND $15::double precision
+           AND (CASE WHEN $16::double precision <= $17::double precision
+                     THEN p.longitude BETWEEN $16::double precision AND $17::double precision
+                     ELSE p.longitude >= $16::double precision OR p.longitude <= $17::double precision END)))
 GROUP BY 1
 ORDER BY 1 DESC
 `
@@ -138,6 +143,7 @@ type CountTimelineMonthsParams struct {
 	Favorites  bool
 	Archived   bool
 	AlbumID    *int64
+	PersonID   *int64
 	FromTime   *time.Time
 	ToTime     *time.Time
 	TagIds     []int64
@@ -165,6 +171,7 @@ func (q *Queries) CountTimelineMonths(ctx context.Context, arg CountTimelineMont
 		arg.Favorites,
 		arg.Archived,
 		arg.AlbumID,
+		arg.PersonID,
 		arg.FromTime,
 		arg.ToTime,
 		arg.TagIds,
@@ -682,23 +689,28 @@ WHERE (p.owner_id = $1
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
   AND (NOT $3::boolean
        OR EXISTS (SELECT 1 FROM photo_favorites f WHERE f.photo_id = p.id AND f.user_id = $1))
-  -- The user's archived photos leave the timeline and stay in albums and
-  -- favorites; the archived filter lists only them.
+  -- The user's archived photos leave the timeline and stay in albums, people
+  -- and favorites; the archived filter lists only them.
   AND (CASE WHEN $4::boolean
             THEN EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = $1)
-            WHEN $5::bigint IS NULL AND NOT $3::boolean
+            WHEN $5::bigint IS NULL AND $6::bigint IS NULL AND NOT $3::boolean
             THEN NOT EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = $1)
             ELSE true END)
   AND p.camera IS NOT NULL
-  AND ($6::timestamptz IS NULL OR p.sort_at >= $6::timestamptz)
-  AND ($7::timestamptz IS NULL OR p.sort_at < $7::timestamptz)
+  AND ($7::timestamptz IS NULL OR p.sort_at >= $7::timestamptz)
+  AND ($8::timestamptz IS NULL OR p.sort_at < $8::timestamptz)
   AND ($5::bigint IS NULL
        OR EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = $5::bigint))
-  AND ($8::bigint[] IS NULL
+  -- The photos with a face of one of the owner's people. Face groups are
+  -- private: another user's person matches nothing.
+  AND ($6::bigint IS NULL
+       OR EXISTS (SELECT 1 FROM visible_photo_faces f
+                  WHERE f.photo_id = p.id AND f.person_id = $6::bigint AND f.owner_id = $1))
+  AND ($9::bigint[] IS NULL
        OR (p.owner_id = $1
-           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($8::bigint[]))))
-  AND ($9::text[] IS NULL OR p.lens = ANY ($9::text[]))
-  AND ($10::text[] IS NULL OR photo_kinds(p.mime, p.has_motion, p.has_raw) && $10::text[])
+           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($9::bigint[]))))
+  AND ($10::text[] IS NULL OR p.lens = ANY ($10::text[]))
+  AND ($11::text[] IS NULL OR photo_kinds(p.mime, p.has_motion, p.has_raw) && $11::text[])
 GROUP BY p.camera
 ORDER BY p.camera
 `
@@ -709,6 +721,7 @@ type ListCamerasParams struct {
 	Favorites  bool
 	Archived   bool
 	AlbumID    *int64
+	PersonID   *int64
 	FromTime   *time.Time
 	ToTime     *time.Time
 	TagIds     []int64
@@ -733,6 +746,7 @@ func (q *Queries) ListCameras(ctx context.Context, arg ListCamerasParams) ([]Lis
 		arg.Favorites,
 		arg.Archived,
 		arg.AlbumID,
+		arg.PersonID,
 		arg.FromTime,
 		arg.ToTime,
 		arg.TagIds,
@@ -973,22 +987,27 @@ WHERE (p.owner_id = $1
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
   AND (NOT $3::boolean
        OR EXISTS (SELECT 1 FROM photo_favorites f WHERE f.photo_id = p.id AND f.user_id = $1))
-  -- The user's archived photos leave the timeline and stay in albums and
-  -- favorites; the archived filter lists only them.
+  -- The user's archived photos leave the timeline and stay in albums, people
+  -- and favorites; the archived filter lists only them.
   AND (CASE WHEN $4::boolean
             THEN EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = $1)
-            WHEN $5::bigint IS NULL AND NOT $3::boolean
+            WHEN $5::bigint IS NULL AND $6::bigint IS NULL AND NOT $3::boolean
             THEN NOT EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = $1)
             ELSE true END)
-  AND ($6::timestamptz IS NULL OR p.sort_at >= $6::timestamptz)
-  AND ($7::timestamptz IS NULL OR p.sort_at < $7::timestamptz)
+  AND ($7::timestamptz IS NULL OR p.sort_at >= $7::timestamptz)
+  AND ($8::timestamptz IS NULL OR p.sort_at < $8::timestamptz)
   AND ($5::bigint IS NULL
        OR EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = $5::bigint))
-  AND ($8::bigint[] IS NULL
+  -- The photos with a face of one of the owner's people. Face groups are
+  -- private: another user's person matches nothing.
+  AND ($6::bigint IS NULL
+       OR EXISTS (SELECT 1 FROM visible_photo_faces f
+                  WHERE f.photo_id = p.id AND f.person_id = $6::bigint AND f.owner_id = $1))
+  AND ($9::bigint[] IS NULL
        OR (p.owner_id = $1
-           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($8::bigint[]))))
-  AND ($9::text[] IS NULL OR p.camera = ANY ($9::text[]))
-  AND ($10::text[] IS NULL OR p.lens = ANY ($10::text[]))
+           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($9::bigint[]))))
+  AND ($10::text[] IS NULL OR p.camera = ANY ($10::text[]))
+  AND ($11::text[] IS NULL OR p.lens = ANY ($11::text[]))
 GROUP BY 1
 ORDER BY 1
 `
@@ -999,6 +1018,7 @@ type ListKindsParams struct {
 	Favorites  bool
 	Archived   bool
 	AlbumID    *int64
+	PersonID   *int64
 	FromTime   *time.Time
 	ToTime     *time.Time
 	TagIds     []int64
@@ -1018,6 +1038,7 @@ func (q *Queries) ListKinds(ctx context.Context, arg ListKindsParams) ([]ListKin
 		arg.Favorites,
 		arg.Archived,
 		arg.AlbumID,
+		arg.PersonID,
 		arg.FromTime,
 		arg.ToTime,
 		arg.TagIds,
@@ -1054,23 +1075,28 @@ WHERE (p.owner_id = $1
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
   AND (NOT $3::boolean
        OR EXISTS (SELECT 1 FROM photo_favorites f WHERE f.photo_id = p.id AND f.user_id = $1))
-  -- The user's archived photos leave the timeline and stay in albums and
-  -- favorites; the archived filter lists only them.
+  -- The user's archived photos leave the timeline and stay in albums, people
+  -- and favorites; the archived filter lists only them.
   AND (CASE WHEN $4::boolean
             THEN EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = $1)
-            WHEN $5::bigint IS NULL AND NOT $3::boolean
+            WHEN $5::bigint IS NULL AND $6::bigint IS NULL AND NOT $3::boolean
             THEN NOT EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = $1)
             ELSE true END)
   AND p.lens IS NOT NULL
-  AND ($6::timestamptz IS NULL OR p.sort_at >= $6::timestamptz)
-  AND ($7::timestamptz IS NULL OR p.sort_at < $7::timestamptz)
+  AND ($7::timestamptz IS NULL OR p.sort_at >= $7::timestamptz)
+  AND ($8::timestamptz IS NULL OR p.sort_at < $8::timestamptz)
   AND ($5::bigint IS NULL
        OR EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = $5::bigint))
-  AND ($8::bigint[] IS NULL
+  -- The photos with a face of one of the owner's people. Face groups are
+  -- private: another user's person matches nothing.
+  AND ($6::bigint IS NULL
+       OR EXISTS (SELECT 1 FROM visible_photo_faces f
+                  WHERE f.photo_id = p.id AND f.person_id = $6::bigint AND f.owner_id = $1))
+  AND ($9::bigint[] IS NULL
        OR (p.owner_id = $1
-           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($8::bigint[]))))
-  AND ($9::text[] IS NULL OR p.camera = ANY ($9::text[]))
-  AND ($10::text[] IS NULL OR photo_kinds(p.mime, p.has_motion, p.has_raw) && $10::text[])
+           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($9::bigint[]))))
+  AND ($10::text[] IS NULL OR p.camera = ANY ($10::text[]))
+  AND ($11::text[] IS NULL OR photo_kinds(p.mime, p.has_motion, p.has_raw) && $11::text[])
 GROUP BY p.lens
 ORDER BY p.lens
 `
@@ -1081,6 +1107,7 @@ type ListLensesParams struct {
 	Favorites  bool
 	Archived   bool
 	AlbumID    *int64
+	PersonID   *int64
 	FromTime   *time.Time
 	ToTime     *time.Time
 	TagIds     []int64
@@ -1100,6 +1127,7 @@ func (q *Queries) ListLenses(ctx context.Context, arg ListLensesParams) ([]ListL
 		arg.Favorites,
 		arg.Archived,
 		arg.AlbumID,
+		arg.PersonID,
 		arg.FromTime,
 		arg.ToTime,
 		arg.TagIds,
@@ -1526,34 +1554,39 @@ WHERE (p.owner_id = $1
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
   AND (NOT $3::boolean
        OR EXISTS (SELECT 1 FROM photo_favorites f WHERE f.photo_id = p.id AND f.user_id = $1))
-  -- The user's archived photos leave the timeline and stay in albums and
-  -- favorites; the archived filter lists only them.
+  -- The user's archived photos leave the timeline and stay in albums, people
+  -- and favorites; the archived filter lists only them.
   AND (CASE WHEN $4::boolean
             THEN EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = $1)
-            WHEN $5::bigint IS NULL AND NOT $3::boolean
+            WHEN $5::bigint IS NULL AND $6::bigint IS NULL AND NOT $3::boolean
             THEN NOT EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = $1)
             ELSE true END)
-  AND ($6::timestamptz IS NULL
-       OR (p.sort_at, p.id) < ($6::timestamptz, $7::bigint))
-  AND ($8::timestamptz IS NULL OR p.sort_at >= $8::timestamptz)
-  AND ($9::timestamptz IS NULL OR p.sort_at < $9::timestamptz)
+  AND ($7::timestamptz IS NULL
+       OR (p.sort_at, p.id) < ($7::timestamptz, $8::bigint))
+  AND ($9::timestamptz IS NULL OR p.sort_at >= $9::timestamptz)
+  AND ($10::timestamptz IS NULL OR p.sort_at < $10::timestamptz)
   AND ($5::bigint IS NULL
        OR EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = $5::bigint))
-  AND ($10::bigint[] IS NULL
+  -- The photos with a face of one of the owner's people. Face groups are
+  -- private: another user's person matches nothing.
+  AND ($6::bigint IS NULL
+       OR EXISTS (SELECT 1 FROM visible_photo_faces f
+                  WHERE f.photo_id = p.id AND f.person_id = $6::bigint AND f.owner_id = $1))
+  AND ($11::bigint[] IS NULL
        OR (p.owner_id = $1
-           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($10::bigint[]))))
-  AND ($11::text[] IS NULL OR p.camera = ANY ($11::text[]))
-  AND ($12::text[] IS NULL OR p.lens = ANY ($12::text[]))
-  AND ($13::text[] IS NULL OR photo_kinds(p.mime, p.has_motion, p.has_raw) && $13::text[])
+           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($11::bigint[]))))
+  AND ($12::text[] IS NULL OR p.camera = ANY ($12::text[]))
+  AND ($13::text[] IS NULL OR p.lens = ANY ($13::text[]))
+  AND ($14::text[] IS NULL OR photo_kinds(p.mime, p.has_motion, p.has_raw) && $14::text[])
   -- The photos taken inside a box of coordinates, which may cross the date
   -- line (west east of east). The API allows it only where it shows locations.
-  AND ($14::double precision IS NULL
-       OR (p.latitude BETWEEN $14::double precision AND $15::double precision
-           AND (CASE WHEN $16::double precision <= $17::double precision
-                     THEN p.longitude BETWEEN $16::double precision AND $17::double precision
-                     ELSE p.longitude >= $16::double precision OR p.longitude <= $17::double precision END)))
+  AND ($15::double precision IS NULL
+       OR (p.latitude BETWEEN $15::double precision AND $16::double precision
+           AND (CASE WHEN $17::double precision <= $18::double precision
+                     THEN p.longitude BETWEEN $17::double precision AND $18::double precision
+                     ELSE p.longitude >= $17::double precision OR p.longitude <= $18::double precision END)))
 ORDER BY p.sort_at DESC, p.id DESC
-LIMIT $18
+LIMIT $19
 `
 
 type ListTimelineParams struct {
@@ -1562,6 +1595,7 @@ type ListTimelineParams struct {
 	Favorites   bool
 	Archived    bool
 	AlbumID     *int64
+	PersonID    *int64
 	AfterSortAt *time.Time
 	AfterID     *int64
 	FromTime    *time.Time
@@ -1594,6 +1628,7 @@ func (q *Queries) ListTimeline(ctx context.Context, arg ListTimelineParams) ([]P
 		arg.Favorites,
 		arg.Archived,
 		arg.AlbumID,
+		arg.PersonID,
 		arg.AfterSortAt,
 		arg.AfterID,
 		arg.FromTime,

@@ -196,6 +196,7 @@ func (s *server) countPhotoMonths(w http.ResponseWriter, r *http.Request) {
 		FromTime:   filter.FromTime,
 		ToTime:     filter.ToTime,
 		AlbumID:    filter.AlbumID,
+		PersonID:   filter.PersonID,
 		TagIds:     filter.TagIds,
 		Cameras:    filter.Cameras,
 		Lenses:     filter.Lenses,
@@ -281,6 +282,24 @@ func (s *server) timelineFilter(w http.ResponseWriter, r *http.Request) (store.L
 		writeError(w, http.StatusBadRequest, "invalid archived")
 		return params, false
 	}
+	if text := query.Get("person"); text != "" {
+		// Face groups are private, so they are read only with a session: a
+		// device token reads the library, not the people in it.
+		if strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
+			writeError(w, http.StatusForbidden, "people cannot be listed with a device token")
+			return params, false
+		}
+		if params.WithShared || query.Get("album") != "" {
+			writeError(w, http.StatusBadRequest, "a person cannot be listed with an album or shared photos")
+			return params, false
+		}
+		id, err := strconv.ParseInt(text, 10, 64)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid person")
+			return params, false
+		}
+		params.PersonID = &id
+	}
 	if text := query.Get("album"); text != "" {
 		// Favorites and the archive are the current user's, an album is its
 		// owner's.
@@ -337,6 +356,7 @@ func (s *server) listCameras(w http.ResponseWriter, r *http.Request) {
 		FromTime:   filter.FromTime,
 		ToTime:     filter.ToTime,
 		AlbumID:    filter.AlbumID,
+		PersonID:   filter.PersonID,
 		TagIds:     filter.TagIds,
 		Lenses:     filter.Lenses,
 		Kinds:      filter.Kinds,
@@ -353,6 +373,7 @@ func (s *server) listCameras(w http.ResponseWriter, r *http.Request) {
 		FromTime:   filter.FromTime,
 		ToTime:     filter.ToTime,
 		AlbumID:    filter.AlbumID,
+		PersonID:   filter.PersonID,
 		TagIds:     filter.TagIds,
 		Cameras:    filter.Cameras,
 		Kinds:      filter.Kinds,
@@ -369,6 +390,7 @@ func (s *server) listCameras(w http.ResponseWriter, r *http.Request) {
 		FromTime:   filter.FromTime,
 		ToTime:     filter.ToTime,
 		AlbumID:    filter.AlbumID,
+		PersonID:   filter.PersonID,
 		TagIds:     filter.TagIds,
 		Cameras:    filter.Cameras,
 		Lenses:     filter.Lenses,

@@ -453,6 +453,10 @@ func TestDeviceReads(t *testing.T) {
 		t.Errorf("photo = %+v", got)
 	}
 
+	// Face groups stay with the session: a token cannot narrow a list to a person.
+	wantStatus(t, annaPhone.get("/api/v1/photos?person=1"), http.StatusForbidden)
+	wantStatus(t, annaPhone.get("/api/v1/photos/months?tz=UTC&person=1"), http.StatusForbidden)
+
 	// Another user's phone sees nothing of it until it is shared, and then only as boris would.
 	wantIDs(t, listed(borisPhone, "/api/v1/photos"))
 	wantIDs(t, listed(borisPhone, "/api/v1/photos/shared"))

@@ -1930,7 +1930,25 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        PersonEdit: {
+            /** @enum {string} */
+            action: "rename" | "merge" | "move" | "ignore";
+            /** Format: int64 */
+            person: number;
+            /** Format: int64 */
+            target?: number;
+            /** Format: int64 */
+            face?: number;
+            /** @description For move and ignore, in place of face - every face of the person on these photos */
+            photos?: number[];
+            name?: string;
+        };
         PersonItem: {
+            /**
+             * Format: int64
+             * @description The number of photos of a group
+             */
+            photoCount: number;
             /** Format: int64 */
             face: number;
             /** Format: int64 */
@@ -3759,6 +3777,8 @@ export interface operations {
                 bbox?: string;
                 /** @description Only photos of this album */
                 album?: number;
+                /** @description Only the photos with a face of this one of the current user's people, the archived ones too. Cannot be combined with `album` or `withShared`, and is refused with a device token */
+                person?: number;
                 /** @description Also other users' processed photos that the current user can see, such as photos of shared albums. A tag filter still keeps only the user's own photos. Cannot be combined with `album` */
                 withShared?: boolean;
                 /** @description Only the current user's favorites. With `withShared`, also other users' photos the user marked. Cannot be combined with `album` */
@@ -4027,6 +4047,8 @@ export interface operations {
                 bbox?: string;
                 /** @description Only photos of this album */
                 album?: number;
+                /** @description Only the photos with a face of this one of the current user's people, the archived ones too. Cannot be combined with `album` or `withShared`, and is refused with a device token */
+                person?: number;
                 /** @description Also other users' processed photos that the current user can see, such as photos of shared albums. A tag filter still keeps only the user's own photos. Cannot be combined with `album` */
                 withShared?: boolean;
                 /** @description Only the current user's favorites. With `withShared`, also other users' photos the user marked. Cannot be combined with `album` */
@@ -4184,17 +4206,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    /** @enum {string} */
-                    action: "rename" | "merge" | "move" | "ignore";
-                    /** Format: int64 */
-                    person: number;
-                    /** Format: int64 */
-                    target?: number;
-                    /** Format: int64 */
-                    face?: number;
-                    name?: string;
-                };
+                "application/json": components["schemas"]["PersonEdit"];
             };
         };
         responses: {
@@ -4297,6 +4309,8 @@ export interface operations {
                 kind?: components["schemas"]["MediaKind"][];
                 /** @description Only photos of this album */
                 album?: number;
+                /** @description Only the photos with a face of this one of the current user's people, the archived ones too. Cannot be combined with `album` or `withShared`, and is refused with a device token */
+                person?: number;
                 /** @description Also other users' processed photos that the current user can see, such as photos of shared albums. A tag filter still keeps only the user's own photos. Cannot be combined with `album` */
                 withShared?: boolean;
                 /** @description Only the current user's favorites. With `withShared`, also other users' photos the user marked. Cannot be combined with `album` */

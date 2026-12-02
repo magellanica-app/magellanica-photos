@@ -898,6 +898,12 @@ paths:
           schema:
             type: integer
             format: int64
+        - name: person
+          in: query
+          description: Only the photos with a face of this one of the current user's people, the archived ones too. Cannot be combined with `album` or `withShared`, and is refused with a device token
+          schema:
+            type: integer
+            format: int64
         - name: withShared
           in: query
           description: Also other users' processed photos that the current user can see, such as photos of shared albums. A tag filter still keeps only the user's own photos. Cannot be combined with `album`
@@ -1179,6 +1185,12 @@ paths:
           schema:
             type: integer
             format: int64
+        - name: person
+          in: query
+          description: Only the photos with a face of this one of the current user's people, the archived ones too. Cannot be combined with `album` or `withShared`, and is refused with a device token
+          schema:
+            type: integer
+            format: int64
         - name: withShared
           in: query
           description: Also other users' processed photos that the current user can see, such as photos of shared albums. A tag filter still keeps only the user's own photos. Cannot be combined with `album`
@@ -1332,14 +1344,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required: [action, person]
-              properties:
-                action: {type: string, enum: [rename, merge, move, ignore]}
-                person: {type: integer, format: int64}
-                target: {type: integer, format: int64}
-                face: {type: integer, format: int64}
-                name: {type: string}
+              $ref: '#/components/schemas/PersonEdit'
       responses:
         '204': {description: Saved}
   /similar:
@@ -1472,6 +1477,12 @@ paths:
         - name: album
           in: query
           description: Only photos of this album
+          schema:
+            type: integer
+            format: int64
+        - name: person
+          in: query
+          description: Only the photos with a face of this one of the current user's people, the archived ones too. Cannot be combined with `album` or `withShared`, and is refused with a device token
           schema:
             type: integer
             format: int64
@@ -2989,10 +3000,25 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    PersonEdit:
+      type: object
+      required: [action, person]
+      properties:
+        action: {type: string, enum: [rename, merge, move, ignore]}
+        person: {type: integer, format: int64}
+        target: {type: integer, format: int64}
+        face: {type: integer, format: int64}
+        photos:
+          description: For move and ignore, in place of face - every face of the person on these photos
+          type: array
+          maxItems: 10000
+          items: {type: integer, format: int64}
+        name: {type: string}
     PersonItem:
       type: object
-      required: [id, name, photo, version, box, face]
+      required: [id, name, photo, version, box, face, photoCount]
       properties:
+        photoCount: {description: The number of photos of a group, 0 in a list of faces, type: integer, format: int64}
         face: {type: integer, format: int64}
         id: {type: integer, format: int64}
         name: {type: string}

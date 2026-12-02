@@ -253,8 +253,9 @@ func FaceThumbnail(path string, box []float32) ([]byte, error) {
 	if err = image.ExtractArea(left, top, w, h); err != nil {
 		return nil, err
 	}
-	if edge := max(w, h); edge > 160 {
-		if err = image.Resize(160/float64(edge), vips.KernelLinear); err != nil {
+	// Large enough for a card of the people page on a screen of twice the density.
+	if edge := max(w, h); edge > 440 {
+		if err = image.Resize(440/float64(edge), vips.KernelLinear); err != nil {
 			return nil, err
 		}
 	}

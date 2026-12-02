@@ -29,11 +29,11 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 23 | [Sign in with OIDC](#23-sign-in-with-oidc) | Built; checked with Google on 2026-11-25 | Apple and Yandex ID |
 | 24 | [Two-factor sign-in (TOTP)](#24-two-factor-sign-in-totp) | Built; checked with an authenticator app on 2026-11-25 | The browser test does not cover it |
 | 25 | [Near-duplicates and bursts](#25-near-duplicates-and-bursts) | Step 1 built; checked by hand on 2026-12-02 | Stacks in the timeline with the profile setting; the limits as settings; the burst check without the ML service |
-| 26 | [People](#26-people) | Built; grouping fixed and calibrated on one instance | Check the limit of 0.50 on an instance with more people |
+| 26 | [People](#26-people) | Built; grouping fixed and calibrated on one instance; pages redone on 2026-12-02 | Check the limit of 0.50 on an instance with more people; a check of the new pages by hand |
 | 27 | [Manual rotation](#27-manual-rotation) | Built; checked in tests and the browser test | A check on a photo on its side with faces, on the NAS |
 | 28 | [Comparing photos](#28-comparing-photos) | Built; checked by hand on 2026-12-02 | A step in the browser test |
 | 29 | [Device tokens and QR pairing for API clients](#29-device-tokens-and-qr-pairing-for-api-clients) | Built; checked with the API, a simulator client and the web dialog in Chrome | Resumable uploads; a check with a real phone |
-| 30 | [Shared content without a page of its own](#30-shared-content-without-a-page-of-its-own) | Built; checked in backend tests and on the development stack | The browser test and a check by hand |
+| 30 | [Shared content without a page of its own](#30-shared-content-without-a-page-of-its-own) | Built; checked in backend tests, the browser test and on the development stack | A check by hand |
 
 ## 1. Administration page
 
@@ -788,14 +788,14 @@ Questions that were asked (kept for the record):
 
 ## 26. People
 
-**Status:** built in the ML service, background queue, database, private API and People page. The reliability follow-up below is implemented. Grouping was calibrated on 2026-11-28 on one instance and fixed the same day (below); its limit still needs an instance with more people. The HTTP route was checked with real weights on one public photo and one synthetic image without faces.
+**Status:** built in the ML service, background queue, database, private API and People page. The reliability follow-up below is implemented. Grouping was calibrated on 2026-11-28 on one instance and fixed the same day (below); its limit still needs an instance with more people. The HTTP route was checked with real weights on one public photo and one synthetic image without faces. The pages were redone on 2026-12-02 (end of this section) and are left to be checked by hand.
 
 People is a private page of face groups from the owner's library. A group opens a photo grid, can be named or renamed, and can be merged with another group. The owner can move a face to a different or new group or ignore a wrong detection. A group represents a person the owner recognizes, with names entered by the owner.
 
 1. **Inference pilot.** The [optional endpoint](development.md#face-inference) uses [YuNet](https://huggingface.co/opencv/face_detection_yunet) for detection and [SFace](https://huggingface.co/opencv/face_recognition_sface) for face vectors, with OpenCV headless on CPU. Next, use a small labelled sample with multiple people in a frame, the same person in different conditions and similar-looking people. Record false matches, missed matches, time and peak memory on the host running the ML service before setting a threshold.
 2. **Background indexing.** Use the opt-in face capability of the existing self-hosted ML service, with a separately versioned face model and work queue. Reuse viewer previews, health polling and bounded retries. Index only ready, visible still images owned by the account. Record successful scans with zero detections and bind results to the source revision and model. Recheck eligibility and revision when committing a result after inference. Keep face data on the home network and disable the feature by default.
 3. **Grouping and corrections.** Store relative face bounds, vectors and group assignments privately, with owner-scoped lookups and mutations. Match against representative faces and create a new group when the best match is weak or the next group is too close. Serialize indexing and manual edits for each owner. Keep manual moves, merges and ignored detections across ordinary rescans; a changed source hash clears its detections. A new model applies to new photos and uses groups with vectors from that model. Existing scans retain their assignments. Trash hides detections and restore makes them visible again. Purge removes biometric data and cover references even when the photo row is retained.
-4. **Page and checks.** The page groups face occurrences by photo and shows a separate correction action for each face. Serve covers through an owner-checked route with private, non-cacheable responses. Shared albums, public links and administrator photo views never expose another account's people data. Test access across two accounts, a photo with no faces, simultaneous indexing and correction, reprocessing after a library-file edit, and trash, restore and purge. Add translations for all ten languages.
+4. **Page and checks.** The page groups face occurrences by photo and shows a separate correction action for each face (replaced on 2026-12-02, below). Serve covers through an owner-checked route with private, non-cacheable responses. Shared albums, public links and administrator photo views never expose another account's people data. Test access across two accounts, a photo with no faces, simultaneous indexing and correction, reprocessing after a library-file edit, and trash, restore and purge. Add translations for all ten languages.
 
 Decided on 2026-11-26: run face inference in the existing optional ML service on a trusted home host. The NAS does not have to run inference.
 
@@ -848,6 +848,8 @@ Open before the limit is fixed: the four different-person pairs do not show wher
 
 A person has an address of their own, `/people/<id>`, with the breadcrumbs "People / Name" in place of a button back (decided on 2026-12-02), so that the browser's Back and a reload keep the person.
 
+Decided on 2026-12-02: people look like albums. The list shows cards with the face as the cover, the name and the number of photos, and a person's page is the photo grid of the other pages, through a `person` filter of the timeline queries (`GET /photos?person=`), which keeps archived photos as an album does and is refused with a device token. Corrections moved from buttons under each photo to the selection bar, "Move to another person" and "Not this person", which act on the person's faces on the selected photos (`photos` of `POST /people`); renaming and merging are in the menu of the page header. The other choices were buttons in the viewer and a separate tab of cut out faces. Checked in backend tests and with a script in a headless browser on the development stack, with made-up faces; the browser test passes but has no step for People. A check by hand is left.
+
 ## 27. Manual rotation
 
 **Status:** built on 2026-11-28 as planned below, with backend tests (`rotate_test.go`, the rescan in `people_test.go`, `TestRenderPreviewsKeepsTheRotation`, `TestRotatePreviews`) and a step in the browser test. Not checked yet on a real photo on its side with faces. Two details found while building: a thumbnail read from its file in one pass cannot be turned in place, so its pixels are copied to memory first (`media.rotated`); and the viewer now puts the preview version in its preview addresses, so a turned preview is not taken from the browser's cache. A hidden version whose preview cannot be read is turned by the render from the original that follows. The face, search and hash jobs read a preview outside any lock, so each keeps its result only if `preview_version` is still the one it read, and skips photos whose files are not turned yet (`preview_rotation <> rotation`); a render that finds the photo turned meanwhile snoozes and renders again without using up an attempt (`TestFaceScanOfAPhotoTurnedMeanwhile`). Album covers and public album pages have no preview version in their addresses, so a browser may show their old orientation until its cache expires.
@@ -893,7 +895,7 @@ Left: tags, favorites and the people pages for tokens if a client needs them, re
 
 ## 30. Shared content without a page of its own
 
-**Status:** built on 2026-12-02; checked in backend tests and with a script in a headless browser on the development stack. The browser test and a check by hand are left.
+**Status:** built on 2026-12-02; checked in backend tests, the browser test and with a script in a headless browser on the development stack. A check by hand is left.
 
 Decided on 2026-12-02: the "Shared with me" page is removed, as the timeline already shows shared photos and the albums page can show shared albums.
 

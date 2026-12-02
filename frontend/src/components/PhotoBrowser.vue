@@ -31,7 +31,8 @@ export interface ExtraAction {
   icon: string
   text: string
   action: () => Promise<void>
-  done: string
+  // Left out by an action that only opens a dialog, which reports for itself.
+  done?: string
 }
 
 const props = defineProps<{
@@ -273,7 +274,7 @@ const selectionActions = computed<SelectionAction[]>(() => {
     key: extra.key,
     icon: extra.icon,
     text: extra.text,
-    click: () => void run(extra.action, extra.done),
+    click: () => void (extra.done === undefined ? extra.action() : run(extra.action, extra.done)),
   }))
   // Reading only, so every page has it, and only while two or three photos are selected.
   if (selected.value.size === 2 || selected.value.size === 3) {

@@ -36,7 +36,7 @@ export const router = createRouter({
     // Loaded when first opened, so that the map library stays out of the main bundle.
     { path: '/map', component: () => import('./views/MapView.vue') },
     { path: '/people', component: () => import('./views/PeopleView.vue') },
-    { path: '/people/:id(\\d+)', component: () => import('./views/PeopleView.vue') },
+    { path: '/people/:id(\\d+)', component: () => import('./views/PersonView.vue') },
     { path: '/similar', component: SimilarView },
     { path: '/archive', component: ArchiveView },
     // Shared albums and photos are in Albums and the timeline.

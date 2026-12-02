@@ -458,3 +458,71 @@ func TestFaceScanOfAPhotoTurnedMeanwhile(t *testing.T) {
 		t.Fatalf("faces from the old preview were kept: %v", boxes)
 	}
 }
+
+func TestPersonPhotos(t *testing.T) {
+	s := setupSharing(t)
+	a := s.anna.addPhoto("landscape.jpg")
+	b := s.anna.addPhoto("landscape.png")
+	other := s.anna.addPhoto("landscape.webp")
+	for _, id := range []int64{a, b, other} {
+		markReady(t, s.e, id)
+	}
+	var person int64
+	if err := s.e.pool.QueryRow(t.Context(), "INSERT INTO people(owner_id) SELECT owner_id FROM photos WHERE id=$1 RETURNING id", a).Scan(&person); err != nil {
+		t.Fatal(err)
+	}
+	addFace := func(photo int64) {
+		t.Helper()
+		if _, err := s.e.pool.Exec(t.Context(), "INSERT INTO face_scans(photo_id,model,sha256) SELECT id,'test',sha256 FROM photos WHERE id=$1", photo); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.e.pool.Exec(t.Context(), "INSERT INTO photo_faces(photo_id,person_id,box,embedding) VALUES($1,$2,'{0.1,0.1,0.2,0.2}',array_fill(0.1,array[128])::halfvec)", photo, person); err != nil {
+			t.Fatal(err)
+		}
+	}
+	addFace(a)
+	addFace(b)
+	list := fmt.Sprintf("/api/v1/photos?person=%d", person)
+	months := fmt.Sprintf("/api/v1/photos/months?tz=UTC&person=%d", person)
+	total := func(user *browser) (n int64) {
+		t.Helper()
+		for _, month := range user.months(months) {
+			n += month.Count
+		}
+		return n
+	}
+	wantIDs(t, s.anna.photoIDs(list), b, a)
+	if n := total(s.anna); n != 2 {
+		t.Errorf("months count %d photos, want 2", n)
+	}
+	// Face groups never cross accounts, also where the photos are shared.
+	sharePhoto(t, s.anna, a, map[string]any{"visibility": "all"})
+	wantIDs(t, s.boris.photoIDs(list))
+	if n := total(s.boris); n != 0 {
+		t.Errorf("another user's months count %d photos", n)
+	}
+	wantStatus(t, s.anna.get(list+"&withShared=true"), http.StatusBadRequest)
+
+	wantStatus(t, s.anna.json(http.MethodPost, "/api/v1/photos/archive", map[string]any{"ids": []int64{a}, "archived": true}), http.StatusNoContent)
+	wantIDs(t, s.anna.photoIDs(list), b, a)
+
+	edit := func(user *browser, body map[string]any, status int) {
+		t.Helper()
+		wantStatus(t, user.json(http.MethodPost, "/api/v1/people", body), status)
+	}
+	edit(s.boris, map[string]any{"action": "ignore", "person": person, "photos": []int64{a}}, http.StatusNotFound)
+	edit(s.anna, map[string]any{"action": "ignore", "person": person, "photos": []int64{other}}, http.StatusNotFound)
+	edit(s.anna, map[string]any{"action": "move", "person": person, "target": person, "photos": []int64{a}}, http.StatusBadRequest)
+	// A move of several photos to a new person makes one group.
+	edit(s.anna, map[string]any{"action": "move", "person": person, "photos": []int64{a, b, other}}, http.StatusNoContent)
+	wantIDs(t, s.anna.photoIDs(list))
+	groups := decode[[]personItem](t, s.anna.get("/api/v1/people"))
+	if len(groups) != 1 || groups[0].PhotoCount != 2 {
+		t.Fatalf("groups %v, want one with 2 photos", groups)
+	}
+	moved := groups[0].ID
+	edit(s.anna, map[string]any{"action": "ignore", "person": moved, "photos": []int64{a}}, http.StatusNoContent)
+	wantIDs(t, s.anna.photoIDs(fmt.Sprintf("/api/v1/photos?person=%d", moved)), b)
+	wantStatus(t, s.anna.json(http.MethodPost, "/api/v1/photos/trash", map[string]any{"ids": []int64{b}}), http.StatusNoContent)
+	wantIDs(t, s.anna.photoIDs(fmt.Sprintf("/api/v1/photos?person=%d", moved)))
+}

@@ -21,7 +21,13 @@ type personItem struct {
 	Photo   int64     `json:"photo"`
 	Version int32     `json:"version"`
 	Box     []float32 `json:"box"`
+	// PhotoCount is the number of photos of a group, 0 in a list of faces.
+	PhotoCount int64 `json:"photoCount"`
 }
+
+// maxPersonPhotos is the most photos one correction takes. A selection goes in
+// one request, so that moving it to a new person makes one group.
+const maxPersonPhotos = 10000
 
 func (s *server) listPeople(w http.ResponseWriter, r *http.Request) {
 	var person, after int64
@@ -36,10 +42,12 @@ func (s *server) listPeople(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	ctx := r.Context()
-	const groups = `SELECT DISTINCT ON (g.id) f.id,g.id,g.name,f.photo_id,p.preview_version,f.box
+	const groups = `SELECT DISTINCT ON (g.id) f.id,g.id,g.name,f.photo_id,p.preview_version,f.box,c.photos
  FROM people g JOIN visible_photo_faces f ON f.person_id=g.id AND f.owner_id=g.owner_id
- JOIN photos p ON p.id=f.photo_id WHERE g.owner_id=$1 AND g.id>$2 ORDER BY g.id,f.id LIMIT 100`
-	const members = `SELECT f.id,f.id,g.name,p.id,p.preview_version,f.box FROM visible_photo_faces f
+ JOIN photos p ON p.id=f.photo_id
+ JOIN (SELECT person_id,count(DISTINCT photo_id) AS photos FROM visible_photo_faces WHERE owner_id=$1 GROUP BY person_id) c ON c.person_id=g.id
+ WHERE g.owner_id=$1 AND g.id>$2 ORDER BY g.id,f.id LIMIT 100`
+	const members = `SELECT f.id,f.id,g.name,p.id,p.preview_version,f.box,0::bigint FROM visible_photo_faces f
  JOIN people g ON g.id=f.person_id AND g.owner_id=f.owner_id JOIN photos p ON p.id=f.photo_id
  WHERE f.owner_id=$1 AND f.id>$2 AND g.id=$3 ORDER BY f.id LIMIT 100`
 	args := []any{currentUser(r).ID, after}
@@ -72,12 +80,14 @@ func (s *server) editPeople(w http.ResponseWriter, r *http.Request) {
 		Face   int64
 		Target int64
 		Name   string
+		// Photos moves or ignores the person's faces on these photos, in place of one Face.
+		Photos []int64
 	}
 	if !readJSON(w, r, &edit) {
 		return
 	}
 	edit.Name = strings.TrimSpace(edit.Name)
-	if edit.Person <= 0 || len(edit.Name) > 256 || edit.Target < 0 {
+	if edit.Person <= 0 || len(edit.Name) > 256 || edit.Target < 0 || len(edit.Photos) > maxPersonPhotos || (edit.Face != 0 && len(edit.Photos) > 0) {
 		writeError(w, 400, "invalid person")
 		return
 	}
@@ -112,6 +122,9 @@ func (s *server) editPeople(w http.ResponseWriter, r *http.Request) {
 			_, err = tx.Exec(ctx, "DELETE FROM people WHERE id=$1", edit.Person)
 			return err
 		case "move", "ignore":
+			if edit.Action == "move" && edit.Target == edit.Person {
+				return errPeopleEdit
+			}
 			var target any
 			if edit.Action == "move" {
 				if edit.Target == 0 {
@@ -120,6 +133,13 @@ func (s *server) editPeople(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 				target = edit.Target
+			}
+			if len(edit.Photos) > 0 {
+				tag, err := tx.Exec(ctx, `UPDATE photo_faces f SET person_id=$1, manual=true WHERE f.person_id=$2 AND f.photo_id=ANY($3) AND EXISTS(SELECT FROM visible_photo_faces v WHERE v.id=f.id AND v.owner_id=$4)`, target, edit.Person, edit.Photos, owner)
+				if err == nil && tag.RowsAffected() == 0 {
+					return pgx.ErrNoRows
+				}
+				return err
 			}
 			return tx.QueryRow(ctx, `UPDATE photo_faces SET person_id=$1, manual=true WHERE id=$2 AND person_id=$3 AND EXISTS(SELECT FROM visible_photo_faces WHERE id=$2 AND owner_id=$4) RETURNING id`, target, edit.Face, edit.Person, owner).Scan(&id)
 		default:

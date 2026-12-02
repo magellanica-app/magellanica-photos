@@ -268,13 +268,15 @@ const steps = {
     await guest.getByRole('button', { name: 'Mine', exact: true }).click()
     await guest.getByText('No albums yet').waitFor()
     await guest.getByRole('button', { name: 'All', exact: true }).click()
-    await guest.getByText('Trip').click()
+    const trip = guest.locator('.v-card-title', { hasText: 'Trip' })
+    await trip.click()
     await guestTiles(2)
     if ((await guest.getByTestId('tile-check').count()) > 0) {
       throw new Error('another user\'s photos can be selected')
     }
     await guest.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Albums', exact: true }).click()
-    await guest.getByText('Trip').waitFor()
+    await guest.waitForURL(/\/albums$/)
+    await trip.waitFor()
 
     await guest.goto(BASE)
     await guestTiles(3)

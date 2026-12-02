@@ -44,11 +44,11 @@ WHERE (p.owner_id = @owner_id
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
   AND (NOT @favorites::boolean
        OR EXISTS (SELECT 1 FROM photo_favorites f WHERE f.photo_id = p.id AND f.user_id = @owner_id))
-  -- The user's archived photos leave the timeline and stay in albums and
-  -- favorites; the archived filter lists only them.
+  -- The user's archived photos leave the timeline and stay in albums, people
+  -- and favorites; the archived filter lists only them.
   AND (CASE WHEN @archived::boolean
             THEN EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = @owner_id)
-            WHEN sqlc.narg(album_id)::bigint IS NULL AND NOT @favorites::boolean
+            WHEN sqlc.narg(album_id)::bigint IS NULL AND sqlc.narg(person_id)::bigint IS NULL AND NOT @favorites::boolean
             THEN NOT EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = @owner_id)
             ELSE true END)
   AND (sqlc.narg(after_sort_at)::timestamptz IS NULL
@@ -57,6 +57,11 @@ WHERE (p.owner_id = @owner_id
   AND (sqlc.narg(to_time)::timestamptz IS NULL OR p.sort_at < sqlc.narg(to_time)::timestamptz)
   AND (sqlc.narg(album_id)::bigint IS NULL
        OR EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = sqlc.narg(album_id)::bigint))
+  -- The photos with a face of one of the owner's people. Face groups are
+  -- private: another user's person matches nothing.
+  AND (sqlc.narg(person_id)::bigint IS NULL
+       OR EXISTS (SELECT 1 FROM visible_photo_faces f
+                  WHERE f.photo_id = p.id AND f.person_id = sqlc.narg(person_id)::bigint AND f.owner_id = @owner_id))
   AND (sqlc.narg(tag_ids)::bigint[] IS NULL
        OR (p.owner_id = @owner_id
            AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY (sqlc.narg(tag_ids)::bigint[]))))
@@ -88,17 +93,22 @@ WHERE (p.owner_id = @owner_id
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
   AND (NOT @favorites::boolean
        OR EXISTS (SELECT 1 FROM photo_favorites f WHERE f.photo_id = p.id AND f.user_id = @owner_id))
-  -- The user's archived photos leave the timeline and stay in albums and
-  -- favorites; the archived filter lists only them.
+  -- The user's archived photos leave the timeline and stay in albums, people
+  -- and favorites; the archived filter lists only them.
   AND (CASE WHEN @archived::boolean
             THEN EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = @owner_id)
-            WHEN sqlc.narg(album_id)::bigint IS NULL AND NOT @favorites::boolean
+            WHEN sqlc.narg(album_id)::bigint IS NULL AND sqlc.narg(person_id)::bigint IS NULL AND NOT @favorites::boolean
             THEN NOT EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = @owner_id)
             ELSE true END)
   AND (sqlc.narg(from_time)::timestamptz IS NULL OR p.sort_at >= sqlc.narg(from_time)::timestamptz)
   AND (sqlc.narg(to_time)::timestamptz IS NULL OR p.sort_at < sqlc.narg(to_time)::timestamptz)
   AND (sqlc.narg(album_id)::bigint IS NULL
        OR EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = sqlc.narg(album_id)::bigint))
+  -- The photos with a face of one of the owner's people. Face groups are
+  -- private: another user's person matches nothing.
+  AND (sqlc.narg(person_id)::bigint IS NULL
+       OR EXISTS (SELECT 1 FROM visible_photo_faces f
+                  WHERE f.photo_id = p.id AND f.person_id = sqlc.narg(person_id)::bigint AND f.owner_id = @owner_id))
   AND (sqlc.narg(tag_ids)::bigint[] IS NULL
        OR (p.owner_id = @owner_id
            AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY (sqlc.narg(tag_ids)::bigint[]))))
@@ -132,11 +142,11 @@ WHERE (p.owner_id = @owner_id
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
   AND (NOT @favorites::boolean
        OR EXISTS (SELECT 1 FROM photo_favorites f WHERE f.photo_id = p.id AND f.user_id = @owner_id))
-  -- The user's archived photos leave the timeline and stay in albums and
-  -- favorites; the archived filter lists only them.
+  -- The user's archived photos leave the timeline and stay in albums, people
+  -- and favorites; the archived filter lists only them.
   AND (CASE WHEN @archived::boolean
             THEN EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = @owner_id)
-            WHEN sqlc.narg(album_id)::bigint IS NULL AND NOT @favorites::boolean
+            WHEN sqlc.narg(album_id)::bigint IS NULL AND sqlc.narg(person_id)::bigint IS NULL AND NOT @favorites::boolean
             THEN NOT EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = @owner_id)
             ELSE true END)
   AND p.camera IS NOT NULL
@@ -144,6 +154,11 @@ WHERE (p.owner_id = @owner_id
   AND (sqlc.narg(to_time)::timestamptz IS NULL OR p.sort_at < sqlc.narg(to_time)::timestamptz)
   AND (sqlc.narg(album_id)::bigint IS NULL
        OR EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = sqlc.narg(album_id)::bigint))
+  -- The photos with a face of one of the owner's people. Face groups are
+  -- private: another user's person matches nothing.
+  AND (sqlc.narg(person_id)::bigint IS NULL
+       OR EXISTS (SELECT 1 FROM visible_photo_faces f
+                  WHERE f.photo_id = p.id AND f.person_id = sqlc.narg(person_id)::bigint AND f.owner_id = @owner_id))
   AND (sqlc.narg(tag_ids)::bigint[] IS NULL
        OR (p.owner_id = @owner_id
            AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY (sqlc.narg(tag_ids)::bigint[]))))
@@ -164,11 +179,11 @@ WHERE (p.owner_id = @owner_id
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
   AND (NOT @favorites::boolean
        OR EXISTS (SELECT 1 FROM photo_favorites f WHERE f.photo_id = p.id AND f.user_id = @owner_id))
-  -- The user's archived photos leave the timeline and stay in albums and
-  -- favorites; the archived filter lists only them.
+  -- The user's archived photos leave the timeline and stay in albums, people
+  -- and favorites; the archived filter lists only them.
   AND (CASE WHEN @archived::boolean
             THEN EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = @owner_id)
-            WHEN sqlc.narg(album_id)::bigint IS NULL AND NOT @favorites::boolean
+            WHEN sqlc.narg(album_id)::bigint IS NULL AND sqlc.narg(person_id)::bigint IS NULL AND NOT @favorites::boolean
             THEN NOT EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = @owner_id)
             ELSE true END)
   AND p.lens IS NOT NULL
@@ -176,6 +191,11 @@ WHERE (p.owner_id = @owner_id
   AND (sqlc.narg(to_time)::timestamptz IS NULL OR p.sort_at < sqlc.narg(to_time)::timestamptz)
   AND (sqlc.narg(album_id)::bigint IS NULL
        OR EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = sqlc.narg(album_id)::bigint))
+  -- The photos with a face of one of the owner's people. Face groups are
+  -- private: another user's person matches nothing.
+  AND (sqlc.narg(person_id)::bigint IS NULL
+       OR EXISTS (SELECT 1 FROM visible_photo_faces f
+                  WHERE f.photo_id = p.id AND f.person_id = sqlc.narg(person_id)::bigint AND f.owner_id = @owner_id))
   AND (sqlc.narg(tag_ids)::bigint[] IS NULL
        OR (p.owner_id = @owner_id
            AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY (sqlc.narg(tag_ids)::bigint[]))))
@@ -197,17 +217,22 @@ WHERE (p.owner_id = @owner_id
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
   AND (NOT @favorites::boolean
        OR EXISTS (SELECT 1 FROM photo_favorites f WHERE f.photo_id = p.id AND f.user_id = @owner_id))
-  -- The user's archived photos leave the timeline and stay in albums and
-  -- favorites; the archived filter lists only them.
+  -- The user's archived photos leave the timeline and stay in albums, people
+  -- and favorites; the archived filter lists only them.
   AND (CASE WHEN @archived::boolean
             THEN EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = @owner_id)
-            WHEN sqlc.narg(album_id)::bigint IS NULL AND NOT @favorites::boolean
+            WHEN sqlc.narg(album_id)::bigint IS NULL AND sqlc.narg(person_id)::bigint IS NULL AND NOT @favorites::boolean
             THEN NOT EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = @owner_id)
             ELSE true END)
   AND (sqlc.narg(from_time)::timestamptz IS NULL OR p.sort_at >= sqlc.narg(from_time)::timestamptz)
   AND (sqlc.narg(to_time)::timestamptz IS NULL OR p.sort_at < sqlc.narg(to_time)::timestamptz)
   AND (sqlc.narg(album_id)::bigint IS NULL
        OR EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = sqlc.narg(album_id)::bigint))
+  -- The photos with a face of one of the owner's people. Face groups are
+  -- private: another user's person matches nothing.
+  AND (sqlc.narg(person_id)::bigint IS NULL
+       OR EXISTS (SELECT 1 FROM visible_photo_faces f
+                  WHERE f.photo_id = p.id AND f.person_id = sqlc.narg(person_id)::bigint AND f.owner_id = @owner_id))
   AND (sqlc.narg(tag_ids)::bigint[] IS NULL
        OR (p.owner_id = @owner_id
            AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY (sqlc.narg(tag_ids)::bigint[]))))
