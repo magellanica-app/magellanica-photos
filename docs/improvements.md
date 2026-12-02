@@ -28,10 +28,10 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 22 | [Demo activity log](#22-demo-activity-log) | Implemented | Deploy and enable on the public demo |
 | 23 | [Sign in with OIDC](#23-sign-in-with-oidc) | Built; checked with Google on 2026-11-25 | Apple and Yandex ID |
 | 24 | [Two-factor sign-in (TOTP)](#24-two-factor-sign-in-totp) | Built; checked with an authenticator app on 2026-11-25 | The browser test does not cover it |
-| 25 | [Near-duplicates and bursts](#25-near-duplicates-and-bursts) | Step 1 built; not yet checked on the development stack | Check the page on the development stack; stacks in the timeline with the profile setting; the limits as settings; the burst check without the ML service |
+| 25 | [Near-duplicates and bursts](#25-near-duplicates-and-bursts) | Step 1 built; checked by hand on 2026-12-02 | Stacks in the timeline with the profile setting; the limits as settings; the burst check without the ML service |
 | 26 | [People](#26-people) | Built; grouping fixed and calibrated on one instance | Check the limit of 0.50 on an instance with more people |
 | 27 | [Manual rotation](#27-manual-rotation) | Built; checked in tests and the browser test | A check on a photo on its side with faces, on the NAS |
-| 28 | [Comparing photos](#28-comparing-photos) | Built; checked in a harness page in Chrome, not on the development stack | Check on the development stack with real duplicates; a step in the browser test |
+| 28 | [Comparing photos](#28-comparing-photos) | Built; checked by hand on 2026-12-02 | A step in the browser test |
 | 29 | [Device tokens and QR pairing for API clients](#29-device-tokens-and-qr-pairing-for-api-clients) | Built; checked with the API, a simulator client and the web dialog in Chrome | Resumable uploads; a check with a real phone |
 
 ## 1. Administration page
@@ -702,7 +702,7 @@ Checked against the code on 2026-11-24: password sign-in has no rate limit today
 
 ## 25. Near-duplicates and bursts
 
-**Status:** step 1 built on 2026-11-25, with tests (`internal/similar`, `internal/api/similar_test.go`, `internal/media/hash_test.go`): the hash of each preview, the job that finds the pairs, the groups, the two kinds of resolution and the page with a tab for each tier, in all ten languages. Not yet checked on the development stack, and the browser test does not cover it.
+**Status:** step 1 built on 2026-11-25, with tests (`internal/similar`, `internal/api/similar_test.go`, `internal/media/hash_test.go`): the hash of each preview, the job that finds the pairs, the groups, the two kinds of resolution and the page with a tab for each tier, in all ten languages. Checked by hand by the maintainer on 2026-12-02; the browser test does not cover it.
 
 Built on 2026-11-25, with these differences from the plan below:
 - The limits are constants in `internal/similar`, not settings; the administration page does not show them yet.
@@ -862,7 +862,7 @@ A photo whose camera wrote no orientation, or a wrong one, such as a scan or a p
 
 ## 28. Comparing photos
 
-**Status:** built on 2026-11-29, frontend only (no API change). Checked with type checking and a temporary harness page in Chrome (zoom, pan, slider, blink, keys, phone width); not yet on the development stack with real photos, and the browser test does not cover it.
+**Status:** built on 2026-11-29, frontend only (no API change). Checked with type checking and a temporary harness page in Chrome (zoom, pan, slider, blink, keys, phone width). Checked by hand by the maintainer on 2026-12-02; the browser test does not cover it.
 
 Decided on 2026-11-29: a comparison window shows two or three photos at once, as the page of similar photos asked for a way to see the candidates together and the same tool helps with any photos, such as frames of a burst or an edit against its original.
 
