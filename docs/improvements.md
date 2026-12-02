@@ -34,7 +34,7 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 28 | [Comparing photos](#28-comparing-photos) | Built; checked by hand on 2026-12-02 | A step in the browser test |
 | 29 | [Device tokens and QR pairing for API clients](#29-device-tokens-and-qr-pairing-for-api-clients) | Built; checked with the API, a simulator client and the web dialog in Chrome | Resumable uploads; a check with a real phone |
 | 30 | [Shared content without a page of its own](#30-shared-content-without-a-page-of-its-own) | Built; checked in backend tests, the browser test and on the development stack | A check by hand |
-| 31 | [Faces only in chosen albums](#31-faces-only-in-chosen-albums) | Built; checked in backend tests, and with a script on the development stack | A check by hand with the ML service |
+| 31 | [Faces only in chosen albums](#31-faces-only-in-chosen-albums) | Done; checked in backend tests, with a script on the development stack and by hand | |
 
 ## 1. Administration page
 
@@ -906,7 +906,7 @@ Decided on 2026-12-02: the "Shared with me" page is removed, as the timeline alr
 
 ## 31. Faces only in chosen albums
 
-**Status:** built on 2026-12-02; checked in backend tests, the browser test and with a script on the development stack, with faces inserted by hand. A check with the ML service is left.
+**Status:** built on 2026-12-02; checked in backend tests, the browser test and with a script on the development stack, with faces inserted by hand, and confirmed working by the maintainer.
 
 A photographer of sports events does not want the faces of those photos in People, and wants faces found only in some albums.
 
