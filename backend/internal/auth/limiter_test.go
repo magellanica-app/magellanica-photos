@@ -68,3 +68,19 @@ func TestLimiterKeepsItsSize(t *testing.T) {
 		t.Errorf("%d keys, want at most %d", len(l.entries), maxKeys)
 	}
 }
+
+func TestLimiterAfter(t *testing.T) {
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	l := NewLimiterAfter(20)
+	l.now = func() time.Time { return now }
+	for range 19 {
+		l.Fail("anna")
+	}
+	if ok, _ := l.Allow("anna"); !ok {
+		t.Fatal("blocked before the last free failure")
+	}
+	l.Fail("anna")
+	if ok, wait := l.Allow("anna"); ok || wait != firstDelay {
+		t.Errorf("allowed = %v, wait = %v, want blocked for %v", ok, wait, firstDelay)
+	}
+}

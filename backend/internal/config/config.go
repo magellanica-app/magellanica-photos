@@ -24,7 +24,10 @@ type Config struct {
 	ImportStable             time.Duration
 	Workers                  int
 	CookieSecure             bool
-	LogLevel                 slog.Level
+	// ClientIPHeader names the header in which a trusted proxy gives the client's address, such as
+	// CF-Connecting-IP. Empty when the application must not believe any such header.
+	ClientIPHeader string
+	LogLevel       slog.Level
 	// LogFormat is "text" or "json".
 	LogFormat string
 	// MLURL is the address of the ML service. Without it ML is off.
@@ -75,6 +78,7 @@ func Load() (Config, error) {
 		FoldersDir:               getenv("FOLDERS_DIR", "/data/folders"),
 		ImportDir:                getenv("IMPORT_DIR", "/data/import"),
 		CookieSecure:             os.Getenv("COOKIE_INSECURE") != "true",
+		ClientIPHeader:           strings.TrimSpace(os.Getenv("CLIENT_IP_HEADER")),
 		MLURL:                    os.Getenv("ML_URL"),
 		MLToken:                  os.Getenv("ML_TOKEN"),
 		MLModel:                  getenv("ML_MODEL", "google/siglip2-base-patch16-384@1"),
@@ -86,6 +90,9 @@ func Load() (Config, error) {
 	}
 	if cfg.TranscoderURL != "" && cfg.TranscoderToken == "" {
 		return Config{}, errors.New("TRANSCODER_TOKEN is required with TRANSCODER_URL")
+	}
+	if strings.ContainsAny(cfg.ClientIPHeader, " \t,:") {
+		return Config{}, errors.New("CLIENT_IP_HEADER must be the name of one header, such as CF-Connecting-IP")
 	}
 	cfg.PublicURL = strings.TrimRight(os.Getenv("PUBLIC_URL"), "/")
 	cfg.SessionSecret = os.Getenv("SESSION_SECRET")

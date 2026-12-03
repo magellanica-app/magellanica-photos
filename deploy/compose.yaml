@@ -40,6 +40,9 @@ services:
       IMPORT_STABLE_SECONDS: ${IMPORT_STABLE_SECONDS:-60}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       LOG_FORMAT: ${LOG_FORMAT:-text}
+      # The header in which a trusted proxy gives the client's address. See "Wrong passwords" in
+      # docs/deployment.md.
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
       # Sign-in through providers, off while these are empty. See docs/deployment.md.
       PUBLIC_URL: ${PUBLIC_URL:-}
       SESSION_SECRET: ${SESSION_SECRET:-}

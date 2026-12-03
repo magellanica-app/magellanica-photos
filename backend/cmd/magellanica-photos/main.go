@@ -268,6 +268,7 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 		ML:                       embedder,
 		Transcode:                copies,
 		CookieSecure:             cfg.CookieSecure,
+		ClientIPHeader:           cfg.ClientIPHeader,
 		PublicURL:                cfg.PublicURL,
 		SessionSecret:            cfg.SessionSecret,
 		OIDCProviders:            cfg.OIDC,

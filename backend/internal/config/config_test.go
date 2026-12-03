@@ -7,7 +7,7 @@ import (
 
 func setenv(t *testing.T, env map[string]string) {
 	t.Helper()
-	for _, name := range []string{"PUBLIC_URL", "SESSION_SECRET", "TOTP_KEY", "CLEAN_CACHE_MAX", "CLEAN_MIN_FREE"} {
+	for _, name := range []string{"PUBLIC_URL", "SESSION_SECRET", "TOTP_KEY", "CLEAN_CACHE_MAX", "CLEAN_MIN_FREE", "CLIENT_IP_HEADER"} {
 		t.Setenv(name, "")
 	}
 	for n := 1; n <= maxOIDCProviders; n++ {
@@ -113,5 +113,16 @@ func TestLoadCleanLimits(t *testing.T) {
 		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "CLEAN_MIN_FREE") {
 			t.Errorf("%q: error = %v, want one that names CLEAN_MIN_FREE", bad, err)
 		}
+	}
+}
+
+func TestLoadClientIPHeader(t *testing.T) {
+	setenv(t, map[string]string{"CLIENT_IP_HEADER": " CF-Connecting-IP "})
+	if cfg, err := Load(); err != nil || cfg.ClientIPHeader != "CF-Connecting-IP" {
+		t.Errorf("header = %q, error = %v", cfg.ClientIPHeader, err)
+	}
+	setenv(t, map[string]string{"CLIENT_IP_HEADER": "X-Real-IP, CF-Connecting-IP"})
+	if _, err := Load(); err == nil {
+		t.Error("two headers are accepted")
 	}
 }

@@ -52,6 +52,8 @@ type Deps struct {
 	// Transcode makes H.264 copies of videos, where the graphics allow.
 	Transcode    *transcode.Service
 	CookieSecure bool
+	// ClientIPHeader names the header in which a trusted proxy gives the client's address.
+	ClientIPHeader string
 	// PublicURL, SessionSecret and OIDCProviders set up sign-in through providers.
 	PublicURL     string
 	SessionSecret string
@@ -66,8 +68,12 @@ type Deps struct {
 
 type server struct {
 	Deps
-	// logins slows down repeated wrong passwords for one login.
-	logins *auth.Limiter
+	// logins slows down repeated wrong passwords for one login from one address, and loginTotals
+	// those for one login from all addresses together, much later.
+	logins      *auth.Limiter
+	loginTotals *auth.Limiter
+	// addresses slows down one address that tries many logins, where a trusted proxy gives it.
+	addresses *auth.Limiter
 	// codes does the same for wrong two-factor codes, per user id. It is apart from logins, whose
 	// keys are whatever a visitor types as a login.
 	codes *auth.Limiter
@@ -91,7 +97,7 @@ func NewHandler(deps Deps) http.Handler {
 			deps.Transcode.Jobs = deps.Ingest.Jobs
 		}
 	}
-	s := &server{Deps: deps, logins: auth.NewLimiter(), codes: auth.NewLimiter(), linkTries: auth.NewLimiter(), pairTries: auth.NewLimiter()}
+	s := &server{Deps: deps, logins: auth.NewLimiter(), loginTotals: auth.NewLimiterAfter(loginFailures), addresses: auth.NewLimiterAfter(addressFailures), codes: auth.NewLimiter(), linkTries: auth.NewLimiter(), pairTries: auth.NewLimiter()}
 	// Without SESSION_SECRET the key is made at start, so visitors give a link's password again after a restart.
 	s.linkKey = []byte(deps.SessionSecret)
 	if len(s.linkKey) == 0 {

@@ -119,9 +119,22 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// The limit is per login, whether or not the account exists, so it does not tell them apart.
-	// It is not per address: behind the proxy the application does not see one.
-	if ok, wait := s.logins.Allow(req.Login); !ok {
+	// The limits are per login, whether or not the account exists, so they do not tell them apart.
+	// The first is per address too, so that one visitor's wrong passwords do not shut the others
+	// out; the second bounds guessing from many addresses. The address comes first in the key, which
+	// the limiter cuts at its end.
+	address, fromProxy := s.clientAddress(r)
+	from := address + "\x00" + req.Login
+	ok, wait := s.logins.Allow(from)
+	if all, longer := s.loginTotals.Allow(req.Login); !all {
+		ok, wait = false, max(wait, longer)
+	}
+	if !fromProxy {
+		address = "" // Everyone behind a proxy has one address, which must not wait for all.
+	} else if any, longer := s.addresses.Allow(address); !any {
+		ok, wait = false, max(wait, longer)
+	}
+	if !ok {
 		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
 		writeError(w, http.StatusTooManyRequests, "too many attempts, try again later")
 		return
@@ -140,7 +153,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		hash = dummyHash()
 	}
 	if !auth.CheckPassword(hash, req.Password) || err != nil || user.Disabled {
-		s.logins.Fail(req.Login)
+		s.loginFailed(address, from, req.Login)
 		writeError(w, http.StatusUnauthorized, "wrong login or password")
 		return
 	}
@@ -150,11 +163,12 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if settings.PasswordAdminsOnly && user.Role != auth.RoleAdmin {
-		s.logins.Fail(req.Login)
+		s.loginFailed(address, from, req.Login)
 		writeError(w, http.StatusUnauthorized, "wrong login or password")
 		return
 	}
-	s.logins.Reset(req.Login)
+	// The count over all addresses stays, as one right password says nothing about the others.
+	s.logins.Reset(from)
 
 	if user.TotpEnabled {
 		if !s.TOTP.On() {
@@ -176,6 +190,23 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, toUserJSON(user))
+}
+
+const (
+	// loginFailures is how many wrong passwords one login takes from all addresses together before
+	// it is slowed down for everyone.
+	loginFailures = 50
+	// addressFailures is how many one address may give over all logins before it is slowed down.
+	addressFailures = 100
+)
+
+// loginFailed counts a wrong password. address is empty where it does not stand for one visitor.
+func (s *server) loginFailed(address, from, login string) {
+	s.logins.Fail(from)
+	s.loginTotals.Fail(login)
+	if address != "" {
+		s.addresses.Fail(address)
+	}
 }
 
 func (s *server) logout(w http.ResponseWriter, r *http.Request) {

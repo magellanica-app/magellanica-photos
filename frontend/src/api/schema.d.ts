@@ -2978,7 +2978,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
-            /** @description Too many wrong passwords for this login. Retry-After says how many seconds to wait */
+            /** @description Too many wrong passwords for this login, from this address or from all addresses together. Retry-After says how many seconds to wait */
             429: {
                 headers: {
                     "Retry-After"?: number;

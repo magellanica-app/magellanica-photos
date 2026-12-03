@@ -30,6 +30,7 @@ Edit `deploy/.env`:
 | `TZ` | `UTC` | Time zone of `BACKUP_TIME`, for example `Europe/Moscow` |
 | `ML_URL` | empty | The ML service, for example `http://mac.local:8090`. See [Search and people](#search-and-people) |
 | `ML_TOKEN` | empty | Token the application sends to the ML service. People need it |
+| `CLIENT_IP_HEADER` | empty | Header in which a trusted proxy gives the client's address. See [Wrong passwords](#wrong-passwords) |
 | `HTTP_PORT` | `80` | HTTP port on the host |
 | `HTTPS_PORT` | `443` | HTTPS port on the host |
 
@@ -274,7 +275,13 @@ These versions take room in `CACHE_DIR`. `CLEAN_CACHE_MAX` (20G by default) boun
 
 A video whose version without metadata could not be made, because its file is broken, shows "This video cannot be played" to visitors and to other users. Once the cause is fixed, let it be tried again with `UPDATE photos SET clean_video = NULL WHERE clean_video = 'failed'` in the database.
 
-**Limits.** A link's token is 43 random characters, and an unknown, expired or revoked link all answer 404, so one cannot be told from another. Wrong passwords of one link slow down as passwords of a login do (after 5 wrong, 30 seconds and then longer), counted for the link and not for an address, as the application behind a proxy sees only the proxy. Nothing else limits the requests of visitors, so put a rate limit in front when the public name is open to everyone: Cloudflare's rules do it without changes here. A visitor can save a photo's preview and the video that plays, as with any page; what a link withholds is the original file and its metadata, not the picture.
+**Limits.** A link's token is 43 random characters, and an unknown, expired or revoked link all answer 404, so one cannot be told from another. Wrong passwords of one link slow down (after 5 wrong, 30 seconds and then longer), counted for the link whatever the address, unlike [those of a login](#wrong-passwords). Nothing else limits the requests of visitors, so put a rate limit in front when the public name is open to everyone: Cloudflare's rules do it without changes here. A visitor can save a photo's preview and the video that plays, as with any page; what a link withholds is the original file and its metadata, not the picture.
+
+## Wrong passwords
+
+After 5 wrong passwords for one login from one address, that address waits 30 seconds, then longer, up to 15 minutes. After 50 wrong passwords for one login from all addresses together, the login waits in the same way for everyone. The right password clears only the count of its own address; the count over all addresses stays. Counts are forgotten after an hour without a wrong password and after a restart; addresses are kept in memory only, and an IPv6 address counts by its /64.
+
+Behind a proxy or tunnel the application sees the proxy's address, so all visitors count as one, and anyone can make a login wait for the others. To count visitors apart, and to make an address wait after 100 wrong passwords over any logins, name the header in which the proxy gives their address: `CLIENT_IP_HEADER=CF-Connecting-IP` behind Cloudflare, or a header your proxy sets with exactly one address, such as `X-Real-IP` with nginx's `proxy_set_header X-Real-IP $remote_addr;`. Set it only when the application can be reached through that proxy alone, as anyone who reaches it another way can put any address into the header and is then held back only by the count over all addresses.
 
 ## Two-factor sign-in
 

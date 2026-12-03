@@ -7,9 +7,10 @@ import (
 )
 
 const (
-	// freeFailures is how many wrong attempts a key may make; the last one starts the delay.
+	// freeFailures is how many wrong attempts a key may make, unless the limiter allows another
+	// number; the last one starts the delay.
 	freeFailures = 5
-	// firstDelay is the delay after the freeFailures-th wrong attempt; it doubles after each further one.
+	// firstDelay is the delay after the last free wrong attempt; it doubles after each further one.
 	firstDelay = 30 * time.Second
 	maxDelay   = 15 * time.Minute
 	// forgetAfter is how long after its last failure a key is forgotten.
@@ -29,6 +30,7 @@ type attempts struct {
 // memory, so a restart forgets it, which costs an attacker nothing worth more than the
 // delay it has already imposed.
 type Limiter struct {
+	free    int
 	mu      sync.Mutex
 	entries map[string]*attempts
 	now     func() time.Time
@@ -36,7 +38,12 @@ type Limiter struct {
 
 // NewLimiter returns an empty limiter.
 func NewLimiter() *Limiter {
-	return &Limiter{entries: map[string]*attempts{}, now: time.Now}
+	return NewLimiterAfter(freeFailures)
+}
+
+// NewLimiterAfter returns an empty limiter whose delays start with the given wrong attempt.
+func NewLimiterAfter(failures int) *Limiter {
+	return &Limiter{free: failures, entries: map[string]*attempts{}, now: time.Now}
 }
 
 func (l *Limiter) key(key string) string {
@@ -92,9 +99,9 @@ func (l *Limiter) Fail(key string) {
 	}
 	e.failures++
 	e.last = now
-	if e.failures >= freeFailures {
+	if e.failures >= l.free {
 		delay := firstDelay
-		for i := freeFailures; i < e.failures && delay < maxDelay; i++ {
+		for i := l.free; i < e.failures && delay < maxDelay; i++ {
 			delay *= 2
 		}
 		e.blocked = now.Add(min(delay, maxDelay))
