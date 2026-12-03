@@ -37,7 +37,7 @@ type Layout struct {
 
 // Ensure creates the folders that must exist before any file is written.
 func (l Layout) Ensure() error {
-	for _, dir := range []string{l.TempDir(), filepath.Join(l.Library, "originals"), filepath.Join(l.Cache, "previews")} {
+	for _, dir := range []string{l.TempDir(), l.ScratchDir(), filepath.Join(l.Library, "originals"), filepath.Join(l.Cache, "previews")} {
 		if err := os.MkdirAll(dir, 0o750); err != nil {
 			return fmt.Errorf("create %s: %w", dir, err)
 		}
@@ -49,6 +49,13 @@ func (l Layout) Ensure() error {
 // can be moved into place atomically.
 func (l Layout) TempDir() string {
 	return filepath.Join(l.Library, "tmp")
+}
+
+// ScratchDir is for the temporary files of libraries, such as a large image libvips
+// cannot read in one pass. It is on the cache's disk, as /tmp is in memory where the
+// container's file system is read-only.
+func (l Layout) ScratchDir() string {
+	return filepath.Join(l.Cache, "tmp")
 }
 
 // Original returns the path of an original photo.

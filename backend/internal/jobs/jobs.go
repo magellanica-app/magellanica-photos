@@ -762,7 +762,8 @@ func (w *cleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) err
 	if err := w.queries.DeleteExpiredSessions(ctx); err != nil {
 		return fmt.Errorf("delete expired sessions: %w", err)
 	}
-	return removeOldFiles(w.layout.TempDir(), time.Now().Add(-tempFileMaxAge))
+	before := time.Now().Add(-tempFileMaxAge)
+	return errors.Join(removeOldFiles(w.layout.TempDir(), before), removeOldFiles(w.layout.ScratchDir(), before))
 }
 
 func removeOldFiles(dir string, before time.Time) error {

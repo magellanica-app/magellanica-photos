@@ -19,6 +19,10 @@ services:
 
   app:
     image: magellanica-photos:e2e
+    # As in the compose files, so that the browser test runs with the same rights.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
     build:
       context: ..
       dockerfile: deploy/Dockerfile
@@ -30,6 +34,7 @@ services:
       COOKIE_INSECURE: "true"
       IMPORT_STABLE_SECONDS: "1"
     tmpfs:
+      - /tmp:size=256m
       - /data:uid=1000,gid=1000
     volumes:
       - ../backend/internal/media/testdata:/data/import:ro

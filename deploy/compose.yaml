@@ -4,6 +4,7 @@ services:
   postgres:
     image: pgvector/pgvector:pg18-trixie
     restart: unless-stopped
+    security_opt: ['no-new-privileges:true']
     environment:
       POSTGRES_USER: photos
       POSTGRES_DB: photos
@@ -23,6 +24,13 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile
     restart: unless-stopped
+    # No capabilities, no gaining of rights, and nothing written outside the
+    # volumes and a small /tmp. See "Container rights" in docs/deployment.md.
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
     depends_on:
       postgres:
         condition: service_healthy
@@ -75,6 +83,7 @@ services:
   backup:
     image: postgres:18
     restart: unless-stopped
+    security_opt: ['no-new-privileges:true']
     depends_on:
       postgres:
         condition: service_healthy
@@ -112,6 +121,10 @@ services:
   caddy:
     image: caddy:2
     restart: unless-stopped
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    # Ports 80 and 443; the binary also carries this capability and does not start without it.
+    cap_add: [NET_BIND_SERVICE]
     depends_on:
       - app
     environment:

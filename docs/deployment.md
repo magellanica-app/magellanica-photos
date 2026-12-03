@@ -351,6 +351,10 @@ Logins and passwords are those of the dump. The previews are made in the backgro
 
 On TrueNAS, run the commands in the shell with `sudo docker exec` and the container name in place of `docker compose -f deploy/compose.yaml exec` and the service name, as in [Running on TrueNAS](#running-on-truenas). Stop and start the application container with `sudo docker stop` and `sudo docker start`.
 
+## Container rights
+
+The compose files and the TrueNAS YAML run the containers with `no-new-privileges`. The application also has a read-only file system and no capabilities: it writes into the library and the cache, and into a `/tmp` of 256 MiB kept in memory. Large temporary files go into `tmp` under the cache instead. Caddy keeps only the right to bind a port, and in `compose.image.yaml`, where it runs as root, to write into `CADDY_DIR` whoever owns it. An app installed earlier gets none of this until you copy the lines into its YAML; the application runs either way.
+
 ## Building on another machine
 
 Instead of building on the NAS, you can build the image elsewhere and copy it over. `make image` builds for `linux/amd64`; for an ARM NAS, run `make image PLATFORM=linux/arm64`:
@@ -442,6 +446,8 @@ The transcoder reads the videos from the library and the cache, and writes the c
      transcoder:
        image: ghcr.io/magellanica-app/magellanica-photos-transcoder:latest-intel
        restart: unless-stopped
+       cap_drop: [ALL]
+       security_opt: ['no-new-privileges:true']
        environment:
          TRANSCODER_TOKEN: change-me
        devices:
@@ -484,6 +490,8 @@ services:
     image: pgvector/pgvector:pg18-trixie
     restart: unless-stopped
     user: '568:568'
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
     environment:
       POSTGRES_USER: photos
       POSTGRES_DB: photos
@@ -503,6 +511,11 @@ services:
     image: ghcr.io/magellanica-app/magellanica-photos:latest
     restart: unless-stopped
     user: '568:568'
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
     depends_on:
       postgres:
         condition: service_healthy
@@ -532,6 +545,8 @@ services:
     image: postgres:18
     restart: unless-stopped
     user: '568:568'
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
     depends_on:
       postgres:
         condition: service_healthy
@@ -570,6 +585,9 @@ services:
     image: caddy:2
     restart: unless-stopped
     user: '568:568'
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    cap_add: [NET_BIND_SERVICE]
     depends_on:
       - app
     network_mode: host
@@ -618,6 +636,8 @@ and the transcoder under `services`, with the image for your graphics, the group
     image: ghcr.io/magellanica-app/magellanica-photos-transcoder:latest-intel
     restart: unless-stopped
     user: '568:568'
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
     group_add:
       - '107'
     devices:
