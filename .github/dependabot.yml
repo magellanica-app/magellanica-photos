@@ -34,6 +34,10 @@ updates:
     directory: /deploy
     schedule:
       interval: monthly
+    # Node moves to a new major by hand, and only to a long-term support one.
+    ignore:
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
     groups:
       images:
         patterns: ['*']
