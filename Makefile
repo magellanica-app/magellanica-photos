@@ -88,8 +88,16 @@ audit:
 AUDIT_IMAGE ?= registry:ghcr.io/magellanica-app/magellanica-photos:latest
 AUDIT_PLATFORM ?= linux/amd64
 
+# Grype does not recognise every build of ffmpeg inside an image, so the version this
+# checkout builds is also looked up by its name.
+FFMPEG_VERSION = $(shell sed -n 's/^ARG FFMPEG_VERSION=//p' deploy/Dockerfile)
+
 audit-image:
-	grype $(AUDIT_IMAGE) --platform $(AUDIT_PLATFORM) --only-fixed --fail-on high
+	@status=0; \
+	grype $(AUDIT_IMAGE) --platform $(AUDIT_PLATFORM) --only-fixed --fail-on high || status=1; \
+	echo "ffmpeg $(FFMPEG_VERSION), as deploy/Dockerfile names it:"; \
+	grype "cpe:2.3:a:ffmpeg:ffmpeg:$(FFMPEG_VERSION):*:*:*:*:*:*:*" --only-fixed --fail-on high || status=1; \
+	exit $$status
 
 dev-backend:
 	mkdir -p "$(DEV_DATA)/import" "$(DEV_DATA)/folders"

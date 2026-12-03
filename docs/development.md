@@ -218,7 +218,7 @@ Things to know:
 
 `make audit` runs [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck), which reports the known vulnerabilities in the Go standard library and modules that the programs can reach, and `pnpm audit` for the frontend. It runs on the host with the C libraries of `make dev-backend`, and asks the Go and npm vulnerability services. Run it before a release and now and then in between. It does not look at the image.
 
-`make audit-image` scans the published image with [Grype](https://github.com/anchore/grype) (`brew install grype`): the Debian packages, such as libvips, which only a new build of the image updates, the ffmpeg built from its release and the Go modules in the programs. It lists the findings that have a fixed version and fails on those rated high or worse. A finding says that the version is affected, not that the application reaches the code: ffmpeg, for one, is built with only a few of its parts.
+`make audit-image` scans the published image with [Grype](https://github.com/anchore/grype) (`brew install grype`): the Debian packages, such as libvips, which only a new build of the image updates, the ffmpeg built from its release and the Go modules in the programs. It lists the findings that have a fixed version and fails on those rated high or worse. Grype does not recognise every build of ffmpeg inside an image, so the target also looks up the version `deploy/Dockerfile` of the checkout names. A finding says that the version is affected, not that the application reaches the code: ffmpeg, for one, is built with only a few of its parts.
 
 ### Browser test
 
