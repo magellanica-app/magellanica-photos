@@ -12,9 +12,14 @@ services:
       POSTGRES_USER: photos
       POSTGRES_DB: photos
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # For the role the application uses, made when the database is new.
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-}
     command: ["postgres", "-c", "shared_buffers=1GB", "-c", "effective_cache_size=4GB"]
     volumes:
       - ${POSTGRES_DIR:-./data/postgres}:/var/lib/postgresql
+    configs:
+      - source: app_role
+        target: /docker-entrypoint-initdb.d/app-role.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U photos -d photos"]
       interval: 5s
@@ -36,7 +41,8 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://photos:${POSTGRES_PASSWORD}@postgres:5432/photos
+      # A role without SUPERUSER, with a password of its own.
+      DATABASE_URL: postgres://magellanica:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env; an existing install first follows "Database role" in docs/deployment.md}@postgres:5432/photos
       WORKERS: ${WORKERS:-3}
       IMPORT_STABLE_SECONDS: ${IMPORT_STABLE_SECONDS:-60}
       LOG_LEVEL: ${LOG_LEVEL:-info}
@@ -148,6 +154,13 @@ services:
 # The Caddyfile is part of this file, so the NAS needs nothing else.
 # SITE_ADDRESS lists the addresses of the NAS, separated by commas.
 configs:
+  # Runs once, when the database is new: the application's role, as in deploy/app-role-init.sql.
+  app_role:
+    content: |
+      \getenv app_password APP_DB_PASSWORD
+      CREATE ROLE magellanica LOGIN PASSWORD :'app_password';
+      ALTER DATABASE :"DBNAME" OWNER TO magellanica;
+      CREATE EXTENSION vector;
   caddyfile:
     content: |
       {

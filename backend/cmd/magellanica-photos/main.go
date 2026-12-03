@@ -47,7 +47,9 @@ commands:
   render-grid           queue new grid previews of all photos with the current
                         settings; a running server makes them
   render-previews       queue new grid and viewer previews of all photos from
-                        their originals, as after a restore`
+                        their originals, as after a restore
+  db-role-sql           print the SQL that gives the application a database role
+                        without SUPERUSER, to run with psql as the superuser`
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -60,6 +62,11 @@ func run(args []string) error {
 	command := ""
 	if len(args) > 0 {
 		command = args[0]
+	}
+	if command == "db-role-sql" && len(args) == 1 {
+		// It needs no settings and no database: its output goes to psql in the database's container.
+		_, err := fmt.Print(db.AppRoleSQL)
+		return err
 	}
 	switch {
 	case command == "serve" && len(args) == 1:

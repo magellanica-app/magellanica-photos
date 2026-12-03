@@ -12,7 +12,8 @@ Edit `deploy/.env`:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `POSTGRES_PASSWORD` | required | Database password. Use only URL-safe characters |
+| `POSTGRES_PASSWORD` | required | Password of the database superuser, which the backups use. Use only URL-safe characters |
+| `APP_DB_PASSWORD` | required | Password of the role the application uses, another one than above. Use only URL-safe characters. See [Database role](#database-role) |
 | `SITE_ADDRESS` | `localhost` | Host name or IP address of the NAS |
 | `POSTGRES_DIR` | `./data/postgres` | Database files. Use an SSD if the NAS has one |
 | `CACHE_DIR` | `./data/cache` | Previews. Use an SSD if the NAS has one |
@@ -347,7 +348,15 @@ This works on the same installation or on a new one. Use the same version of the
    docker compose -f deploy/compose.yaml exec backup psql -c "SELECT setval(pg_get_serial_sequence('photos', 'id'), nextval(pg_get_serial_sequence('photos', 'id')) + 1000000)"
    ```
 
-6. Start everything and queue new previews of all photos:
+6. If the dump was made before the installation got its [database role](#database-role), hand the restored database to it:
+
+   ```sh
+   docker compose -f deploy/compose.yaml run --rm --no-deps app magellanica-photos db-role-sql | docker compose -f deploy/compose.yaml exec -T postgres psql -U photos -d photos -v ON_ERROR_STOP=1
+   ```
+
+   It does no harm to a newer dump.
+
+7. Start everything and queue new previews of all photos:
 
    ```sh
    docker compose -f deploy/compose.yaml up -d
@@ -357,6 +366,31 @@ This works on the same installation or on a new one. Use the same version of the
 Logins and passwords are those of the dump. The previews are made in the background, after any new photos, and the **Queue** section of the administration page shows how far they are. Until a photo has them, its tile stays empty. A photo whose original is missing shows as failed.
 
 On TrueNAS, run the commands in the shell with `sudo docker exec` and the container name in place of `docker compose -f deploy/compose.yaml exec` and the service name, as in [Running on TrueNAS](#running-on-truenas). Stop and start the application container with `sudo docker stop` and `sudo docker start`.
+
+## Database role
+
+The application signs in to PostgreSQL as `magellanica`, a role without SUPERUSER that owns the database, so that whoever takes over the application cannot run commands in the database's container. The superuser `photos` stays for the backups and for restoring. A new database gets the role by itself, from `APP_DB_PASSWORD`.
+
+### Moving an existing installation
+
+The init script runs only on a new database, so an installation made earlier moves once by hand. Make a [dump](#operations) first. The first command prints SQL that creates the role and hands it the database; it may run again at any time. The second sets the role's password: type the one for `APP_DB_PASSWORD` twice.
+
+With a compose file: add `APP_DB_PASSWORD` to `.env`, take the new compose file and the new image (`docker compose pull app`, or `docker compose build app` where you build from source), and leave the running containers as they are until the end. In the folder of the image setup (add `-f deploy/compose.yaml` where you run from source):
+
+```sh
+docker compose run --rm --no-deps app magellanica-photos db-role-sql | docker compose exec -T postgres psql -U photos -d photos -v ON_ERROR_STOP=1
+docker compose exec postgres psql -U photos -d photos -c '\password magellanica'
+docker compose up -d
+```
+
+On TrueNAS: update the app, so that it runs an image that has the command, then in the shell, with the names from `sudo docker ps`:
+
+```sh
+sudo docker exec <app container> magellanica-photos db-role-sql | sudo docker exec -i <postgres container> psql -U photos -d photos -v ON_ERROR_STOP=1
+sudo docker exec -it <postgres container> psql -U photos -d photos -c '\password magellanica'
+```
+
+Then edit the app's YAML: in `DATABASE_URL`, put `magellanica` and the new password in place of `photos` and the superuser's, and add `APP_DB_PASSWORD` and the `app_role` config as in [the YAML above](#running-on-truenas), for a database made anew later.
 
 ## Container rights
 
@@ -400,7 +434,7 @@ The transcoder, which makes H.264 copies of videos on the graphics as described 
 
 Release notes are on the GitHub releases page and in `CHANGELOG.md`.
 
-Copy `deploy/compose.image.yaml` to a folder on the NAS as `docker-compose.yml`. Next to it, create a `.env` file with `POSTGRES_PASSWORD`, `SITE_ADDRESS` and any of the other variables from [First start](#first-start), apart from `HTTP_PORT`. Some of them differ here:
+Copy `deploy/compose.image.yaml` to a folder on the NAS as `docker-compose.yml`. Next to it, create a `.env` file with `POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `SITE_ADDRESS` and any of the other variables from [First start](#first-start), apart from `HTTP_PORT`. Some of them differ here:
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -503,10 +537,14 @@ services:
       POSTGRES_USER: photos
       POSTGRES_DB: photos
       POSTGRES_PASSWORD: change-me
+      APP_DB_PASSWORD: change-me-app
       PGDATA: /var/lib/postgresql/data/pgdata
     command: [postgres, -c, shared_buffers=1GB, -c, effective_cache_size=4GB]
     volumes:
       - /mnt/pool/magellanica/postgres:/var/lib/postgresql/data
+    configs:
+      - source: app_role
+        target: /docker-entrypoint-initdb.d/app-role.sql
     healthcheck:
       test: [CMD-SHELL, pg_isready -U photos -d photos]
       interval: 15s
@@ -527,7 +565,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://photos:change-me@postgres:5432/photos
+      DATABASE_URL: postgres://magellanica:change-me-app@postgres:5432/photos
       WORKERS: 3
       IMPORT_STABLE_SECONDS: 60
       LOG_LEVEL: info
@@ -605,6 +643,12 @@ services:
       - /mnt/pool/magellanica/caddy:/data
 
 configs:
+  app_role:
+    content: |
+      \getenv app_password APP_DB_PASSWORD
+      CREATE ROLE magellanica LOGIN PASSWORD :'app_password';
+      ALTER DATABASE :"DBNAME" OWNER TO magellanica;
+      CREATE EXTENSION vector;
   caddyfile:
     content: |
       {
@@ -625,7 +669,7 @@ Replace `192.168.0.101, 10.8.1.7` with the addresses that browsers and phones us
 
 An app installed from the earlier YAML, which served plain HTTP on port 10303, changes over when you edit its YAML to this one. The session cookie then needs HTTPS, so log in again at the new address.
 
-The password appears three times, in `POSTGRES_PASSWORD`, `DATABASE_URL` and `PGPASSWORD`, and all must match. Set `TZ` to your time zone for the nightly dump at `BACKUP_TIME`. In the `backup` script, `$$` stands for `$`, as Compose would otherwise fill in the variables itself. Use only URL-safe characters.
+There are two passwords. That of the database superuser appears twice, in `POSTGRES_PASSWORD` and `PGPASSWORD`, and both must match. That of the application's [role](#database-role) appears in `APP_DB_PASSWORD` and in `DATABASE_URL`, and must be another one. An app installed from an earlier YAML first follows [Moving an existing installation](#moving-an-existing-installation). Set `TZ` to your time zone for the nightly dump at `BACKUP_TIME`. In the `backup` script, `$$` stands for `$`, as Compose would otherwise fill in the variables itself. Use only URL-safe characters.
 
 ### Video copies on TrueNAS
 

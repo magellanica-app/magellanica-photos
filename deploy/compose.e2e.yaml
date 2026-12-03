@@ -9,6 +9,10 @@ services:
       POSTGRES_USER: e2e
       POSTGRES_PASSWORD: e2e
       POSTGRES_DB: e2e
+      APP_DB_PASSWORD: e2e-app
+    # As a new installation, so that the browser test runs with the application's role.
+    volumes:
+      - ./app-role-init.sql:/docker-entrypoint-initdb.d/app-role.sql:ro
     tmpfs:
       - /var/lib/postgresql
     healthcheck:
@@ -30,7 +34,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://e2e:e2e@postgres:5432/e2e
+      DATABASE_URL: postgres://magellanica:e2e-app@postgres:5432/e2e
       COOKIE_INSECURE: "true"
       IMPORT_STABLE_SECONDS: "1"
     tmpfs:

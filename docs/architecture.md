@@ -160,6 +160,8 @@ Permissions are checked in one place: a single SQL predicate, "this photo is vis
 
 A photo in the trash is visible only to its owner. Its sharing comes back when it is restored.
 
+The application connects to PostgreSQL as a role without SUPERUSER that owns the database, so migrations may change anything in it but nothing outside it; extensions are made by the superuser beforehand (`vector`, in the init script and in `db-role-sql`), and a migration that needs another one has to add it to both.
+
 Authentication uses sessions in HttpOnly `SameSite=Lax` cookies. As browsers count another port of the same address and a sibling subdomain as the same site, a request that changes data is also refused when `Sec-Fetch-Site`, or `Origin` where a browser sends only that, names another origin, and a JSON body must be sent as `application/json`, which an HTML form cannot do. There is no registration: the first admin is created with a CLI command, and the admin manages all other users.
 
 Previews contain no EXIF. The API returns only the camera details: camera, lens, focal length, aperture, shutter speed, ISO, exposure compensation and flash. It returns the GPS location only if an administrator turns it on, and then to everyone who can see the photo. Originals keep all EXIF, including GPS data, so only their owner downloads them; recipients get previews and videos without metadata (decided on 2026-12-03, improvement 34).
