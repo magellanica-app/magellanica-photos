@@ -1,6 +1,6 @@
 # Build context is the repository root.
 
-FROM node:24-slim AS frontend
+FROM node:25-slim AS frontend
 RUN npm install --global pnpm@12
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
