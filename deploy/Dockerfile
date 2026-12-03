@@ -86,13 +86,16 @@ RUN apt-get update \
         liblcms2-dev libjpeg-dev pkgconf xz-utils \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
-RUN base=https://deb.debian.org/debian/pool/main/libr/libraw \
+# The source comes from snapshot.debian.org: the archive itself drops a version
+# as soon as a newer one replaces it, which breaks the build.
+RUN base=https://snapshot.debian.org/archive/debian/20261106T082430Z/pool/main/libr/libraw \
     && for file in libraw_0.22.3-1exp1.dsc libraw_0.22.3-1exp1.debian.tar.xz libraw_0.22.3.orig.tar.gz; do \
-        curl --retry 3 -fsSLO "$base/$file" || exit 1; \
+        curl --retry 5 -fsSLO "$base/$file" || exit 1; \
     done \
     && echo '4d42ba9326350dd1186ae3330f0bd49ad16cfaa1c8b6ed267c29a6a3139c02b9  libraw_0.22.3-1exp1.dsc' | sha256sum -c - \
     && dpkg-source --no-check-signature -x libraw_0.22.3-1exp1.dsc \
     && cd libraw-0.22.3 \
+    && grep -q 'debhelper-compat (= 14)' debian/control \
     && sed -i 's/debhelper-compat (= 14)/debhelper-compat (= 13)/' debian/control \
     && dpkg-buildpackage -B -us -uc \
     && mkdir /out \

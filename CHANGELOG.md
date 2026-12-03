@@ -22,7 +22,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ### Fixed
 
-- Builds need at least Go 1.27.4, and golang.org/x/image is 0.43.0, which fix known vulnerabilities.
+- Builds need at least Go 1.27.4, and golang.org/x/image 0.45.0, golang.org/x/net 0.62.0 and go-jose 4.1.6 replace versions with known vulnerabilities.
+- Image builds no longer fail since Debian replaced the LibRaw source they fetched: it now comes from snapshot.debian.org.
 
 - After a fast scroll through the photos, those on the screen appear without waiting for all the rows passed by: thumbnails are not asked for while the list flies past, one still on its way is dropped when its row leaves, and those on the screen are asked for first.
 - The People page loads people as you scroll, 100 at a time, instead of all of them at once, and a person's page loads the full list only for a merge or a move.
