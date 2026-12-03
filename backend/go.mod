@@ -1,6 +1,6 @@
 module github.com/magellanica-app/magellanica-photos/backend
 
-go 1.27.3
+go 1.27.4
 
 require (
 	github.com/barasher/go-exiftool v1.10.0
@@ -32,7 +32,7 @@ require (
 	github.com/tidwall/pretty v1.2.1 // indirect
 	github.com/tidwall/sjson v1.2.5 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
-	golang.org/x/image v0.41.0 // indirect
+	golang.org/x/image v0.43.0 // indirect
 	golang.org/x/sync v0.24.0 // indirect
 	golang.org/x/sys v0.49.0 // indirect
 	golang.org/x/text v0.43.0 // indirect
