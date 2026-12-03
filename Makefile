@@ -1,4 +1,4 @@
-.PHONY: help audit dev-db dev-clean dev-admin dev-migrate dev-goose dev-psql migration dev-backend dev-frontend dev-cert ml test e2e image release bench fixtures api-types sqlc
+.PHONY: help audit audit-image dev-db dev-clean dev-admin dev-migrate dev-goose dev-psql migration dev-backend dev-frontend dev-cert ml test e2e image release bench fixtures api-types sqlc
 
 COMPOSE_TEST = docker compose -f deploy/compose.test.yaml
 COMPOSE_E2E = docker compose -f deploy/compose.e2e.yaml
@@ -35,6 +35,7 @@ help:
 	@echo "ml            run the ML service on this machine, on port 8090 of all interfaces"
 	@echo "test          run backend tests in a container with PostgreSQL"
 	@echo "audit         look for known vulnerabilities in the Go and frontend dependencies"
+	@echo "audit-image   scan the published image with Grype, or AUDIT_IMAGE"
 	@echo "e2e           run the main flow in Chrome against the production image"
 	@echo "image         build the production image for the NAS (PLATFORM=linux/amd64 by default)"
 	@echo "release       commit CHANGELOG.md for a version and tag it, for example VERSION=0.1.0"
@@ -80,6 +81,15 @@ audit:
 	(cd backend && $(HOST_CGO) go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...) || status=1; \
 	(cd frontend && pnpm audit) || status=1; \
 	exit $$status
+
+# Known vulnerabilities in the image, the Debian libraries and ffmpeg included, for
+# which a fix exists. It reads the image from the registry, so it needs Grype alone;
+# AUDIT_IMAGE=docker:magellanica-photos:latest looks at a local build.
+AUDIT_IMAGE ?= registry:ghcr.io/magellanica-app/magellanica-photos:latest
+AUDIT_PLATFORM ?= linux/amd64
+
+audit-image:
+	grype $(AUDIT_IMAGE) --platform $(AUDIT_PLATFORM) --only-fixed --fail-on high
 
 dev-backend:
 	mkdir -p "$(DEV_DATA)/import" "$(DEV_DATA)/folders"

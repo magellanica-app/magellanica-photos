@@ -190,6 +190,7 @@ Every string the interface shows lives in `frontend/src/i18n/en.ts`, the source,
 | The main flow in a browser | `make e2e` |
 | Regenerate image fixtures | `make fixtures` |
 | Known vulnerabilities in dependencies | `make audit` |
+| Known vulnerabilities in the published image | `make audit-image` |
 
 To run everything on the host, use a scratch database rather than the development one:
 
@@ -215,7 +216,9 @@ Things to know:
 
 ### Known vulnerabilities
 
-`make audit` runs [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck), which reports the known vulnerabilities in the Go standard library and modules that the programs can reach, and `pnpm audit` for the frontend. It runs on the host with the C libraries of `make dev-backend`, and asks the Go and npm vulnerability services. Run it before a release and now and then in between. It does not look at the Debian libraries in the image, such as libvips, which only a new build of the image updates.
+`make audit` runs [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck), which reports the known vulnerabilities in the Go standard library and modules that the programs can reach, and `pnpm audit` for the frontend. It runs on the host with the C libraries of `make dev-backend`, and asks the Go and npm vulnerability services. Run it before a release and now and then in between. It does not look at the image.
+
+`make audit-image` scans the published image with [Grype](https://github.com/anchore/grype) (`brew install grype`): the Debian packages, such as libvips, which only a new build of the image updates, the ffmpeg built from its release and the Go modules in the programs. It lists the findings that have a fixed version and fails on those rated high or worse. A finding says that the version is affected, not that the application reaches the code: ffmpeg, for one, is built with only a few of its parts.
 
 ### Browser test
 
