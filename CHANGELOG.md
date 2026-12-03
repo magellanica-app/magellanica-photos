@@ -22,6 +22,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ### Fixed
 
+- ffmpeg in the images moves from 7.1.5 to 8.1.4, as fixes for known vulnerabilities are documented for the 8.1 branch and not for 7.1. The image grows by about 2 MB to download. The transcoder's images take it with their next build.
 - Builds need at least Go 1.27.4, and golang.org/x/image 0.45.0, golang.org/x/net 0.62.0 and go-jose 4.1.6 replace versions with known vulnerabilities.
 - Image builds no longer fail since Debian replaced the LibRaw source they fetched: it now comes from snapshot.debian.org.
 

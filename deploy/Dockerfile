@@ -12,10 +12,12 @@ RUN pnpm build
 # and MOV, decoding a frame, tone mapping HDR with zscale and writing a PNG,
 # and repackaging a video into MOV without its metadata.
 # Debian's ffmpeg package would add about 360 MB of libraries the
-# application never loads. The version follows Debian trixie's.
+# application never loads. Debian's fixes never reach this build, so the
+# version follows ffmpeg's own releases: change it with the checksum, and look at
+# https://ffmpeg.org/security.html for the branch.
 FROM debian:trixie-slim AS ffmpeg-source
-ARG FFMPEG_VERSION=7.1.5
-ARG FFMPEG_SHA256=de668509caf9e35e3cd162473441fdb29538c6d96ed080292b3cf9e6fc5d558f
+ARG FFMPEG_VERSION=8.1.4
+ARG FFMPEG_SHA256=8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends \
         build-essential ca-certificates curl nasm pkg-config xz-utils \
