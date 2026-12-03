@@ -1,0 +1,39 @@
+# Monthly updates, one pull request per ecosystem. A pull request only builds the image:
+# run the tests locally before merging.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
+  - package-ecosystem: gomod
+    directory: /backend
+    schedule:
+      interval: monthly
+    groups:
+      go:
+        patterns: ['*']
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: monthly
+    groups:
+      frontend:
+        patterns: ['*']
+  - package-ecosystem: uv
+    directory: /ml
+    schedule:
+      interval: monthly
+    groups:
+      ml:
+        patterns: ['*']
+  - package-ecosystem: docker
+    directory: /deploy
+    schedule:
+      interval: monthly
+    groups:
+      images:
+        patterns: ['*']

@@ -1,4 +1,4 @@
-.PHONY: help dev-db dev-clean dev-admin dev-migrate dev-goose dev-psql migration dev-backend dev-frontend dev-cert ml test e2e image release bench fixtures api-types sqlc
+.PHONY: help audit dev-db dev-clean dev-admin dev-migrate dev-goose dev-psql migration dev-backend dev-frontend dev-cert ml test e2e image release bench fixtures api-types sqlc
 
 COMPOSE_TEST = docker compose -f deploy/compose.test.yaml
 COMPOSE_E2E = docker compose -f deploy/compose.e2e.yaml
@@ -34,6 +34,7 @@ help:
 	@echo "dev-frontend  run the Vite dev server over HTTPS on port 443"
 	@echo "ml            run the ML service on this machine, on port 8090 of all interfaces"
 	@echo "test          run backend tests in a container with PostgreSQL"
+	@echo "audit         look for known vulnerabilities in the Go and frontend dependencies"
 	@echo "e2e           run the main flow in Chrome against the production image"
 	@echo "image         build the production image for the NAS (PLATFORM=linux/amd64 by default)"
 	@echo "release       commit CHANGELOG.md for a version and tag it, for example VERSION=0.1.0"
@@ -68,6 +69,17 @@ dev-psql:
 # The libraw.pc of Homebrew asks for -Xpreprocessor -fopenmp, which cgo refuses
 # unless it is allowed.
 HOST_CGO = CGO_LDFLAGS_ALLOW='-Xpreprocessor|-fopenmp'
+
+# Known vulnerabilities in the dependencies. govulncheck reports those in code the
+# programs can reach, and needs the same C libraries as dev-backend. Both run, and
+# the target fails if either finds something.
+GOVULNCHECK_VERSION = v1.10.0
+
+audit:
+	status=0; \
+	(cd backend && $(HOST_CGO) go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...) || status=1; \
+	(cd frontend && pnpm audit) || status=1; \
+	exit $$status
 
 dev-backend:
 	mkdir -p "$(DEV_DATA)/import" "$(DEV_DATA)/folders"

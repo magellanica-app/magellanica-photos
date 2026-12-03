@@ -189,6 +189,7 @@ Every string the interface shows lives in `frontend/src/i18n/en.ts`, the source,
 | Selected tests in a container | see below |
 | The main flow in a browser | `make e2e` |
 | Regenerate image fixtures | `make fixtures` |
+| Known vulnerabilities in dependencies | `make audit` |
 
 To run everything on the host, use a scratch database rather than the development one:
 
@@ -212,6 +213,10 @@ Things to know:
 - API, job and database tests need `TEST_DATABASE_URL`, including on the host. The job tests also need exiftool.
 - The frontend has no unit tests. Its automated checks are type checks, the build and `make e2e`.
 
+### Known vulnerabilities
+
+`make audit` runs [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck), which reports the known vulnerabilities in the Go standard library and modules that the programs can reach, and `pnpm audit` for the frontend. It runs on the host with the C libraries of `make dev-backend`, and asks the Go and npm vulnerability services. Run it before a release and now and then in between. It does not look at the Debian libraries in the image, such as libvips, which only a new build of the image updates.
+
 ### Browser test
 
 `make e2e` builds the production image, starts it with a throwaway database on port 18080, runs `frontend/e2e/main-flow.mjs` in the installed Google Chrome, and removes everything afterwards. It does not touch the development data, and it can run while `make dev-db` is up. The first run takes a few minutes to build the image.
@@ -229,7 +234,7 @@ On failure it prints the failed step and saves a screenshot to `frontend/e2e/res
 
 The transcoder's images, the `transcoder-intel` and `transcoder-amd` targets of `deploy/Dockerfile`, are built only by hand, so that pushes do not make large images each time, and published to `ghcr.io/magellanica-app/magellanica-photos-transcoder`. They are `linux/amd64` only. Start them with `gh workflow run ci.yml` or "Run workflow" in the Actions tab: from `master` they move `latest-intel` and `latest-amd`, and from a tag (`gh workflow run ci.yml --ref v0.1.0`) they add `0.1.0-intel` and `0.1.0-amd`. Started from any other branch, they fail before building. To build one locally, run `docker build --platform linux/amd64 --target transcoder-intel -f deploy/Dockerfile .`. The transcoder is `backend/cmd/magellanica-photos-transcoder`, built without cgo, and what differs between makers of graphics lives in a file per vendor in `backend/internal/vaapi`.
 
-Only the publishing jobs can write packages, and only the release job can write to the repository.
+Only the publishing jobs can write packages, and only the release job can write to the repository. The actions are pinned to commits, with the version in a comment. Dependabot (`.github/dependabot.yml`) proposes updates of them and of the dependencies once a month; its pull requests only build the image, so run the tests before merging one.
 
 Tests do not run in CI, so run `make test` and, for interface changes, `make e2e` before pushing. On an Apple Silicon Mac, `make e2e` builds and runs the `linux/arm64` image.
 
