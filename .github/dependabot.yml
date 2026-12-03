@@ -20,6 +20,11 @@ updates:
     directory: /frontend
     schedule:
       interval: monthly
+    # vue-tsc reads the compiler's JavaScript files, which TypeScript 7 no
+    # longer has: a new major version comes by hand.
+    ignore:
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
     groups:
       frontend:
         patterns: ['*']
