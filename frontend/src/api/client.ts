@@ -83,7 +83,14 @@ export function originalUrl(id: number) {
   return `${API_BASE}/photos/${id}/original`
 }
 
-// The original of a video, sent for playing rather than as a download.
+// A photo or a video as a file: the original (to its owner only), a video without its metadata, or
+// a photo's viewer preview, which has none.
+export function downloadUrl(id: number, variant: 'original' | 'clean' | 'preview') {
+  return `${API_BASE}/photos/${id}/download?variant=${variant}`
+}
+
+// What a video plays, sent for playing rather than as a download: the original to its owner, and
+// a version without metadata to others.
 export function videoUrl(id: number) {
   return `${API_BASE}/photos/${id}/video`
 }

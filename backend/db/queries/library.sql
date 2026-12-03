@@ -99,6 +99,7 @@ SET sha256 = @sha256,
     error = NULL,
     has_motion = false,
     video_copy = NULL,
+    clean_video = NULL,
     updated_at = now()
 WHERE id = @id AND purged_at IS NULL
 RETURNING *;

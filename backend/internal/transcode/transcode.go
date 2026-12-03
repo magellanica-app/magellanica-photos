@@ -77,6 +77,11 @@ type Service struct {
 	Jobs *river.Client[pgx.Tx]
 	// Probe defaults to media.ProbeVideo.
 	Probe Prober
+	// CleanMax bounds the space the versions without metadata take in the cache, and CleanMinFree is
+	// the free space they leave there; zero means DefaultCleanMax and DefaultCleanMinFree. FreeSpace
+	// defaults to storage.FreeSpace; tests replace it.
+	CleanMax, CleanMinFree int64
+	FreeSpace              func(dir string) (int64, error)
 
 	mu          sync.Mutex
 	hardware    *vaapi.Hardware
@@ -238,6 +243,7 @@ func PeriodicJob() *river.PeriodicJob {
 func (s *Service) Register(workers *river.Workers) {
 	river.AddWorker(workers, &worker{service: s})
 	river.AddWorker(workers, &queueMissingWorker{service: s})
+	river.AddWorker(workers, &cleanWorker{service: s})
 }
 
 // Processed queues the copy of an item processing has just made ready, when

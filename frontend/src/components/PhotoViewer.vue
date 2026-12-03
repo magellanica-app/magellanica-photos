@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useDisplay } from 'vuetify'
 
-import { api, copyUrl, isVideo, motionUrl, originalUrl, previewUrl, videoUrl, type Camera, type Photo, type ViewerField } from '../api/client'
+import { api, copyUrl, downloadUrl, isVideo, motionUrl, originalUrl, previewUrl, videoUrl, type Camera, type Photo, type ViewerField } from '../api/client'
 import { formatDateTime, intlLocale, t } from '../i18n'
 import { apiError } from '../i18n/apiErrors'
 import { formatDuration } from '../lib/duration'
@@ -181,6 +181,7 @@ async function saveDescription() {
 const { xs } = useDisplay()
 // The menu takes Escape and the arrows while it is open.
 const moreOpen = ref(false)
+const downloadOpen = ref(false)
 interface ViewerAction {
   key: string
   icon: string
@@ -339,11 +340,25 @@ const showOriginals = computed(() => auth.user?.viewerShowsOriginals ?? false)
 // originals are not downloaded again, and the viewer keeps the preview.
 const undecodable = reactive(new Set<string>())
 
+// Only the owner has the original, which carries the place and the camera; others get the
+// preview and a video without its metadata.
+const ownItem = computed(() => shown.value.ownerId === auth.user?.id)
+
 // The original of a video is no image, and can be gigabytes. A turned photo
-// zooms into its preview, as the original is not turned.
+// zooms into its preview, as the original is not turned. Only the owner may load it.
 function canShowOriginal(photo: Photo) {
-  return !isVideo(photo) && !rawFormats.has(photo.mime) && !undecodable.has(photo.mime) && !photo.rotation
+  return photo.ownerId === auth.user?.id && !isVideo(photo) && !rawFormats.has(photo.mime) && !undecodable.has(photo.mime) && !photo.rotation
 }
+
+// What the download button offers: the owner chooses the original or the file without metadata;
+// others get only the latter.
+const downloads = computed(() => {
+  const id = shown.value.id
+  const stripped = video.value
+    ? { key: 'clean', text: t('viewer.downloadVideoClean'), href: downloadUrl(id, 'clean') }
+    : { key: 'preview', text: t('viewer.downloadPreview'), href: downloadUrl(id, 'preview') }
+  return ownItem.value ? [{ key: 'original', text: t('viewer.downloadOriginal'), href: downloadUrl(id, 'original') }, stripped] : [stripped]
+})
 
 // A video plays in place of the photo once the user starts it: stepping
 // through a library must not download every video on the way. It plays its
@@ -357,6 +372,11 @@ const unplayable = ref(false)
 // The state of the copy, which the viewer learns again while it waits.
 const videoCopy = ref(shown.value.videoCopy)
 const copyReady = computed(() => videoCopy.value === 'ready')
+// Others than the owner play a version without metadata until a copy is ready. It is made the
+// first time someone asks, so they may wait for it as for a copy.
+const cleanVideo = ref(shown.value.cleanVideo)
+const sharedReady = computed(() => copyReady.value || cleanVideo.value === 'ready')
+
 // What the video element plays, chosen when the item opens, so that a copy
 // made meanwhile does not interrupt the original playing.
 const videoSource = ref(playSource())
@@ -373,7 +393,8 @@ let copyPoll = 0
 let copyAsked = 0
 async function askForCopy(): Promise<boolean> {
   const id = shown.value.id
-  if (videoCopy.value !== null || copyAsked === id) {
+  const asked = ownItem.value ? videoCopy.value !== null : sharedReady.value || cleanVideo.value !== null
+  if (asked || copyAsked === id) {
     return copyComing.value
   }
   copyAsked = id
@@ -427,6 +448,15 @@ function pollCopy(id: number) {
     if (id !== shown.value.id) {
       return
     }
+    if (!ownItem.value && data && data.videoCopy !== 'ready') {
+      // Others wait for the version without metadata, unless the copy comes first.
+      if (data.cleanVideo == null) {
+        pollCopy(id)
+        return
+      }
+      cleanArrived(data.cleanVideo)
+      return
+    }
     if (data?.videoCopy == null) {
       pollCopy(id)
       return
@@ -455,6 +485,21 @@ function copyArrived(state: NonNullable<Photo['videoCopy']>) {
   if (state === 'ready' && (unplayable.value || !started)) {
     videoSource.value = copyUrl(shown.value.id)
     unplayable.value = false
+  }
+}
+
+// Plays the version without metadata once it is made, in place of the request that found it missing.
+function cleanArrived(state: NonNullable<Photo['cleanVideo']>) {
+  copyComing.value = false
+  clearTimeout(copyPoll)
+  cleanVideo.value = state
+  if (state === 'ready') {
+    // A new address, as the element has failed on the old one.
+    videoSource.value = `${videoUrl(shown.value.id)}?clean=1`
+    unplayable.value = false
+  }
+  if (waitingForCopy.value) {
+    stopWaitingForCopy()
   }
 }
 
@@ -532,6 +577,7 @@ watch(
     motionPlaying.value = false
     motionFailed.value = false
     videoCopy.value = shown.value.videoCopy
+    cleanVideo.value = shown.value.cleanVideo
     videoSource.value = playSource()
     copyComing.value = false
     waitingForCopy.value = false
@@ -925,7 +971,7 @@ function onClick(event: MouseEvent) {
 }
 
 function onKey(event: KeyboardEvent) {
-  if (props.paused || descriptionOpen.value || moreOpen.value) {
+  if (props.paused || descriptionOpen.value || moreOpen.value || downloadOpen.value) {
     return
   }
   if (event.key === 'Escape' && zoomed.value) {
@@ -1010,13 +1056,22 @@ onBeforeUnmount(() => {
               class="image"
               draggable="false"
             />
-            <div class="unplayable" data-testid="video-unplayable">
+            <div v-if="!ownItem && !sharedReady" class="unplayable" data-testid="video-preparing">
+              <template v-if="cleanVideo === 'failed' || cleanVideo === 'no_space'">
+                <div>{{ t('viewer.videoUnavailable') }}</div>
+              </template>
+              <template v-else>
+                <div><v-progress-circular indeterminate size="16" width="2" class="mr-2" />{{ t('viewer.videoPreparing') }}</div>
+                <div class="details">{{ t('viewer.videoPreparingText') }}</div>
+              </template>
+            </div>
+            <div v-else class="unplayable" data-testid="video-unplayable">
               <div>{{ t('viewer.videoUnsupported') }}</div>
               <div v-if="copyComing" class="details" data-testid="video-copy-coming">
                 <v-progress-circular indeterminate size="16" width="2" class="mr-2" />{{ t('viewer.videoCopyComing') }}
               </div>
               <div v-else class="details">{{ t('viewer.videoUnsupportedText') }}</div>
-              <v-btn :href="originalUrl(shown.id)" prepend-icon="fa-download" variant="flat" class="mt-3" :text="t('viewer.download')" />
+              <v-btn :href="downloads[0].href" prepend-icon="fa-download" variant="flat" class="mt-3" :text="downloads[0].text" />
             </div>
           </template>
         </div>
@@ -1119,7 +1174,29 @@ onBeforeUnmount(() => {
         :title="t('viewer.fileMissing')"
         data-testid="viewer-download-missing"
       />
-      <v-btn v-else :href="originalUrl(shown.id)" icon="fa-download" variant="text" :aria-label="t('viewer.download')" />
+      <v-menu v-else-if="downloads.length > 1" v-model="downloadOpen">
+        <template #activator="{ props: menu }">
+          <v-btn v-bind="menu" icon="fa-download" variant="text" data-testid="viewer-download" :aria-label="t('viewer.download')" :title="t('viewer.download')" />
+        </template>
+        <v-list density="compact">
+          <v-list-item
+            v-for="item in downloads"
+            :key="item.key"
+            :href="item.href"
+            :title="item.text"
+            :data-testid="`viewer-download-${item.key}`"
+          />
+        </v-list>
+      </v-menu>
+      <v-btn
+        v-else
+        :href="downloads[0].href"
+        icon="fa-download"
+        variant="text"
+        data-testid="viewer-download"
+        :aria-label="downloads[0].text"
+        :title="downloads[0].text"
+      />
       <v-btn icon="fa-xmark" variant="text" :aria-label="t('common.close')" @click="emit('close')" />
     </div>
 

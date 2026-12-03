@@ -120,7 +120,7 @@ func (q *Queries) FindSimilarCandidates(ctx context.Context, arg FindSimilarCand
 }
 
 const listLibraryPhotosByIDs = `-- name: ListLibraryPhotosByIDs :many
-SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at, p.exif, p.status, p.error, p.visibility, p.created_at, p.deleted_at, p.original_name, p.preview_format, p.sort_at, p.updated_at, p.purged_at, p.camera, p.lens, p.preview_version, p.duration, p.has_motion, p.content_identifier, p.video_copy, p.imported_latitude, p.imported_longitude, p.description, p.hdr, p.has_raw, p.latitude, p.longitude, p.source_path, p.phash, p.rotation, p.preview_rotation
+SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at, p.exif, p.status, p.error, p.visibility, p.created_at, p.deleted_at, p.original_name, p.preview_format, p.sort_at, p.updated_at, p.purged_at, p.camera, p.lens, p.preview_version, p.duration, p.has_motion, p.content_identifier, p.video_copy, p.imported_latitude, p.imported_longitude, p.description, p.hdr, p.has_raw, p.latitude, p.longitude, p.source_path, p.phash, p.rotation, p.preview_rotation, p.clean_video, p.clean_size, p.clean_used_at
 FROM photos p
 WHERE p.id = ANY ($1::bigint[])
   AND p.owner_id = $2
@@ -183,6 +183,9 @@ func (q *Queries) ListLibraryPhotosByIDs(ctx context.Context, arg ListLibraryPho
 			&i.Phash,
 			&i.Rotation,
 			&i.PreviewRotation,
+			&i.CleanVideo,
+			&i.CleanSize,
+			&i.CleanUsedAt,
 		); err != nil {
 			return nil, err
 		}

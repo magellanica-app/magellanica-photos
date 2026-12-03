@@ -32,10 +32,20 @@ func setupSharing(t *testing.T) sharingEnv {
 
 func (b *browser) shareFiles(t *testing.T, photo int64, want int) {
 	t.Helper()
+	owner := false
+	if want == http.StatusOK {
+		me := decode[userJSON](t, b.get("/api/v1/me"))
+		owner = decode[photoJSON](t, b.get("/api/v1/photos/"+itoa(photo))).OwnerID == me.ID
+	}
 	for _, path := range []string{"", "/previews/grid", "/previews/viewer", "/original"} {
+		expected := want
+		if path == "/original" && want == http.StatusOK && !owner {
+			// Only the owner has the original; the others see the photo.
+			expected = http.StatusForbidden
+		}
 		res := b.get("/api/v1/photos/" + itoa(photo) + path)
-		if res.StatusCode != want {
-			t.Errorf("GET photo %d%s = %d, want %d", photo, path, res.StatusCode, want)
+		if res.StatusCode != expected {
+			t.Errorf("GET photo %d%s = %d, want %d", photo, path, res.StatusCode, expected)
 		}
 		res.Body.Close()
 	}

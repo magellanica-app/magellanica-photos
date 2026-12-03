@@ -157,7 +157,7 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 	}
 	defer reader.Close()
 
-	copies := &transcode.Service{Queries: store.New(pool), Layout: layout}
+	copies := &transcode.Service{Queries: store.New(pool), Layout: layout, CleanMax: cfg.CleanCacheMax, CleanMinFree: cfg.CleanMinFree}
 	if cfg.TranscoderURL != "" {
 		copies.Backend = transcoder.NewClient(cfg.TranscoderURL, cfg.TranscoderToken)
 	}
@@ -191,10 +191,11 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 			copies.Register(workers)
 		},
 		Queues: map[string]river.QueueConfig{
-			ml.QueueML:      {MaxWorkers: 1},
-			"people":        {MaxWorkers: 1},
-			library.Queue:   {MaxWorkers: 1},
-			transcode.Queue: {MaxWorkers: 1},
+			ml.QueueML:           {MaxWorkers: 1},
+			"people":             {MaxWorkers: 1},
+			library.Queue:        {MaxWorkers: 1},
+			transcode.Queue:      {MaxWorkers: 1},
+			transcode.CleanQueue: {MaxWorkers: 1},
 		},
 		PeriodicJobs: []*river.PeriodicJob{
 			ml.PeriodicJob(embedder.Monitor),

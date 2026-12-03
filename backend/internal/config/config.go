@@ -37,6 +37,9 @@ type Config struct {
 	// copies of videos on the graphics. Without it no copies are made.
 	TranscoderURL   string
 	TranscoderToken string
+	// CleanCacheMax bounds the space the versions of videos without metadata take in the cache, and
+	// CleanMinFree is the free space they leave on its disk. Zero means the defaults.
+	CleanCacheMax, CleanMinFree int64
 	// PublicURL is the address people open the application at, such as https://photos.example.org.
 	// Redirect addresses for sign-in through a provider are built from it, never from request headers.
 	PublicURL string
@@ -119,6 +122,13 @@ func Load() (Config, error) {
 			return Config{}, errors.New("SESSION_SECRET of at least 32 characters is required with OIDC_1_ISSUER")
 		}
 	}
+	var err error
+	if cfg.CleanCacheMax, err = parseBytes("CLEAN_CACHE_MAX"); err != nil {
+		return Config{}, err
+	}
+	if cfg.CleanMinFree, err = parseBytes("CLEAN_MIN_FREE"); err != nil {
+		return Config{}, err
+	}
 	workers, err := strconv.Atoi(getenv("WORKERS", "3"))
 	if err != nil || workers < 1 {
 		return Config{}, errors.New("WORKERS must be a positive number")
@@ -137,6 +147,33 @@ func Load() (Config, error) {
 		return Config{}, errors.New("LOG_FORMAT must be text or json")
 	}
 	return cfg, nil
+}
+
+// parseBytes reads a size such as 500M, 20G or 1048576, in binary units; empty is zero.
+func parseBytes(name string) (int64, error) {
+	value := strings.TrimSpace(os.Getenv(name))
+	if value == "" {
+		return 0, nil
+	}
+	shift := 0
+	switch strings.ToUpper(value[len(value)-1:]) {
+	case "K":
+		shift = 10
+	case "M":
+		shift = 20
+	case "G":
+		shift = 30
+	case "T":
+		shift = 40
+	}
+	if shift > 0 {
+		value = value[:len(value)-1]
+	}
+	n, err := strconv.ParseInt(value, 10, 64)
+	if err != nil || n <= 0 || n > (1<<62)>>shift {
+		return 0, errors.New(name + " must be a size such as 500M or 20G")
+	}
+	return n << shift, nil
 }
 
 func getenv(name, fallback string) string {

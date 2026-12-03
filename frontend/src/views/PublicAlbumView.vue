@@ -90,8 +90,47 @@ function onKey(event: KeyboardEvent) {
   }
 }
 
+// A video plays without its metadata, which is made the first time someone asks for it. The page
+// asks once, shows the poster meanwhile and looks again every few seconds until it is ready.
+let readyPoll = 0
+function videoAddress(photo: PublicPhoto) {
+  return `${base.value}/photos/${photo.id}/video`
+}
+
+async function waitUntilReady(photo: PublicPhoto) {
+  clearTimeout(readyPoll)
+  await fetch(videoAddress(photo), { headers: { Range: 'bytes=0-0' } }).catch(() => {})
+  // A video that could not be prepared, such as for want of room, is asked for once more, which
+  // tries again, and looked at once.
+  let tries = photo.unavailable ? 1 : Infinity
+  const poll = async () => {
+    if (current.value?.id !== photo.id) {
+      return
+    }
+    const list = await api.GET('/public/{token}/photos', { params: { path: { token: token.value } } })
+    const fresh = list.data?.find((p) => p.id === photo.id)
+    if (fresh && current.value?.id === photo.id) {
+      Object.assign(current.value, fresh)
+      if (!fresh.ready && --tries > 0) {
+        readyPoll = window.setTimeout(poll, 4000)
+      }
+    }
+  }
+  readyPoll = window.setTimeout(poll, 2000)
+}
+
+watch(current, (photo) => {
+  clearTimeout(readyPoll)
+  if (photo && photo.kind === 'video' && !photo.ready) {
+    waitUntilReady(photo)
+  }
+})
+
 onMounted(() => window.addEventListener('keydown', onKey))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKey)
+  clearTimeout(readyPoll)
+})
 </script>
 
 <template>
@@ -140,7 +179,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       </v-container>
 
       <div v-if="current" class="publicAlbum__viewer" role="dialog" aria-modal="true" data-testid="public-viewer" @click.self="shown = null">
-        <video v-if="current.kind === 'video'" :key="current.id" :src="`${base}/photos/${current.id}/video`" :poster="preview(current, 'viewer')" controls autoplay playsinline />
+        <video v-if="current.kind === 'video' && current.ready" :key="current.id" :src="videoAddress(current)" :poster="preview(current, 'viewer')" controls autoplay playsinline />
+        <div v-else-if="current.kind === 'video'" class="publicAlbum__preparing" data-testid="public-video-preparing">
+          <img :src="preview(current, 'viewer')" alt="" />
+          <div v-if="current.unavailable" class="publicAlbum__preparingNote">{{ t('viewer.videoUnavailable') }}</div>
+          <div v-else class="publicAlbum__preparingNote">
+            <v-progress-circular indeterminate size="16" width="2" class="mr-2" />{{ t('publicAlbum.videoPreparing') }}
+          </div>
+        </div>
         <img v-else :key="current.id" :src="preview(current, 'viewer')" alt="" />
         <v-btn class="publicAlbum__close" icon="fa-xmark" variant="text" color="white" :aria-label="t('common.close')" @click="shown = null" />
         <v-btn v-if="shown! > 0" class="publicAlbum__prev" icon="fa-angle-left" variant="text" color="white" :aria-label="t('publicAlbum.previous')" @click="step(-1)" />
@@ -167,6 +213,27 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 .publicAlbum__brand {
   font-weight: 500;
+}
+
+.publicAlbum__preparing {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.publicAlbum__preparingNote {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.7);
+  color: white;
+  white-space: nowrap;
 }
 
 .publicAlbum__message {

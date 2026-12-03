@@ -185,7 +185,7 @@ func (s *Service) ReplaceInPlace(ctx context.Context, photoID int64, file io.Rea
 	}
 
 	// Made from the old content; processing writes them again if the new one has them.
-	for _, stale := range []string{s.Layout.Motion(photoID), s.Layout.Copy(photoID)} {
+	for _, stale := range []string{s.Layout.Motion(photoID), s.Layout.Copy(photoID), s.Layout.Clean(photoID)} {
 		if err := os.Remove(stale); err != nil && !errors.Is(err, os.ErrNotExist) {
 			slog.Warn("remove stale file", "photo", photoID, "error", err)
 		}

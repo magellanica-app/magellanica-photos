@@ -1856,6 +1856,7 @@ paths:
         - session: []
         - device: []
       summary: Download the original file
+      description: To the photo's owner only, administrators included, as an original carries the place it was taken and the camera
       parameters:
         - $ref: "#/components/parameters/Id"
       responses:
@@ -1870,6 +1871,46 @@ paths:
               schema:
                 type: string
                 format: binary
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /photos/{id}/download:
+    get:
+      operationId: downloadPhoto
+      security:
+        - session: []
+        - device: []
+      summary: Download a photo or a video as a file
+      description: >-
+        original is the file itself, to the owner only. clean, for a video, is the video repackaged
+        without its metadata (place, phone, dates) at the quality of the original, as QuickTime; it is
+        made while it is sent unless it is stored already. preview, for a photo, is its viewer preview,
+        which carries no metadata. The file is named after the original
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: variant
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [original, clean, preview]
+      responses:
+        "200":
+          description: The file, as an attachment
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+            video/*:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
   /photos/{id}/video:
@@ -1878,8 +1919,12 @@ paths:
       security:
         - session: []
         - device: []
-      summary: Play the original of a video
-      description: Serves the original inline as video/mp4, for a video element, with range requests. QuickTime files are sent as MP4 too, as some browsers refuse video/quicktime
+      summary: Play a video
+      description: >-
+        Serves the original to its owner inline as video/mp4, for a video element, with range requests.
+        QuickTime files are sent as MP4 too, as some browsers refuse video/quicktime. Others who can see
+        the video get it without metadata: its H.264 copy when ready, else its version without
+        metadata, which the first request queues, answering 503 with Retry-After until it is made
       parameters:
         - $ref: "#/components/parameters/Id"
       responses:
@@ -1894,6 +1939,8 @@ paths:
           description: The requested range of the video
         "404":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
   /photos/{id}/motion:
     get:
       operationId: getMotion
@@ -1901,7 +1948,7 @@ paths:
         - session: []
         - device: []
       summary: The video of a motion photo or a Live Photo
-      description: Extracted from a motion photo during processing, or the original of the video of a Live Photo. Cached like a preview, so add the preview version to the address
+      description: Extracted from a motion photo during processing, or the original of the video of a Live Photo. Cached like a preview, so add the preview version to the address. Others than the owner get it without metadata, as for /photos/{id}/video
       parameters:
         - $ref: "#/components/parameters/Id"
       responses:
@@ -1937,12 +1984,12 @@ paths:
     post:
       operationId: requestVideoCopy
       summary: Ask for the copy of an item someone has opened, before the other items waiting
-      description: The item's videoCopy changes when the copy is made or found not needed, which events report
+      description: The item's videoCopy changes when the copy is made or found not needed, which events report. For others than the owner it also queues the version without metadata, whose state is cleanVideo
       parameters:
         - $ref: "#/components/parameters/Id"
       responses:
         "200":
-          description: Whether a copy was queued. False when copies are not made, or the item has been looked at already
+          description: Whether a copy or a version without metadata was queued. False when neither is coming
           content:
             application/json:
               schema:
@@ -2367,7 +2414,8 @@ paths:
   /public/{token}/photos/{id}/video:
     get:
       operationId: getPublicVideo
-      summary: A video of a public album, as its H.264 copy when there is one, with range requests
+      summary: A video of a public album without its metadata, with range requests
+      description: The H.264 copy when there is one, else the version without metadata, which the first request queues, answering 503 with Retry-After until it is made. Never the original
       security: []
       parameters:
         - $ref: "#/components/parameters/Token"
@@ -2383,6 +2431,8 @@ paths:
         "401":
           $ref: "#/components/responses/Error"
         "404":
+          $ref: "#/components/responses/Error"
+        "503":
           $ref: "#/components/responses/Error"
   /albums/{id}/sharing:
     get:
@@ -3098,7 +3148,7 @@ components:
       properties:
         kind:
           description: >-
-            process_photo, render_grid, render_previews, folder_scan, library_scan, library_due, embed_photos, scan_people, regroup_people, find_similar, transcode_video, queue_transcodes, backfill_motion, backfill_video_hdr, pair_live_photos or
+            process_photo, render_grid, render_previews, folder_scan, library_scan, library_due, embed_photos, scan_people, regroup_people, find_similar, transcode_video, queue_transcodes, clean_video, backfill_motion, backfill_video_hdr, pair_live_photos or
             cleanup
           type: string
         waiting:
@@ -3539,7 +3589,7 @@ components:
           format: date-time
     PublicPhoto:
       type: object
-      required: [id, kind, width, height, takenAt, duration, previewVersion]
+      required: [id, kind, width, height, takenAt, duration, previewVersion, ready, unavailable]
       properties:
         id:
           type: integer
@@ -3558,6 +3608,12 @@ components:
           type: [number, "null"]
         previewVersion:
           type: integer
+        ready:
+          description: False for a video whose version without metadata is still to be made. The first request for the video queues it
+          type: boolean
+        unavailable:
+          description: True for a video whose version without metadata could not be made, or found no room in the cache, which a visitor cannot play now. A request for the video tries a version that found no room again
+          type: boolean
     TwoFactorPending:
       type: object
       required: [twoFactor, token]
@@ -3757,7 +3813,7 @@ components:
     Photo:
       type: object
       description: A photo or a video, which the MIME type tells apart
-      required: [id, ownerId, status, name, mime, size, width, height, takenAt, sortAt, createdAt, deletedAt, previewVersion, rotation, duration, hasMotion, hasRaw, hiddenUnder, videoCopy, hdr, description, camera, location]
+      required: [id, ownerId, status, name, mime, size, width, height, takenAt, sortAt, createdAt, deletedAt, previewVersion, rotation, duration, hasMotion, hasRaw, hiddenUnder, videoCopy, cleanVideo, hdr, description, camera, location]
       properties:
         id:
           type: integer
@@ -3833,6 +3889,10 @@ components:
           description: The H.264 copy of what the item plays, the video or the motion, served from /photos/{id}/copy when ready. not_needed when the video plays as it is or the graphics cannot decode it. Null while no copy has been tried
           type: [string, "null"]
           enum: [ready, not_needed, failed, null]
+        cleanVideo:
+          description: The version without metadata of what the item plays, which others than the owner play until a copy is ready. Null until someone asks for it; no_space when the cache had no room for it, which the next request for the video tries again
+          type: [string, "null"]
+          enum: [ready, failed, no_space, null]
         hdr:
           description: Whether a video uses an HDR transfer function, which some browsers, such as Firefox, play grey; the viewer then waits for the copy. Null for photos and for videos not probed yet
           type: [boolean, "null"]

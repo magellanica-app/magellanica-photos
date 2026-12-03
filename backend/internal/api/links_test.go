@@ -2,12 +2,15 @@ package api
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/magellanica-app/magellanica-photos/backend/internal/auth"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 )
 
 type linkResult = linkJSON
@@ -230,9 +233,103 @@ func TestPublicLinkVideo(t *testing.T) {
 	if len(photos) != 1 || photos[0].Kind != "video" {
 		t.Fatalf("photos = %+v", photos)
 	}
-	res := visitor.get(publicURL(link, "/photos/"+itoa(video)+"/video"))
+	if photos[0].Ready {
+		t.Error("the video is ready before its version without metadata is made")
+	}
+	path := publicURL(link, "/photos/"+itoa(video)+"/video")
+
+	// The first request queues the version without metadata; the original is never sent.
+	res := visitor.get(path)
+	wantStatus(t, res, http.StatusServiceUnavailable)
+	if res.Header.Get("Retry-After") == "" {
+		t.Error("no Retry-After while the video is prepared")
+	}
+	wantStatus(t, visitor.get(path), http.StatusServiceUnavailable)
+	if got := countJobs(t, e, "clean_video"); got != 1 {
+		t.Errorf("%d jobs queued, want 1", got)
+	}
+
+	setClean(t, e, video, "ready", []byte("clean"))
+	if photos := decode[[]publicPhotoJSON](t, visitor.get(publicURL(link, "/photos"))); !photos[0].Ready {
+		t.Error("the video is not ready once its version is made")
+	}
+	res = visitor.get(path)
 	wantStatus(t, res, http.StatusOK)
 	if res.Header.Get("Content-Type") != "video/mp4" {
 		t.Errorf("Content-Type = %q", res.Header.Get("Content-Type"))
+	}
+	if body, _ := io.ReadAll(res.Body); string(body) != "clean" {
+		t.Errorf("body = %q, want the version without metadata", body)
+	}
+
+	// The H.264 copy, made without metadata too, goes first.
+	copyState := "ready"
+	if err := e.queries.SetPhotoVideoCopy(context.Background(), store.SetPhotoVideoCopyParams{ID: video, VideoCopy: &copyState}); err != nil {
+		t.Fatal(err)
+	}
+	if err := storage.WriteFileAtomic(e.layout.Copy(video), []byte("copy")); err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := io.ReadAll(visitor.get(path).Body); string(body) != "copy" {
+		t.Errorf("body = %q, want the copy", body)
+	}
+}
+
+func TestPublicLinkVideoFailed(t *testing.T) {
+	e := setup(t)
+	e.addUser("anna", auth.RoleUser)
+	anna := e.loggedIn("anna")
+	video := decode[uploadResult](t, anna.upload("video.mp4")).Photo.ID
+	markReady(t, e, video)
+	link := newLink(t, anna, anna.newAlbum(t, "Clips", video), map[string]any{})
+	setClean(t, e, video, "failed", nil)
+	visitor := e.browser()
+	if photos := decode[[]publicPhotoJSON](t, visitor.get(publicURL(link, "/photos"))); photos[0].Ready || !photos[0].Unavailable {
+		t.Errorf("photos = %+v, want the video unavailable", photos)
+	}
+	wantStatus(t, visitor.get(publicURL(link, "/photos/"+itoa(video)+"/video")), http.StatusNotFound)
+	if got := countJobs(t, e, "clean_video"); got != 0 {
+		t.Errorf("%d jobs queued for a failed version", got)
+	}
+}
+
+// setClean records the version without metadata as a job would have made it.
+func setClean(t *testing.T, e *env, id int64, state string, data []byte) {
+	t.Helper()
+	if data != nil {
+		if err := storage.WriteFileAtomic(e.layout.Clean(id), data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := e.queries.SetPhotoCleanVideo(context.Background(), store.SetPhotoCleanVideoParams{ID: id, CleanVideo: &state}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func countJobs(t *testing.T, e *env, kind string) int {
+	t.Helper()
+	var n int
+	if err := e.pool.QueryRow(context.Background(), "SELECT count(*) FROM river_job WHERE kind = $1", kind).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// A video that found no room is unavailable for now, and a request for it tries again.
+func TestPublicLinkVideoNoRoom(t *testing.T) {
+	e := setup(t)
+	e.addUser("anna", auth.RoleUser)
+	anna := e.loggedIn("anna")
+	video := decode[uploadResult](t, anna.upload("video.mp4")).Photo.ID
+	markReady(t, e, video)
+	link := newLink(t, anna, anna.newAlbum(t, "Clips", video), map[string]any{})
+	setClean(t, e, video, "no_space", nil)
+	visitor := e.browser()
+	if photos := decode[[]publicPhotoJSON](t, visitor.get(publicURL(link, "/photos"))); photos[0].Ready || !photos[0].Unavailable {
+		t.Errorf("photos = %+v, want the video unavailable", photos)
+	}
+	wantStatus(t, visitor.get(publicURL(link, "/photos/"+itoa(video)+"/video")), http.StatusNotFound)
+	if got := countJobs(t, e, "clean_video"); got != 1 {
+		t.Errorf("%d jobs queued, want 1 to try again", got)
 	}
 }

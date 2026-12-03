@@ -246,7 +246,7 @@ An account made through a provider can set a first password in its profile, so t
 
 ## Public links to albums
 
-The owner of an album makes a link in the album's menu, **Public links**. Anyone with the link sees the album with no account: its name and its photos, those added by other users included, as previews, and its videos play. They do not get the originals, the file names, camera details or places: the previews carry no EXIF, and the page is given only the date taken. A link may expire after 7 to 365 days and may have a password, which visitors enter once (it holds for 12 hours). An album has at most 10 links. Revoking a link closes it at once, as does deleting the album or disabling its owner. Photos in the trash or still being processed are not shown.
+The owner of an album makes a link in the album's menu, **Public links**. Anyone with the link sees the album with no account: its name and its photos, those added by other users included, as previews, and its videos play. They do not get the originals, the file names, camera details or places: the previews carry no EXIF, a video plays without its container's metadata (its H.264 copy, or a version repackaged without the tags, which is made the first time it is played and shows "The video is being prepared" until then), and the page is given only the date taken. A link may expire after 7 to 365 days and may have a password, which visitors enter once (it holds for 12 hours). An album has at most 10 links. Revoking a link closes it at once, as does deleting the album or disabling its owner. Photos in the trash or still being processed are not shown.
 
 Set `PUBLIC_URL` in `.env`, as for [signing in with a provider](#signing-in-with-a-provider), to the address visitors reach the application at, such as `https://photos.example.org`. The link shown to the owner is built from it, never from the headers of a request. Without it the link is built from the address the owner has the page open at, which a home address (`truenas.local`, an IP address) makes useless outside the house, and the dialog says so.
 
@@ -269,6 +269,10 @@ ingress:
 ```
 
 You then open the application itself from home, at its home address, and the public name serves only links. Without such a filter the whole application, with its sign-in page, is reachable by the public name, as it is for the public demo.
+
+These versions take room in `CACHE_DIR`. `CLEAN_CACHE_MAX` (20G by default) bounds their total, and those played longest ago are removed to make room, to be made again when next played; `CLEAN_MIN_FREE` (1G by default) is the space they always leave free on the cache's disk. A video that does not fit now shows "This video cannot be played" until there is room, and the next request tries again. Set them under `app` → `environment` in the TrueNAS YAML, such as `CLEAN_CACHE_MAX: 50G`.
+
+A video whose version without metadata could not be made, because its file is broken, shows "This video cannot be played" to visitors and to other users. Once the cause is fixed, let it be tried again with `UPDATE photos SET clean_video = NULL WHERE clean_video = 'failed'` in the database.
 
 **Limits.** A link's token is 43 random characters, and an unknown, expired or revoked link all answer 404, so one cannot be told from another. Wrong passwords of one link slow down as passwords of a login do (after 5 wrong, 30 seconds and then longer), counted for the link and not for an address, as the application behind a proxy sees only the proxy. Nothing else limits the requests of visitors, so put a rate limit in front when the public name is open to everyone: Cloudflare's rules do it without changes here. A visitor can save a photo's preview and the video that plays, as with any page; what a link withholds is the original file and its metadata, not the picture.
 

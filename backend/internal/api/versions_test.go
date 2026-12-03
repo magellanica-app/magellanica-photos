@@ -169,7 +169,8 @@ func TestEditedVersions(t *testing.T) {
 	}
 	wantStatus(t, borisBrowser.get("/api/v1/photos/"+itoa(original)), http.StatusNotFound)
 	wantStatus(t, borisBrowser.get("/api/v1/photos/"+itoa(original)+"/original"), http.StatusNotFound)
-	wantStatus(t, borisBrowser.get("/api/v1/photos/"+itoa(edited)+"/motion"), http.StatusOK)
+	// Others play the motion without metadata, made when first asked for.
+	wantStatus(t, borisBrowser.get("/api/v1/photos/"+itoa(edited)+"/motion"), http.StatusServiceUnavailable)
 
 	// Uploading the original again answers with the copy.
 	res = anna.upload("landscape.jpg")

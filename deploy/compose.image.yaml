@@ -47,6 +47,9 @@ services:
       OIDC_2_CLIENT_SECRET: ${OIDC_2_CLIENT_SECRET:-}
       # Search by description, similar photos and people, off while ML_URL is empty.
       # People also need ML_TOKEN. See "Search and people" in docs/deployment.md.
+      # Room for the videos played without their metadata. See "Public links to albums" in docs/deployment.md.
+      CLEAN_CACHE_MAX: ${CLEAN_CACHE_MAX:-}
+      CLEAN_MIN_FREE: ${CLEAN_MIN_FREE:-}
       ML_URL: ${ML_URL:-}
       ML_TOKEN: ${ML_TOKEN:-}
     # Only Caddy, on the host network, reaches the application.

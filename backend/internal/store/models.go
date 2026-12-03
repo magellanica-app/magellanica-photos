@@ -205,6 +205,9 @@ type Photo struct {
 	Phash             *int64
 	Rotation          int16
 	PreviewRotation   int16
+	CleanVideo        *string
+	CleanSize         *int64
+	CleanUsedAt       *time.Time
 }
 
 type PhotoArchive struct {

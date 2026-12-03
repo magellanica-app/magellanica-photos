@@ -113,7 +113,7 @@ func TestLivePhoto(t *testing.T) {
 		t.Errorf("tags = %+v", tags)
 	}
 
-	// The motion is the original of the video, for whoever sees the photo.
+	// The motion is the original of the video, for its owner. Others get it without metadata.
 	original, err := os.ReadFile(filepath.Join("..", "media", "testdata", "video.mov"))
 	if err != nil {
 		t.Fatal(err)
@@ -126,7 +126,11 @@ func TestLivePhoto(t *testing.T) {
 	}
 	wantStatus(t, borisBrowser.get(motion), http.StatusNotFound)
 	sharePhoto(t, anna, still, map[string]any{"add": []int64{boris.ID}})
-	wantStatus(t, borisBrowser.get(motion), http.StatusOK)
+	wantStatus(t, borisBrowser.get(motion), http.StatusServiceUnavailable)
+	setClean(t, e, still, "ready", []byte("clean"))
+	if body, _ := io.ReadAll(borisBrowser.get(motion).Body); string(body) != "clean" {
+		t.Errorf("boris plays %q, want the motion without metadata", body)
+	}
 	wantIDs(t, borisBrowser.photoIDs("/api/v1/photos/shared"), still)
 
 	// Uploading the video again answers with its photo.

@@ -465,9 +465,10 @@ func TestDeviceReads(t *testing.T) {
 	}
 	sharePhoto(t, anna, photo, map[string]any{"add": []int64{boris.ID}})
 	wantIDs(t, listed(borisPhone, "/api/v1/photos/shared"), photo)
-	for _, suffix := range []string{"", "/previews/grid", "/original"} {
+	for _, suffix := range []string{"", "/previews/grid"} {
 		wantStatus(t, borisPhone.get(path+suffix), http.StatusOK)
 	}
+	wantStatus(t, borisPhone.get(path+"/original"), http.StatusForbidden)
 	album := anna.newAlbum(t, "Trip", photo)
 	wantStatus(t, borisPhone.get("/api/v1/albums/"+itoa(album)), http.StatusNotFound)
 	shareAlbum(t, anna, album, map[string]any{"add": []int64{boris.ID}})

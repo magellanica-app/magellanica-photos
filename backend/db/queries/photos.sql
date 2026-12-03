@@ -388,7 +388,8 @@ SET purged_at = now(),
     preview_format = NULL,
     duration = NULL,
     has_motion = false,
-    video_copy = NULL
+    video_copy = NULL,
+    clean_video = NULL
 WHERE id = @id AND owner_id = @owner_id AND deleted_at IS NOT NULL AND purged_at IS NULL
 RETURNING *;
 
@@ -545,7 +546,8 @@ SET purged_at = now(),
     preview_format = NULL,
     duration = NULL,
     has_motion = false,
-    video_copy = NULL
+    video_copy = NULL,
+    clean_video = NULL
 WHERE id = @id AND purged_at IS NULL
   AND EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = photos.id)
 RETURNING *;
@@ -663,6 +665,35 @@ UPDATE photos
 SET video_copy = @video_copy,
     updated_at = now()
 WHERE id = @id AND purged_at IS NULL;
+
+-- name: SetPhotoCleanVideo :exec
+UPDATE photos
+SET clean_video = @clean_video,
+    clean_size = sqlc.narg('clean_size'),
+    clean_used_at = CASE WHEN @clean_video = 'ready' THEN now() END,
+    updated_at = now()
+WHERE id = @id AND purged_at IS NULL;
+
+-- Records that a stored version without metadata was played or downloaded.
+-- name: TouchCleanVideo :exec
+UPDATE photos SET clean_used_at = now()
+WHERE id = @id AND clean_video = 'ready';
+
+-- The space the stored versions without metadata take.
+-- name: SumCleanVideoSize :one
+SELECT coalesce(sum(clean_size), 0)::bigint FROM photos WHERE clean_video = 'ready';
+
+-- The stored versions without metadata, played longest ago first.
+-- name: ListCleanVideosByUse :many
+SELECT id, coalesce(clean_size, 0)::bigint AS size FROM photos
+WHERE clean_video = 'ready'
+ORDER BY clean_used_at NULLS FIRST, id
+LIMIT @max_rows;
+
+-- Forgets a stored version without metadata, whose file has been removed to make room.
+-- name: ForgetCleanVideo :exec
+UPDATE photos SET clean_video = NULL, clean_size = NULL, clean_used_at = NULL
+WHERE id = @id AND clean_video = 'ready';
 
 -- The processed photos among the given ones, or edited copies of them, that
 -- have metadata from an import, with what the date and location are worked

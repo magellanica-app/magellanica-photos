@@ -1136,8 +1136,31 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download the original file */
+        /**
+         * Download the original file
+         * @description To the photo's owner only, administrators included, as an original carries the place it was taken and the camera
+         */
         get: operations["getOriginal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/photos/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a photo or a video as a file
+         * @description original is the file itself, to the owner only. clean, for a video, is the video repackaged without its metadata (place, phone, dates) at the quality of the original, as QuickTime; it is made while it is sent unless it is stored already. preview, for a photo, is its viewer preview, which carries no metadata. The file is named after the original
+         */
+        get: operations["downloadPhoto"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1154,8 +1177,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Play the original of a video
-         * @description Serves the original inline as video/mp4, for a video element, with range requests. QuickTime files are sent as MP4 too, as some browsers refuse video/quicktime
+         * Play a video
+         * @description Serves the original to its owner inline as video/mp4, for a video element, with range requests. QuickTime files are sent as MP4 too, as some browsers refuse video/quicktime. Others who can see the video get it without metadata: its H.264 copy when ready, else its version without metadata, which the first request queues, answering 503 with Retry-After until it is made
          */
         get: operations["getVideo"];
         put?: never;
@@ -1175,7 +1198,7 @@ export interface paths {
         };
         /**
          * The video of a motion photo or a Live Photo
-         * @description Extracted from a motion photo during processing, or the original of the video of a Live Photo. Cached like a preview, so add the preview version to the address
+         * @description Extracted from a motion photo during processing, or the original of the video of a Live Photo. Cached like a preview, so add the preview version to the address. Others than the owner get it without metadata, as for /photos/{id}/video
          */
         get: operations["getMotion"];
         put?: never;
@@ -1201,7 +1224,7 @@ export interface paths {
         put?: never;
         /**
          * Ask for the copy of an item someone has opened, before the other items waiting
-         * @description The item's videoCopy changes when the copy is made or found not needed, which events report
+         * @description The item's videoCopy changes when the copy is made or found not needed, which events report. For others than the owner it also queues the version without metadata, whose state is cleanVideo
          */
         post: operations["requestVideoCopy"];
         delete?: never;
@@ -1532,7 +1555,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A video of a public album, as its H.264 copy when there is one, with range requests */
+        /**
+         * A video of a public album without its metadata, with range requests
+         * @description The H.264 copy when there is one, else the version without metadata, which the first request queues, answering 503 with Retry-After until it is made. Never the original
+         */
         get: operations["getPublicVideo"];
         put?: never;
         post?: never;
@@ -1996,7 +2022,7 @@ export interface components {
         };
         /** @description Jobs of one kind. Finished jobs are kept for a day, so the finished counts cover a day at most */
         JobKindStats: {
-            /** @description process_photo, render_grid, render_previews, folder_scan, library_scan, library_due, embed_photos, scan_people, regroup_people, find_similar, transcode_video, queue_transcodes, backfill_motion, backfill_video_hdr, pair_live_photos or cleanup */
+            /** @description process_photo, render_grid, render_previews, folder_scan, library_scan, library_due, embed_photos, scan_people, regroup_people, find_similar, transcode_video, queue_transcodes, clean_video, backfill_motion, backfill_video_hdr, pair_live_photos or cleanup */
             kind: string;
             /** Format: int64 */
             waiting: number;
@@ -2336,6 +2362,10 @@ export interface components {
             takenAt: string | null;
             duration: number | null;
             previewVersion: number;
+            /** @description False for a video whose version without metadata is still to be made. The first request for the video queues it */
+            ready: boolean;
+            /** @description True for a video whose version without metadata could not be made, or found no room in the cache, which a visitor cannot play now. A request for the video tries a version that found no room again */
+            unavailable: boolean;
         };
         TwoFactorPending: {
             twoFactor: boolean;
@@ -2509,6 +2539,11 @@ export interface components {
              * @enum {string|null}
              */
             videoCopy: "ready" | "not_needed" | "failed" | null;
+            /**
+             * @description The version without metadata of what the item plays, which others than the owner play until a copy is ready. Null until someone asks for it; no_space when the cache had no room for it, which the next request for the video tries again
+             * @enum {string|null}
+             */
+            cleanVideo: "ready" | "failed" | "no_space" | null;
             /** @description Whether a video uses an HDR transfer function, which some browsers, such as Firefox, play grey; the viewer then waits for the copy. Null for photos and for videos not probed yet */
             hdr: boolean | null;
             /** @description The photo's description, which everyone who can see the photo sees and only its owner changes. Empty for none */
@@ -4755,6 +4790,35 @@ export interface operations {
                     "video/*": string;
                 };
             };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    downloadPhoto: {
+        parameters: {
+            query: {
+                variant: "original" | "clean" | "preview";
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, as an attachment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
+                    "video/*": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
         };
     };
@@ -4786,6 +4850,7 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getMotion: {
@@ -4845,7 +4910,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Whether a copy was queued. False when copies are not made, or the item has been looked at already */
+            /** @description Whether a copy or a version without metadata was queued. False when neither is coming */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -5401,6 +5466,7 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getAlbumSharing: {

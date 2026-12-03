@@ -83,6 +83,9 @@ type photoJSON struct {
 	// The H.264 copy of what the item plays: ready, not_needed, failed, or
 	// null while no copy has been tried.
 	VideoCopy *string `json:"videoCopy"`
+	// The version without metadata, which others than the owner play: ready, failed, or null
+	// while nobody has asked for it.
+	CleanVideo *string `json:"cleanVideo"`
 	// Whether a video is HDR, which some browsers play grey: the viewer then
 	// waits for the copy. Null for photos and for videos not probed yet.
 	HDR *bool `json:"hdr"`
@@ -135,6 +138,7 @@ func toPhotoJSON(p store.Photo, showLocation bool) photoJSON {
 		HasMotion:      p.HasMotion,
 		HasRAW:         p.HasRaw || storage.IsRAW(p.Mime),
 		VideoCopy:      p.VideoCopy,
+		CleanVideo:     p.CleanVideo,
 		HDR:            p.Hdr,
 		Description:    p.Description,
 	}
@@ -847,6 +851,15 @@ func (s *server) getOriginal(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	s.getOriginalOf(w, r, photo)
+}
+
+// getOriginalOf sends the original as a file, to its owner only: it carries the place the photo
+// was taken and the camera.
+func (s *server) getOriginalOf(w http.ResponseWriter, r *http.Request, photo store.Photo) {
+	if refuseOriginal(w, r, photo) {
+		return
+	}
 	w.Header().Set("Content-Type", photo.Mime)
 	w.Header().Set("Cache-Control", "private, no-cache")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -866,6 +879,11 @@ func (s *server) getVideo(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not a video")
 		return
 	}
+	// Anyone may save what plays, so others than the owner play a version without metadata.
+	if !ownsPhoto(r, photo) {
+		s.serveShared(w, r, photo)
+		return
+	}
 	w.Header().Set("Content-Type", "video/mp4")
 	w.Header().Set("Cache-Control", "private, no-cache")
 	s.serveFile(w, r, s.Layout.OriginalOf(photo.OwnerID, photo.Sha256, photo.Mime, photo.SourcePath))
@@ -882,6 +900,11 @@ func (s *server) getMotion(w http.ResponseWriter, r *http.Request) {
 	}
 	if photo.Status != "ready" || !photo.HasMotion {
 		writeError(w, http.StatusNotFound, "the photo has no motion")
+		return
+	}
+	// The video of a Live Photo is an original, with the place it was shot.
+	if !ownsPhoto(r, photo) {
+		s.serveShared(w, r, photo)
 		return
 	}
 	path, err := transcode.MotionSource(r.Context(), s.Queries, s.Layout, photo.ID)

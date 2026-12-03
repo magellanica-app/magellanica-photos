@@ -126,7 +126,7 @@ func setup(t *testing.T, mode string, hardware bool) env {
 	client, err := jobs.NewClient(pool, jobs.Config{
 		Layout: layout, Metadata: reader, Workers: 2,
 		Register:  service.Register,
-		Queues:    map[string]river.QueueConfig{transcode.Queue: {MaxWorkers: 1}},
+		Queues:    map[string]river.QueueConfig{transcode.Queue: {MaxWorkers: 1}, transcode.CleanQueue: {MaxWorkers: 1}},
 		Processed: service.Processed,
 	})
 	if err != nil {

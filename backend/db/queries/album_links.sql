@@ -29,7 +29,7 @@ WHERE l.token = @token
 -- What a visitor may see of each photo: no name, no camera, no place. Photos in the trash, still being
 -- processed, or hidden under another one (a RAW under its JPEG) are left out.
 -- name: ListPublicPhotos :many
-SELECT p.id, p.mime, p.width, p.height, p.taken_at, p.duration, p.preview_version
+SELECT p.id, p.mime, p.width, p.height, p.taken_at, p.duration, p.preview_version, p.video_copy, p.clean_video
 FROM album_photos ap JOIN photos p ON p.id = ap.photo_id JOIN albums a ON a.id = ap.album_id
 WHERE ap.album_id = @album_id
   AND (a.owner_id = p.owner_id OR album_visible_to(a, p.owner_id, false))

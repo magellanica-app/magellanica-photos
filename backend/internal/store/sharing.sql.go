@@ -170,7 +170,7 @@ func (q *Queries) ListAlbumShareUsers(ctx context.Context, albumID int64) ([]Lis
 }
 
 const listAllPhotos = `-- name: ListAllPhotos :many
-SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at, p.exif, p.status, p.error, p.visibility, p.created_at, p.deleted_at, p.original_name, p.preview_format, p.sort_at, p.updated_at, p.purged_at, p.camera, p.lens, p.preview_version, p.duration, p.has_motion, p.content_identifier, p.video_copy, p.imported_latitude, p.imported_longitude, p.description, p.hdr, p.has_raw, p.latitude, p.longitude, p.source_path, p.phash, p.rotation, p.preview_rotation
+SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at, p.exif, p.status, p.error, p.visibility, p.created_at, p.deleted_at, p.original_name, p.preview_format, p.sort_at, p.updated_at, p.purged_at, p.camera, p.lens, p.preview_version, p.duration, p.has_motion, p.content_identifier, p.video_copy, p.imported_latitude, p.imported_longitude, p.description, p.hdr, p.has_raw, p.latitude, p.longitude, p.source_path, p.phash, p.rotation, p.preview_rotation, p.clean_video, p.clean_size, p.clean_used_at
 FROM photos p
 WHERE p.deleted_at IS NULL
   AND p.status <> 'pending'
@@ -249,6 +249,9 @@ func (q *Queries) ListAllPhotos(ctx context.Context, arg ListAllPhotosParams) ([
 			&i.Phash,
 			&i.Rotation,
 			&i.PreviewRotation,
+			&i.CleanVideo,
+			&i.CleanSize,
+			&i.CleanUsedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -293,7 +296,7 @@ func (q *Queries) ListPhotoShareUsers(ctx context.Context, photoID int64) ([]Lis
 }
 
 const listSharedPhotos = `-- name: ListSharedPhotos :many
-SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at, p.exif, p.status, p.error, p.visibility, p.created_at, p.deleted_at, p.original_name, p.preview_format, p.sort_at, p.updated_at, p.purged_at, p.camera, p.lens, p.preview_version, p.duration, p.has_motion, p.content_identifier, p.video_copy, p.imported_latitude, p.imported_longitude, p.description, p.hdr, p.has_raw, p.latitude, p.longitude, p.source_path, p.phash, p.rotation, p.preview_rotation
+SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at, p.exif, p.status, p.error, p.visibility, p.created_at, p.deleted_at, p.original_name, p.preview_format, p.sort_at, p.updated_at, p.purged_at, p.camera, p.lens, p.preview_version, p.duration, p.has_motion, p.content_identifier, p.video_copy, p.imported_latitude, p.imported_longitude, p.description, p.hdr, p.has_raw, p.latitude, p.longitude, p.source_path, p.phash, p.rotation, p.preview_rotation, p.clean_video, p.clean_size, p.clean_used_at
 FROM photos p
 WHERE p.owner_id <> $1::bigint
   AND p.deleted_at IS NULL
@@ -376,6 +379,9 @@ func (q *Queries) ListSharedPhotos(ctx context.Context, arg ListSharedPhotosPara
 			&i.Phash,
 			&i.Rotation,
 			&i.PreviewRotation,
+			&i.CleanVideo,
+			&i.CleanSize,
+			&i.CleanUsedAt,
 		); err != nil {
 			return nil, err
 		}

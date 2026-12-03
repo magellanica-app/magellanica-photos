@@ -269,6 +269,10 @@ type publicPhotoJSON struct {
 	TakenAt        *time.Time `json:"takenAt"`
 	Duration       *float64   `json:"duration"`
 	PreviewVersion int32      `json:"previewVersion"`
+	// Ready is false for a video whose version without metadata is still to be made; it is made
+	// when the video is first asked for. Unavailable is set when it could not be made.
+	Ready       bool `json:"ready"`
+	Unavailable bool `json:"unavailable"`
 }
 
 func (s *server) listPublicPhotos(w http.ResponseWriter, r *http.Request) {
@@ -287,7 +291,13 @@ func (s *server) listPublicPhotos(w http.ResponseWriter, r *http.Request) {
 		if storage.IsVideo(p.Mime) {
 			kind = "video"
 		}
-		out[i] = publicPhotoJSON{ID: p.ID, Kind: kind, Width: p.Width, Height: p.Height, TakenAt: p.TakenAt, Duration: p.Duration, PreviewVersion: p.PreviewVersion}
+		ready := kind == "photo" || transcode.SharedReady(p.VideoCopy, p.CleanVideo)
+		// A version that failed, or found no room, which the next request for the video tries again.
+		unavailable := !ready && p.CleanVideo != nil
+		out[i] = publicPhotoJSON{
+			ID: p.ID, Kind: kind, Width: p.Width, Height: p.Height, TakenAt: p.TakenAt, Duration: p.Duration,
+			PreviewVersion: p.PreviewVersion, Ready: ready, Unavailable: unavailable,
+		}
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, out)
@@ -335,8 +345,9 @@ func (s *server) getPublicPreview(w http.ResponseWriter, r *http.Request) {
 	s.serveFile(w, r, s.Layout.Preview(photo.ID, kind, *photo.PreviewFormat))
 }
 
-// getPublicVideo plays a video of the album: its H.264 copy when there is one, else the file itself.
-// Photos have no original here, only previews, which carry no EXIF or GPS.
+// getPublicVideo plays a video of the album without its metadata: its H.264 copy when there is one,
+// else its version without metadata. Photos have no original here, only previews, which carry no
+// EXIF or GPS.
 func (s *server) getPublicVideo(w http.ResponseWriter, r *http.Request) {
 	photo, ok := s.publicPhoto(w, r)
 	if !ok {
@@ -346,11 +357,6 @@ func (s *server) getPublicVideo(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not a video")
 		return
 	}
-	path := s.Layout.OriginalOf(photo.OwnerID, photo.Sha256, photo.Mime, photo.SourcePath)
-	if photo.VideoCopy != nil && *photo.VideoCopy == transcode.CopyReady {
-		path = s.Layout.Copy(photo.ID)
-	}
-	w.Header().Set("Content-Type", "video/mp4")
-	w.Header().Set("Cache-Control", "private, no-cache")
-	s.serveFile(w, r, path)
+	// Never the original: its container holds the place it was shot and the phone.
+	s.serveShared(w, r, photo)
 }

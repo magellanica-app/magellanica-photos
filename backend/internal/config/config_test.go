@@ -7,7 +7,7 @@ import (
 
 func setenv(t *testing.T, env map[string]string) {
 	t.Helper()
-	for _, name := range []string{"PUBLIC_URL", "SESSION_SECRET", "TOTP_KEY"} {
+	for _, name := range []string{"PUBLIC_URL", "SESSION_SECRET", "TOTP_KEY", "CLEAN_CACHE_MAX", "CLEAN_MIN_FREE"} {
 		t.Setenv(name, "")
 	}
 	for n := 1; n <= maxOIDCProviders; n++ {
@@ -92,5 +92,26 @@ func TestLoadTOTPKey(t *testing.T) {
 	setenv(t, nil)
 	if cfg, err := Load(); err != nil || cfg.TOTPKey != "" {
 		t.Errorf("no key: %q, %v", cfg.TOTPKey, err)
+	}
+}
+
+func TestLoadCleanLimits(t *testing.T) {
+	setenv(t, nil)
+	if cfg, err := Load(); err != nil || cfg.CleanCacheMax != 0 || cfg.CleanMinFree != 0 {
+		t.Errorf("defaults: %d, %d, %v", cfg.CleanCacheMax, cfg.CleanMinFree, err)
+	}
+	setenv(t, map[string]string{"CLEAN_CACHE_MAX": "500M", "CLEAN_MIN_FREE": "1048576"})
+	if cfg, err := Load(); err != nil || cfg.CleanCacheMax != 500<<20 || cfg.CleanMinFree != 1<<20 {
+		t.Errorf("set: %d, %d, %v", cfg.CleanCacheMax, cfg.CleanMinFree, err)
+	}
+	setenv(t, map[string]string{"CLEAN_CACHE_MAX": "20g"})
+	if cfg, err := Load(); err != nil || cfg.CleanCacheMax != 20<<30 {
+		t.Errorf("lower case: %d, %v", cfg.CleanCacheMax, err)
+	}
+	for _, bad := range []string{"lots", "-1G", "0", "1.5G", "G"} {
+		setenv(t, map[string]string{"CLEAN_MIN_FREE": bad})
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "CLEAN_MIN_FREE") {
+			t.Errorf("%q: error = %v, want one that names CLEAN_MIN_FREE", bad, err)
+		}
 	}
 }

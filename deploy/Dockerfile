@@ -9,7 +9,8 @@ COPY frontend/ ./
 RUN pnpm build
 
 # ffmpeg source and the configure options both builds share: reading MP4
-# and MOV, decoding a frame, tone mapping HDR with zscale and writing a PNG.
+# and MOV, decoding a frame, tone mapping HDR with zscale and writing a PNG,
+# and repackaging a video into MOV without its metadata.
 # Debian's ffmpeg package would add about 360 MB of libraries the
 # application never loads. The version follows Debian trixie's.
 FROM debian:trixie-slim AS ffmpeg-source
@@ -35,7 +36,7 @@ ENV FFMPEG_OPTIONS="--prefix=/opt/ffmpeg \
     --enable-decoder=h264,hevc,vp9,libdav1d,mpeg4,mjpeg,prores,aac \
     --enable-filter=scale,format,null,transpose,hflip,vflip,zscale,tonemap \
     --enable-encoder=png \
-    --enable-muxer=image2"
+    --enable-muxer=image2,mov"
 
 FROM ffmpeg-source AS ffmpeg
 RUN ./configure $FFMPEG_OPTIONS && make -j"$(nproc)" && make install

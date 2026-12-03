@@ -500,7 +500,12 @@ func TestPhotoAccess(t *testing.T) {
 	paths := []string{base, base + "/previews/grid", base + "/previews/viewer", base + "/original"}
 	for _, path := range paths {
 		wantStatus(t, anna.get(path), http.StatusOK)
-		wantStatus(t, root.get(path), http.StatusOK)
+		if strings.HasSuffix(path, "/original") {
+			// An administrator sees every photo, but only its owner has the original.
+			wantStatus(t, root.get(path), http.StatusForbidden)
+		} else {
+			wantStatus(t, root.get(path), http.StatusOK)
+		}
 		wantStatus(t, boris.get(path), http.StatusNotFound)
 		wantStatus(t, e.browser().get(path), http.StatusUnauthorized)
 	}

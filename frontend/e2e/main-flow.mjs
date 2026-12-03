@@ -285,6 +285,16 @@ const steps = {
     if ((await guest.getByRole('button', { name: 'Move to trash', exact: true }).count()) > 0) {
       throw new Error('another user\'s photo offers to be moved to the trash')
     }
+    // Only the owner has the original: others download the preview, without location and camera data.
+    const download = guest.getByTestId('viewer-download')
+    const href = await download.getAttribute('href')
+    if (!href?.endsWith('variant=preview')) {
+      throw new Error(`another user's photo downloads ${href}`)
+    }
+    const original = await guest.request.get(new URL(href.replace('variant=preview', 'variant=original'), BASE).href)
+    if (original.status() !== 403) {
+      throw new Error(`another user's original answers ${original.status()}`)
+    }
     await context.close()
   },
   'a public link opens an album for a visitor with no account, until it is revoked': async () => {
@@ -367,7 +377,7 @@ const steps = {
     await guest.goto(`${BASE}/albums`)
     await guest.locator('.v-card-title', { hasText: 'Trip' }).click()
     await guestTiles(2)
-    await guest.getByTestId('album-notice').getByText('GPS').waitFor()
+    await guest.getByTestId('album-notice').getByText('without location and camera data').waitFor()
     const clipped = await guest.getByTestId('album-notice').evaluate((notice) => notice.scrollHeight > notice.clientHeight + 1)
     if (clipped) {
       throw new Error('the album notice is cut off')
@@ -722,14 +732,35 @@ const steps = {
     await page.goto(`${BASE}/profile`)
     await expectRequest('/me', () => page.getByLabel('Load originals when zooming in').click())
     await expectRequest('/me', () => page.getByLabel('Location', { exact: true }).click())
-    // The setting loads the original only for zooming.
+    // The large.jpg seen so far is the second user's: only its owner gets the original, so the
+    // setting changes nothing there.
     await open('large.jpg')
+    await image.click()
+    await page.waitForTimeout(500)
+    await source('preview')
+
+    // The setting loads the original only for zooming, of the user's own photo. The administrator
+    // uploads one for this step only, as the steps after it count the library's photos.
+    await page.goto(BASE)
+    await page.getByTestId('upload-files').setInputFiles(join(FIXTURES, 'large.jpg'))
+    await page.getByLabel('large.jpg', { exact: true }).click()
+    await image.waitFor()
     await page.waitForTimeout(500)
     await source('preview')
     await image.click()
     await source('original')
     await waitFor('the zoom to the original resolution', () =>
       Math.abs(document.querySelector('[data-testid=viewer-image]').getBoundingClientRect().width - 2400) < 2)
+    await page.evaluate(async (name) => {
+      const list = await (await fetch('/api/v1/photos?limit=200')).json()
+      const ids = list.items.filter((p) => p.name === name).map((p) => p.id)
+      for (const action of ['trash', 'purge']) {
+        const res = await fetch(`/api/v1/photos/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) })
+        if (!res.ok) {
+          throw new Error(`${action} answered ${res.status}`)
+        }
+      }
+    }, 'large.jpg')
     await open('rotated.jpg')
     await source('preview')
     if ((await page.getByTestId('viewer').getByRole('link', { name: '59.93000, 30.33000' }).count()) > 0) {
@@ -897,6 +928,18 @@ const steps = {
     if ((await page.getByTestId('video-unplayable').count()) > 0) {
       throw new Error('the viewer shows a video that plays as unplayable')
     }
+    // The owner chooses the original or the video without its metadata.
+    await page.getByTestId('viewer-download').click()
+    for (const [variant, name] of [['original', 'video.mp4'], ['clean', 'video.mov']]) {
+      const item = page.getByTestId(`viewer-download-${variant}`)
+      await item.waitFor()
+      const response = await page.request.get(new URL(await item.getAttribute('href'), BASE).href)
+      if (!response.ok() || !response.headers()['content-disposition']?.includes(name)) {
+        throw new Error(`the ${variant} download answers ${response.status()}, ${response.headers()['content-disposition']}`)
+      }
+    }
+    await page.keyboard.press('Escape')
+    await page.getByTestId('viewer-download-original').waitFor({ state: 'hidden' })
     await page.keyboard.press('Escape')
 
     await page.getByLabel('motion.jpg', { exact: true }).click()

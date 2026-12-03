@@ -18,6 +18,7 @@ const kinds = [
   'regroup_people',
   'find_similar',
   'transcode_video',
+  'clean_video',
   'queue_transcodes',
   'backfill_motion',
   'backfill_video_hdr',

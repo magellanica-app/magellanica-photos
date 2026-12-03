@@ -151,6 +151,14 @@ func (l Layout) Copy(photoID int64) string {
 	return filepath.Join(l.Cache, "previews", fmt.Sprintf("%02x", photoID%256), fmt.Sprintf("%d-copy.mp4", photoID))
 }
 
+// Clean returns the path of the version without metadata of what an item
+// plays, repackaged from the same source as Copy without encoding. Public
+// links and users who are not the owner play it. MOV holds every codec the
+// library accepts.
+func (l Layout) Clean(photoID int64) string {
+	return filepath.Join(l.Cache, "previews", fmt.Sprintf("%02x", photoID%256), fmt.Sprintf("%d-clean.mov", photoID))
+}
+
 // IsVideo tells whether a MIME type of the library is a video.
 func IsVideo(mime string) bool {
 	return strings.HasPrefix(mime, "video/")

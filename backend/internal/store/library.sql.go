@@ -538,9 +538,10 @@ SET sha256 = $1,
     error = NULL,
     has_motion = false,
     video_copy = NULL,
+    clean_video = NULL,
     updated_at = now()
 WHERE id = $4 AND purged_at IS NULL
-RETURNING id, owner_id, sha256, mime, size, width, height, taken_at, exif, status, error, visibility, created_at, deleted_at, original_name, preview_format, sort_at, updated_at, purged_at, camera, lens, preview_version, duration, has_motion, content_identifier, video_copy, imported_latitude, imported_longitude, description, hdr, has_raw, latitude, longitude, source_path, phash, rotation, preview_rotation
+RETURNING id, owner_id, sha256, mime, size, width, height, taken_at, exif, status, error, visibility, created_at, deleted_at, original_name, preview_format, sort_at, updated_at, purged_at, camera, lens, preview_version, duration, has_motion, content_identifier, video_copy, imported_latitude, imported_longitude, description, hdr, has_raw, latitude, longitude, source_path, phash, rotation, preview_rotation, clean_video, clean_size, clean_used_at
 `
 
 type ReplacePhotoFileParams struct {
@@ -599,6 +600,9 @@ func (q *Queries) ReplacePhotoFile(ctx context.Context, arg ReplacePhotoFilePara
 		&i.Phash,
 		&i.Rotation,
 		&i.PreviewRotation,
+		&i.CleanVideo,
+		&i.CleanSize,
+		&i.CleanUsedAt,
 	)
 	return i, err
 }

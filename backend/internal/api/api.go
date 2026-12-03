@@ -86,6 +86,9 @@ func NewHandler(deps Deps) http.Handler {
 	}
 	if deps.Transcode == nil {
 		deps.Transcode = &transcode.Service{Queries: deps.Queries, Layout: deps.Layout}
+		if deps.Ingest != nil {
+			deps.Transcode.Jobs = deps.Ingest.Jobs
+		}
 	}
 	s := &server{Deps: deps, logins: auth.NewLimiter(), codes: auth.NewLimiter(), linkTries: auth.NewLimiter(), pairTries: auth.NewLimiter()}
 	// Without SESSION_SECRET the key is made at start, so visitors give a link's password again after a restart.
@@ -182,6 +185,7 @@ func NewHandler(deps Deps) http.Handler {
 	mux.HandleFunc("GET /api/v1/photos/{id}/sharing", s.authenticated(s.getPhotoSharing))
 	mux.HandleFunc("GET /api/v1/photos/{id}/previews/{kind}", s.deviceOrSession(s.getPreview))
 	mux.HandleFunc("GET /api/v1/photos/{id}/original", s.deviceOrSession(s.getOriginal))
+	mux.HandleFunc("GET /api/v1/photos/{id}/download", s.deviceOrSession(s.getDownload))
 	mux.HandleFunc("GET /api/v1/photos/{id}/video", s.deviceOrSession(s.getVideo))
 	mux.HandleFunc("GET /api/v1/photos/{id}/motion", s.deviceOrSession(s.getMotion))
 	mux.HandleFunc("GET /api/v1/photos/{id}/copy", s.deviceOrSession(s.getVideoCopy))
@@ -305,6 +309,14 @@ func internalError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	slog.Error("request failed", "method", r.Method, "path", r.URL.Path, "error", err)
 	writeError(w, http.StatusInternalServerError, "internal error")
+}
+
+// internalErrorLogged logs a failure that can no longer be answered, as the response has started.
+func internalErrorLogged(r *http.Request, err error) {
+	if errors.Is(err, context.Canceled) {
+		return
+	}
+	slog.Error("request failed after the response started", "method", r.Method, "path", r.URL.Path, "error", err)
 }
 
 func readJSON(w http.ResponseWriter, r *http.Request, into any) bool {

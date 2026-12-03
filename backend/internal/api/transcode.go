@@ -39,13 +39,22 @@ func (s *server) requestVideoCopy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	queued := false
+	// Others than the owner play the version without metadata until a copy is ready.
+	if playsVideo(photo) && !ownsPhoto(r, photo) && !transcode.SharedReady(photo.VideoCopy, photo.CleanVideo) &&
+		(photo.CleanVideo == nil || *photo.CleanVideo == transcode.CleanNoSpace) {
+		if err := s.Transcode.RequestClean(r.Context(), photo); err != nil {
+			internalError(w, r, err)
+			return
+		}
+		queued = true
+	}
 	if playsVideo(photo) && photo.VideoCopy == nil {
-		var err error
-		queued, err = s.Transcode.Request(r.Context(), photo.ID)
+		copyQueued, err := s.Transcode.Request(r.Context(), photo.ID)
 		if err != nil {
 			internalError(w, r, err)
 			return
 		}
+		queued = queued || copyQueued
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"queued": queued})
 }
