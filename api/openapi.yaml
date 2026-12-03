@@ -2,6 +2,10 @@ openapi: 3.1.0
 info:
   title: Magellanica Photos API
   version: 0.4.0
+  description: >-
+    A request that changes data and that a browser sends from another origin answers 403; clients
+    that are no browser send no `Origin` and are not affected. A JSON request body must be sent as
+    `application/json`, or the request answers 415.
 servers:
   - url: /api/v1
 paths:

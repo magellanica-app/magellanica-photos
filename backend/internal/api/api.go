@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"mime"
 	"net/http"
 	"strconv"
 	"strings"
@@ -255,7 +256,7 @@ func NewHandler(deps Deps) http.Handler {
 		mux.Handle("/webdav/", deps.WebDAV)
 	}
 	mux.Handle("/", deps.Static)
-	return logRequests(mux)
+	return logRequests(refuseCrossOrigin(mux))
 }
 
 func (s *server) health(w http.ResponseWriter, r *http.Request) {
@@ -319,7 +320,13 @@ func internalErrorLogged(r *http.Request, err error) {
 	slog.Error("request failed after the response started", "method", r.Method, "path", r.URL.Path, "error", err)
 }
 
+// readJSON reads a request body that says it is JSON. An HTML form cannot say so, which keeps
+// another site's form from passing as a request of the application.
 func readJSON(w http.ResponseWriter, r *http.Request, into any) bool {
+	if kind, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || kind != "application/json" {
+		writeError(w, http.StatusUnsupportedMediaType, "send the request body as application/json")
+		return false
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	if err := json.NewDecoder(r.Body).Decode(into); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")

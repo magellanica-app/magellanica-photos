@@ -374,6 +374,8 @@ A build for an architecture other than the machine's own, such as `linux/amd64` 
 
 Caddy runs on the host network, and the application listens only on `127.0.0.1:10303` for it. This lets the NAS have several addresses, such as one at home and one in a VPN: a client that connects by IP address sends no server name, and Caddy then picks the certificate by the address the connection came to, which it cannot see from a Docker network.
 
+The application refuses a request that changes data and comes from another origin. Where browsers reach it over plain HTTP through a reverse proxy of your own, the proxy must pass the request's `Host` header on (nginx needs `proxy_set_header Host $http_host;`): such a browser tells the origin only in `Origin`, which has to match `Host`, or every sign-in answers "requests from other sites are refused". Caddy passes it on, and over HTTPS browsers say the origin in a way that needs no `Host`.
+
 This file uses Compose `configs` with `content`, which needs Docker Compose 2.23 or later.
 
 It uses the image that CI publishes to `ghcr.io/magellanica-app/magellanica-photos`, for `linux/amd64` and `linux/arm64`; Docker picks the one for the NAS. The `arm64` image has not been tried on an ARM NAS yet. The tags are:
