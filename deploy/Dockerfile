@@ -12,7 +12,8 @@ RUN pnpm build
 # and MOV, decoding a frame, tone mapping HDR with zscale and writing a PNG,
 # and repackaging a video into MOV without its metadata.
 # Debian's ffmpeg package would add about 360 MB of libraries the
-# application never loads. Debian's fixes never reach this build, so the
+# application never loads. ffmpeg and ffprobe share the libraries in
+# /opt/ffmpeg/lib instead of carrying a copy each. Debian's fixes never reach this build, so the
 # version follows ffmpeg's own releases: change it with the checksum, and look at
 # https://ffmpeg.org/security.html for the branch.
 FROM debian:trixie-slim AS ffmpeg-source
@@ -24,11 +25,15 @@ RUN apt-get update \
         libdav1d-dev libzimg-dev zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
+# Run after make install: what only a build against the libraries needs.
+ENV FFMPEG_TRIM="rm -r /opt/ffmpeg/include /opt/ffmpeg/share /opt/ffmpeg/lib/pkgconfig"
 RUN curl -fsSLo ffmpeg.tar.xz "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz" \
     && echo "${FFMPEG_SHA256}  ffmpeg.tar.xz" | sha256sum -c - \
     && tar -xJf ffmpeg.tar.xz --strip-components=1 \
     && rm ffmpeg.tar.xz
 ENV FFMPEG_OPTIONS="--prefix=/opt/ffmpeg \
+    --enable-shared --disable-static \
+    --extra-ldexeflags=-Wl,--enable-new-dtags,-rpath,/opt/ffmpeg/lib \
     --disable-everything --disable-autodetect --disable-doc --disable-debug \
     --disable-ffplay --disable-avdevice --disable-network \
     --enable-zlib --enable-libzimg --enable-libdav1d \
@@ -41,7 +46,8 @@ ENV FFMPEG_OPTIONS="--prefix=/opt/ffmpeg \
     --enable-muxer=image2,mov"
 
 FROM ffmpeg-source AS ffmpeg
-RUN ./configure $FFMPEG_OPTIONS && make -j"$(nproc)" && make install
+RUN ./configure $FFMPEG_OPTIONS && make -j"$(nproc)" && make install \
+    && $FFMPEG_TRIM && rm /opt/ffmpeg/lib/*.so
 
 # The same build for the transcoder on Intel graphics, with what the copies of
 # videos need:
@@ -60,7 +66,8 @@ RUN ./configure $FFMPEG_OPTIONS \
         --enable-muxer=mp4 \
     && grep -q '^#define HAVE_VAAPI_DRM 1' config.h \
     && grep -q '^#define HAVE_OPENCL_VAAPI_INTEL_MEDIA 1' config.h \
-    && make -j"$(nproc)" && make install
+    && make -j"$(nproc)" && make install \
+    && $FFMPEG_TRIM && rm /opt/ffmpeg/lib/*.so
 
 # The same build for the transcoder on AMD graphics, without OpenCL: decoding, scaling and H.264
 # encoding through VAAPI, AAC sound and the MP4 muxer. It makes no copies of
@@ -77,7 +84,8 @@ RUN ./configure $FFMPEG_OPTIONS \
         --enable-encoder=h264_vaapi,aac \
         --enable-muxer=mp4 \
     && grep -q '^#define HAVE_VAAPI_DRM 1' config.h \
-    && make -j"$(nproc)" && make install
+    && make -j"$(nproc)" && make install \
+    && $FFMPEG_TRIM && rm /opt/ffmpeg/lib/*.so
 
 # Backport Debian's LibRaw to trixie for current camera support. Verify the
 # descriptor and let dpkg-source verify the source archives it lists.
@@ -110,6 +118,7 @@ RUN --mount=type=bind,from=libraw,source=/out,target=/tmp/libraw \
         libvips-dev libheif-plugin-libde265 libimage-exiftool-perl libdav1d7 libzimg2 \
         /tmp/libraw/libraw25_*.deb /tmp/libraw/libraw-dev_*.deb \
     && rm -rf /var/lib/apt/lists/*
+COPY --from=ffmpeg /opt/ffmpeg/lib /opt/ffmpeg/lib
 COPY --from=ffmpeg /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg/bin/ffprobe /usr/local/bin/
 WORKDIR /src/backend
 COPY backend/go.mod backend/go.sum ./
@@ -123,7 +132,11 @@ FROM backend AS test
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends libva2 libva-drm2 ocl-icd-libopencl1 \
     && rm -rf /var/lib/apt/lists/*
-COPY --from=ffmpeg-intel /opt/ffmpeg/bin/ffmpeg /usr/local/bin/ffmpeg-intel
+# Its libraries stay apart from those of the application's build.
+COPY --from=ffmpeg-intel /opt/ffmpeg/lib /opt/ffmpeg-intel/lib
+COPY --from=ffmpeg-intel /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg-intel/bin/ffmpeg
+RUN printf '#!/bin/sh\nLD_LIBRARY_PATH=/opt/ffmpeg-intel/lib exec /opt/ffmpeg-intel/bin/ffmpeg "$@"\n' > /usr/local/bin/ffmpeg-intel \
+    && chmod +x /usr/local/bin/ffmpeg-intel
 CMD ["sh", "-c", "go vet ./... && go test ./..."]
 
 # Regenerates the fixtures of internal/media. Making the sample videos needs
@@ -205,6 +218,7 @@ RUN sed -i 's/^Components: main$/Components: main non-free/' /etc/apt/sources.li
         intel-media-va-driver-non-free ocl-icd-libopencl1 ./*.deb \
     && apt-get purge --yes --auto-remove curl \
     && cd / && rm -rf /tmp/intel /var/lib/apt/lists/*
+COPY --from=ffmpeg-intel /opt/ffmpeg/lib /opt/ffmpeg/lib
 COPY --from=ffmpeg-intel /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg/bin/ffprobe /usr/local/bin/
 ENV LIBVA_DRIVER_NAME=iHD
 USER 1000:1000
@@ -216,11 +230,13 @@ FROM transcoder AS transcoder-amd
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends mesa-va-drivers \
     && rm -rf /var/lib/apt/lists/*
+COPY --from=ffmpeg-amd /opt/ffmpeg/lib /opt/ffmpeg/lib
 COPY --from=ffmpeg-amd /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg/bin/ffprobe /usr/local/bin/
 ENV LIBVA_DRIVER_NAME=radeonsi
 USER 1000:1000
 
 # The default image, for every platform.
 FROM runtime
+COPY --from=ffmpeg /opt/ffmpeg/lib /opt/ffmpeg/lib
 COPY --from=ffmpeg /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg/bin/ffprobe /usr/local/bin/
 USER 1000:1000
