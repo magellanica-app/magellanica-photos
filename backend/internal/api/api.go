@@ -24,6 +24,7 @@ import (
 	"github.com/magellanica-app/magellanica-photos/backend/internal/jobs"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/library"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ml"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/parse"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/scan"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
@@ -47,6 +48,8 @@ type Deps struct {
 	Scan    *scan.Service
 	Library *library.Service
 	Layout  storage.Layout
+	// Parser reads pictures and videos.
+	Parser parse.Parser
 	// ML embeds search texts. Its monitor tells whether the service is up.
 	ML *ml.Service
 	// Transcode makes H.264 copies of videos, where the graphics allow.
@@ -92,7 +95,7 @@ func NewHandler(deps Deps) http.Handler {
 		deps.ML = &ml.Service{Monitor: ml.NewMonitor(nil, "")}
 	}
 	if deps.Transcode == nil {
-		deps.Transcode = &transcode.Service{Queries: deps.Queries, Layout: deps.Layout}
+		deps.Transcode = &transcode.Service{Queries: deps.Queries, Layout: deps.Layout, Parser: deps.Parser}
 		if deps.Ingest != nil {
 			deps.Transcode.Jobs = deps.Ingest.Jobs
 		}

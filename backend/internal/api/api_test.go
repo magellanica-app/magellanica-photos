@@ -22,6 +22,7 @@ import (
 	"github.com/magellanica-app/magellanica-photos/backend/internal/auth"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ingest"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/jobs"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/parse"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/scan"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
@@ -103,6 +104,7 @@ func setupWith(t *testing.T, change func(*Deps)) *env {
 		Ingest:  ingester,
 		Scan:    &scan.Service{Ingest: ingester, Dir: importDir},
 		Layout:  layout,
+		Parser:  &parse.Local{},
 		Static:  http.NotFoundHandler(),
 	}
 	if change != nil {

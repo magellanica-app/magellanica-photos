@@ -49,6 +49,7 @@ func TestVideoSettingsShowHardware(t *testing.T) {
 		d.Transcode = &transcode.Service{
 			Queries: d.Queries,
 			Layout:  d.Layout,
+			Parser:  d.Parser,
 			Backend: graphics{vaapi.Hardware{Device: "/dev/dri/renderD128", Driver: "Intel iHD driver 25.4.6", LowPower: true, Vendor: vaapi.VendorIntel}},
 		}
 		d.Transcode.Check(context.Background())

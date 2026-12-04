@@ -18,6 +18,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/magellanica-app/magellanica-photos/backend/internal/media"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/parse"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/transcoder"
@@ -75,7 +76,9 @@ type Service struct {
 	Backend Backend
 	// Jobs queues the copies. It is set once the job client exists.
 	Jobs *river.Client[pgx.Tx]
-	// Probe defaults to media.ProbeVideo.
+	// Parser reads the files.
+	Parser parse.Parser
+	// Probe defaults to that of Parser.
 	Probe Prober
 	// CleanMax bounds the space the versions without metadata take in the cache, and CleanMinFree is
 	// the free space they leave there; zero means DefaultCleanMax and DefaultCleanMinFree. FreeSpace
@@ -443,7 +446,7 @@ func MotionSource(ctx context.Context, queries *store.Queries, layout storage.La
 func (s *Service) makeCopy(ctx context.Context, photoID int64, source string) (string, error) {
 	probe := s.Probe
 	if probe == nil {
-		probe = media.ProbeVideo
+		probe = s.Parser.ProbeVideo
 	}
 	video, err := probe(ctx, source)
 	if err != nil {

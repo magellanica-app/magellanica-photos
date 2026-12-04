@@ -241,8 +241,8 @@ func encode(image *vips.ImageRef, settings Settings) (Preview, error) {
 }
 
 // FaceThumbnail renders the normalized face rectangle from an oriented viewer preview.
-func FaceThumbnail(path string, box []float32) ([]byte, error) {
-	image, err := vips.NewImageFromFile(path)
+func FaceThumbnail(viewer []byte, box []float32) ([]byte, error) {
+	image, err := vips.NewImageFromBuffer(viewer)
 	if err != nil {
 		return nil, err
 	}

@@ -19,6 +19,7 @@ import (
 	"github.com/magellanica-app/magellanica-photos/backend/internal/jobs"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/media"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/metadata"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/parse"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/testdb"
@@ -122,9 +123,9 @@ func setup(t *testing.T, mode string, hardware bool) env {
 	t.Cleanup(func() { reader.Close() })
 
 	f := &fake{down: !hardware}
-	service := &transcode.Service{Queries: queries, Layout: layout, Backend: f, Probe: probeAsHEVC}
+	service := &transcode.Service{Queries: queries, Layout: layout, Backend: f, Probe: probeAsHEVC, Parser: &parse.Local{Metadata: reader}}
 	client, err := jobs.NewClient(pool, jobs.Config{
-		Layout: layout, Metadata: reader, Workers: 2,
+		Layout: layout, Parser: &parse.Local{Metadata: reader}, Workers: 2,
 		Register:  service.Register,
 		Queues:    map[string]river.QueueConfig{transcode.Queue: {MaxWorkers: 1}, transcode.CleanQueue: {MaxWorkers: 1}},
 		Processed: service.Processed,

@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/magellanica-app/magellanica-photos/backend/internal/media"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/transcode"
@@ -149,7 +148,7 @@ func (s *server) downloadClean(w http.ResponseWriter, r *http.Request, photo sto
 		return
 	}
 	out := &startedWriter{ResponseWriter: w}
-	if err := media.RemuxTo(r.Context(), source, out); err != nil && !out.started {
+	if err := s.Parser.RemuxTo(r.Context(), source, out); err != nil && !out.started {
 		w.Header().Del("Content-Disposition")
 		internalError(w, r, err)
 	} else if err != nil {

@@ -12,7 +12,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
-	"github.com/magellanica-app/magellanica-photos/backend/internal/media"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 )
@@ -134,7 +133,7 @@ func (w *cleanWorker) Work(ctx context.Context, job *river.Job[CleanArgs]) error
 	}
 	if err == nil && state == CleanReady {
 		out := s.Layout.Clean(photo.ID)
-		if err = media.Remux(ctx, source, out); err == nil {
+		if err = s.Parser.Remux(ctx, source, out); err == nil {
 			var info os.FileInfo
 			if info, err = os.Stat(out); err == nil {
 				n := info.Size()

@@ -25,9 +25,8 @@ import (
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ingest"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/jobs"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/library"
-	"github.com/magellanica-app/magellanica-photos/backend/internal/media"
-	"github.com/magellanica-app/magellanica-photos/backend/internal/metadata"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ml"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/parse"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/scan"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/similar"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
@@ -150,28 +149,13 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 		return err
 	}
 
-	// Set before libvips starts, which reads it.
-	if os.Getenv("TMPDIR") == "" {
-		if err := os.Setenv("TMPDIR", layout.ScratchDir()); err != nil {
-			return err
-		}
-	}
-	media.SetMaxMegapixels(cfg.MaxMegapixels)
-	if err := media.Startup(); err != nil {
-		return fmt.Errorf("start libvips: %w", err)
-	}
-	defer media.Shutdown()
-	if err := media.CheckVideoTools(); err != nil {
-		slog.Warn("videos cannot be processed until ffmpeg is installed", "error", err)
-	}
-
-	reader, err := metadata.NewReader()
+	parser, err := parse.NewLocal(parse.Options{ScratchDir: layout.ScratchDir(), MaxMegapixels: cfg.MaxMegapixels})
 	if err != nil {
 		return err
 	}
-	defer reader.Close()
+	defer parser.Close()
 
-	copies := &transcode.Service{Queries: store.New(pool), Layout: layout, CleanMax: cfg.CleanCacheMax, CleanMinFree: cfg.CleanMinFree}
+	copies := &transcode.Service{Queries: store.New(pool), Layout: layout, CleanMax: cfg.CleanCacheMax, CleanMinFree: cfg.CleanMinFree, Parser: parser}
 	if cfg.TranscoderURL != "" {
 		copies.Backend = transcoder.NewClient(cfg.TranscoderURL, cfg.TranscoderToken)
 	}
@@ -190,11 +174,11 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 		Layout:  layout,
 		Queries: store.New(pool),
 	}
-	similarity := &similar.Service{Model: cfg.MLModel, Layout: layout, Pool: pool}
+	similarity := &similar.Service{Model: cfg.MLModel, Layout: layout, Pool: pool, Parser: parser}
 	jobClient, err := jobs.NewClient(pool, jobs.Config{
-		Layout:   layout,
-		Metadata: reader,
-		Workers:  cfg.Workers,
+		Layout:  layout,
+		Parser:  parser,
+		Workers: cfg.Workers,
 		Register: func(workers *river.Workers) {
 			scanner.Register(workers)
 			libraries.Register(workers)
@@ -273,6 +257,7 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 		Scan:                     scanner,
 		Library:                  libraries,
 		Layout:                   layout,
+		Parser:                   parser,
 		ML:                       embedder,
 		Transcode:                copies,
 		CookieSecure:             cfg.CookieSecure,

@@ -164,20 +164,20 @@ func (s *server) rotateOne(ctx context.Context, tx pgx.Tx, id int64, degrees int
 				GridEdge:    int(stored.GridEdge),
 				ViewerEdge:  int(stored.ViewerEdge),
 			}
-			previews, err := media.RotatePreviews(data, delta, settings)
+			rotated, err := s.Parser.RotatePreviews(ctx, data, delta, settings)
 			if err != nil {
 				// The render from the original that follows makes it turned.
 				slog.Warn("turn preview", "photo", id, "error", err)
 				break
 			}
-			if err := storage.WriteFileAtomic(viewerPath, previews.Viewer.Data); err != nil {
+			if err := storage.WriteFileAtomic(viewerPath, rotated.Previews.Viewer.Data); err != nil {
 				return err
 			}
-			if err := storage.WriteFileAtomic(s.Layout.Preview(id, storage.PreviewGrid, *format), previews.Grid.Data); err != nil {
+			if err := storage.WriteFileAtomic(s.Layout.Preview(id, storage.PreviewGrid, *format), rotated.Previews.Grid.Data); err != nil {
 				return err
 			}
-			if hash, err := media.Hash(previews.Viewer.Data); err == nil {
-				v := int64(hash)
+			if rotated.HashErr == nil {
+				v := int64(rotated.Hash)
 				phash = &v
 			}
 			turned = true

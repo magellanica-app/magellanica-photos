@@ -19,8 +19,8 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
-	"github.com/magellanica-app/magellanica-photos/backend/internal/media"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ml"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/parse"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 )
@@ -80,6 +80,8 @@ type Service struct {
 	Model  string
 	Layout storage.Layout
 	Pool   *pgxpool.Pool
+	// Parser reads the previews.
+	Parser parse.Parser
 }
 
 // FindSimilarArgs queues a run over the photos that have not been looked at.
@@ -158,7 +160,7 @@ func (s *Service) hashPending(ctx context.Context, deadline time.Time) error {
 				slog.Debug("hash photo: read preview", "photo", row.ID, "error", err)
 				continue
 			}
-			hash, err := media.Hash(data)
+			hash, err := s.Parser.Hash(ctx, data)
 			if err != nil {
 				slog.Debug("hash photo", "photo", row.ID, "error", err)
 				continue

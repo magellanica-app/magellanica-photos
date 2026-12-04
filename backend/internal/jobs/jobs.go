@@ -19,6 +19,7 @@ import (
 
 	"github.com/magellanica-app/magellanica-photos/backend/internal/media"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/metadata"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/parse"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 )
@@ -53,10 +54,10 @@ func (ProcessPhotoArgs) InsertOpts() river.InsertOpts {
 
 type processPhotoWorker struct {
 	river.WorkerDefaults[ProcessPhotoArgs]
-	pool     *pgxpool.Pool
-	queries  *store.Queries
-	layout   storage.Layout
-	metadata *metadata.Reader
+	pool    *pgxpool.Pool
+	queries *store.Queries
+	layout  storage.Layout
+	parser  parse.Parser
 	// processed is Config.Processed.
 	processed func(ctx context.Context, photoID int64, video, motion bool)
 }
@@ -112,13 +113,6 @@ func (w *processPhotoWorker) process(ctx context.Context, photo store.Photo, rep
 	}
 	video := storage.IsVideo(photo.Mime)
 
-	meta, err := w.metadata.Read(path, video)
-	if err != nil {
-		// The photo is still usable without its tags.
-		slog.Warn("read metadata", "photo", photo.ID, "error", err)
-		meta = metadata.Metadata{}
-	}
-
 	stored, err := w.queries.GetPreviewSettings(ctx)
 	if err != nil {
 		return fmt.Errorf("load preview settings: %w", err)
@@ -136,34 +130,38 @@ func (w *processPhotoWorker) process(ctx context.Context, photo store.Photo, rep
 		settings.Rotation = int(photo.Rotation)
 	}
 
-	var (
-		previews      media.Previews
-		width, height int
-		duration      *float64
-		hdr           *bool
-		hasMotion     bool
-	)
-	if video {
-		var probed media.Video
-		previews, width, height, probed, err = renderVideo(ctx, path, settings)
-		if err != nil {
+	read, err := w.parser.Original(ctx, parse.Task{Path: path, Mime: photo.Mime, Settings: settings})
+	if read.MetadataErr != nil {
+		// The photo is still usable without its tags.
+		slog.Warn("read metadata", "photo", photo.ID, "error", read.MetadataErr)
+	}
+	if err != nil {
+		// A missing tool or a cancelled job is worth a retry; anything else means the file
+		// cannot be read.
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if parse.Unavailable(err) {
 			return err
 		}
-		if probed.Duration > 0 {
-			duration = &probed.Duration
+		return &unreadableError{err}
+	}
+	meta, previews, width, height := read.Metadata, read.Previews, read.Width, read.Height
+
+	var (
+		duration  *float64
+		hdr       *bool
+		hasMotion bool
+	)
+	if video {
+		if read.Video.Duration > 0 {
+			duration = &read.Video.Duration
 		}
-		hdr = &probed.HDR
+		hdr = &read.Video.HDR
 	} else {
-		previews, width, height, err = media.RenderPhoto(ctx, path, photo.Mime, settings)
-		if err != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			return &unreadableError{err}
-		}
 		width, height = media.RotatedSize(width, height, settings.Rotation)
-		if !storage.IsRAW(photo.Mime) {
-			hasMotion = w.extractMotion(ctx, photo.ID, path, meta.MotionTag)
+		if read.Motion != nil || read.MotionErr != nil {
+			hasMotion = w.saveMotion(photo.ID, read.Motion, read.MotionErr)
 		}
 	}
 
@@ -221,10 +219,10 @@ func (w *processPhotoWorker) process(ctx context.Context, photo store.Photo, rep
 	// The hash lets the search for similar photos tell a copy from another shot.
 	// A photo without one is hashed later by that search.
 	if !video {
-		if hash, err := media.Hash(previews.Viewer.Data); err != nil {
-			slog.Warn("hash photo", "photo", photo.ID, "error", err)
+		if read.HashErr != nil {
+			slog.Warn("hash photo", "photo", photo.ID, "error", read.HashErr)
 		} else {
-			stored := int64(hash)
+			stored := int64(read.Hash)
 			if err := w.queries.SavePerceptualHash(ctx, store.SavePerceptualHashParams{ID: photo.ID, Phash: &stored}); err != nil {
 				slog.Warn("save photo hash", "photo", photo.ID, "error", err)
 			}
@@ -371,35 +369,18 @@ func linkRAWVersions(ctx context.Context, pool *pgxpool.Pool, ownerID *int64, id
 	return linked, nil
 }
 
-// renderVideo makes the previews of a video from its poster frame. A missing
-// ffmpeg or a cancelled job is worth a retry; anything else means the file
-// cannot be read.
-func renderVideo(ctx context.Context, path string, settings media.Settings) (media.Previews, int, int, media.Video, error) {
-	unreadable := func(err error) error {
-		if media.ToolMissing(err) || ctx.Err() != nil {
-			return err
-		}
-		return &unreadableError{err}
-	}
-	video, err := media.ProbeVideo(ctx, path)
-	if err != nil {
-		return media.Previews{}, 0, 0, media.Video{}, unreadable(err)
-	}
-	previews, width, height, err := media.RenderVideo(ctx, path, video, settings)
-	if err != nil {
-		return media.Previews{}, 0, 0, media.Video{}, unreadable(err)
-	}
-	return previews, width, height, video, nil
-}
-
-// extractMotion keeps the video of a motion photo next to its previews and
-// tells whether there is one. The photo is still usable without it, so a
-// failure only leaves the motion out.
+// extractMotion keeps the video of the motion photo at path, if its tag names one.
 func (w *processPhotoWorker) extractMotion(ctx context.Context, photoID int64, path, tag string) bool {
 	if tag == "" {
 		return false
 	}
-	data, err := metadata.ExtractMotion(ctx, path, tag)
+	data, err := w.parser.ExtractMotion(ctx, path, tag)
+	return w.saveMotion(photoID, data, err)
+}
+
+// saveMotion keeps the video of a motion photo next to its previews and tells whether there is
+// one. The photo is still usable without it, so a failure only leaves the motion out.
+func (w *processPhotoWorker) saveMotion(photoID int64, data []byte, err error) bool {
 	if err == nil {
 		err = storage.WriteFileAtomic(w.layout.Motion(photoID), data)
 	}
@@ -453,6 +434,7 @@ type renderGridWorker struct {
 	river.WorkerDefaults[RenderGridArgs]
 	queries *store.Queries
 	layout  storage.Layout
+	parser  parse.Parser
 }
 
 func (w *renderGridWorker) Work(ctx context.Context, job *river.Job[RenderGridArgs]) error {
@@ -478,7 +460,7 @@ func (w *renderGridWorker) Work(ctx context.Context, job *river.Job[RenderGridAr
 	}
 	// The photo keeps the format of its viewer preview, which the database
 	// records for both previews.
-	grid, err := media.RenderGrid(viewer, media.Settings{
+	grid, err := w.parser.RenderGrid(ctx, viewer, media.Settings{
 		Format:      media.Format(format),
 		WebPQuality: int(settings.WebpQuality),
 		WebPEffort:  int(settings.WebpEffort),
@@ -670,6 +652,7 @@ type backfillVideoHDRWorker struct {
 	river.WorkerDefaults[BackfillVideoHDRArgs]
 	queries *store.Queries
 	layout  storage.Layout
+	parser  parse.Parser
 }
 
 // Timeout leaves room for a library with many videos; ffprobe reads only the
@@ -694,9 +677,9 @@ func (w *backfillVideoHDRWorker) Work(ctx context.Context, _ *river.Job[Backfill
 			if w.layout.Unavailable(v.SourcePath, path) {
 				continue
 			}
-			video, err := media.ProbeVideo(ctx, path)
+			video, err := w.parser.ProbeVideo(ctx, path)
 			if err != nil {
-				if media.ToolMissing(err) || ctx.Err() != nil {
+				if parse.Unavailable(err) || ctx.Err() != nil {
 					return err
 				}
 				slog.Warn("probe video", "photo", v.ID, "error", err)
@@ -785,9 +768,10 @@ func removeOldFiles(dir string, before time.Time) error {
 
 // Config configures the job client.
 type Config struct {
-	Layout   storage.Layout
-	Metadata *metadata.Reader
-	Workers  int
+	Layout storage.Layout
+	// Parser reads the files.
+	Parser  parse.Parser
+	Workers int
 	// Register adds workers that live in packages depending on this one.
 	Register func(*river.Workers)
 	// PeriodicJobs are started besides the cleanup.
@@ -808,14 +792,14 @@ func NewClient(pool *pgxpool.Pool, cfg Config) (*river.Client[pgx.Tx], error) {
 	queries := store.New(pool)
 
 	workers := river.NewWorkers()
-	process := &processPhotoWorker{pool: pool, queries: queries, layout: cfg.Layout, metadata: cfg.Metadata, processed: cfg.Processed}
+	process := &processPhotoWorker{pool: pool, queries: queries, layout: cfg.Layout, parser: cfg.Parser, processed: cfg.Processed}
 	river.AddWorker(workers, process)
 	river.AddWorker(workers, &renderPreviewsWorker{process: process})
-	river.AddWorker(workers, &renderGridWorker{queries: queries, layout: cfg.Layout})
+	river.AddWorker(workers, &renderGridWorker{queries: queries, layout: cfg.Layout, parser: cfg.Parser})
 	river.AddWorker(workers, &cleanupWorker{queries: queries, layout: cfg.Layout})
 	river.AddWorker(workers, &backfillMotionWorker{process: process})
 	river.AddWorker(workers, &pairLivePhotosWorker{pool: pool})
-	river.AddWorker(workers, &backfillVideoHDRWorker{queries: queries, layout: cfg.Layout})
+	river.AddWorker(workers, &backfillVideoHDRWorker{queries: queries, layout: cfg.Layout, parser: cfg.Parser})
 	if cfg.Register != nil {
 		cfg.Register(workers)
 	}

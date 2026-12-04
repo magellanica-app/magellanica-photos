@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/magellanica-app/magellanica-photos/backend/internal/media"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/parse"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/testdb"
@@ -93,7 +94,7 @@ func setup(t *testing.T) env {
 	if err := layout.Ensure(); err != nil {
 		t.Fatal(err)
 	}
-	return env{pool: pool, queries: store.New(pool), service: &Service{Model: testModel, Layout: layout, Pool: pool}}
+	return env{pool: pool, queries: store.New(pool), service: &Service{Model: testModel, Layout: layout, Pool: pool, Parser: &parse.Local{}}}
 }
 
 func (e env) user(t *testing.T, login string) int64 {

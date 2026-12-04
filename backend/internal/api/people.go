@@ -5,12 +5,12 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/magellanica-app/magellanica-photos/backend/internal/media"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ml"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
 )
@@ -247,7 +247,12 @@ func (s *server) faceThumbnail(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
-	data, err := media.FaceThumbnail(s.Layout.Preview(photo, storage.PreviewViewer, format), box)
+	viewer, err := os.ReadFile(s.Layout.Preview(photo, storage.PreviewViewer, format))
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	data, err := s.Parser.FaceThumbnail(r.Context(), viewer, box)
 	if err != nil {
 		internalError(w, r, err)
 		return

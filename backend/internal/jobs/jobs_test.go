@@ -15,6 +15,7 @@ import (
 	"github.com/magellanica-app/magellanica-photos/backend/internal/jobs"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/media"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/metadata"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/parse"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/testdb"
@@ -50,7 +51,7 @@ func setup(t *testing.T) env {
 	}
 	t.Cleanup(func() { reader.Close() })
 
-	client, err := jobs.NewClient(pool, jobs.Config{Layout: layout, Metadata: reader, Workers: 2})
+	client, err := jobs.NewClient(pool, jobs.Config{Layout: layout, Parser: &parse.Local{Metadata: reader}, Workers: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
