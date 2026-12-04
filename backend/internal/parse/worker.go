@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -28,8 +27,6 @@ type Replica struct {
 	Token  string
 	// Scratch is where each process gets a folder for temporary files.
 	Scratch string
-	// MaxMegapixels is the largest picture that is decoded.
-	MaxMegapixels int
 	// Command starts a process that calls ServeTask.
 	Command func() *exec.Cmd
 	// Clean ends what a task has left behind, after its process: see Sandbox.
@@ -118,7 +115,7 @@ func (r *Replica) start(ctx context.Context) (*child, error) {
 	// Nothing of the replica's environment, so not the token. No home, where a tool would read
 	// settings that an earlier task could have written.
 	cmd.Env = append(cmd.Env, "PATH="+os.Getenv("PATH"), "HOME=/nonexistent", "TMPDIR="+scratch,
-		"MAX_MEGAPIXELS="+strconv.Itoa(r.MaxMegapixels), "MALLOC_ARENA_MAX=2")
+		"MALLOC_ARENA_MAX=2")
 	cmd.ExtraFiles = []*os.File{theirs}
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -238,12 +235,9 @@ func ServeTask() error {
 	}
 	file.Close()
 	conn := generic.(*net.UnixConn)
-	megapixels, err := strconv.Atoi(os.Getenv("MAX_MEGAPIXELS"))
-	if err != nil {
-		return fmt.Errorf("MAX_MEGAPIXELS: %w", err)
-	}
 	scratch := os.Getenv("TMPDIR")
-	local, err := NewLocal(Options{ScratchDir: scratch, MaxMegapixels: megapixels})
+	// The limit comes with the task.
+	local, err := NewLocal(Options{ScratchDir: scratch, MaxMegapixels: 1})
 	if err != nil {
 		return err
 	}
@@ -261,6 +255,7 @@ func ServeTask() error {
 	if err := json.Unmarshal(task.header, &req); err != nil {
 		return err
 	}
+	media.SetMaxMegapixels(req.MaxMegapixels)
 	result, blobs := local.perform(context.Background(), req, task, scratch)
 	return send(conn, result, blobs, nil)
 }
@@ -329,6 +324,10 @@ func (l *Local) read(ctx context.Context, req request, in, out string, pipe *os.
 		result.MotionErr, result.Hash, result.HashErr = text(read.MotionErr), read.Hash, text(read.HashErr)
 		if err == nil {
 			keep(read.Previews)
+			if len(read.Motion)+len(read.Previews.Viewer.Data)+len(read.Previews.Grid.Data) > maxBlobs {
+				// The photo is kept without its motion rather than not at all.
+				read.Motion, result.MotionErr = nil, "the video of the motion photo is too large to pass on"
+			}
 			if read.Motion != nil {
 				result.HasMotion = true
 				blobs = append(blobs, read.Motion)

@@ -4,6 +4,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- A download of a video without its metadata that is not taken for two minutes ends, rather than keeping ffmpeg waiting.
 - libvips no longer offers the loaders its authors do not trust with files from anyone, such as ImageMagick's and those of PDF, SVG or JPEG XL, none of which reads a format the application accepts.
 - The published image installs its Debian packages afresh with every build, so Debian's fixes arrive with the next one rather than with the next base image. An update downloads about 60 MB more.
 - Pictures over `MAX_MEGAPIXELS`, a new setting of 250 by default, are no longer processed: the upload is kept and marked as failed, with the size in the reason. A larger picture already in the library fails when its previews are made again. The machine learning service takes JPEG, WebP and PNG pictures up to 20 megapixels and files up to 16 MiB, which covers the previews the application sends it.

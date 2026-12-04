@@ -79,7 +79,7 @@ func start(t *testing.T, replicas int, options parse.RemoteOptions) service {
 	var done sync.WaitGroup
 	for range replicas {
 		replica := &parse.Replica{
-			Socket: options.Socket, Token: testToken, Scratch: t.TempDir(), MaxMegapixels: 250,
+			Socket: options.Socket, Token: testToken, Scratch: t.TempDir(),
 			Command: func() *exec.Cmd {
 				cmd := exec.Command(os.Args[0])
 				// Collecting garbage all the time, as a large picture makes the process do, closes
@@ -272,8 +272,8 @@ func (w *slowWriter) Write(b []byte) (int, error) {
 	return 0, errors.New("the visitor left")
 }
 
-// A process that is killed, as for want of memory, is the fault of its file, a replica that is
-// stopped is not, and the next task has a new process.
+// A process that is killed, as for want of memory, and a replica that is stopped are told
+// apart, both are worth another try, and the next task has a new process.
 func TestRemoteLosesProcesses(t *testing.T) {
 	s := start(t, 1, parse.RemoteOptions{BackgroundWait: 10 * time.Second})
 	ctx := context.Background()
@@ -296,7 +296,7 @@ func TestRemoteLosesProcesses(t *testing.T) {
 	}()
 	time.Sleep(300 * time.Millisecond)
 	second.Process.Kill()
-	if err := <-failed; err == nil || parse.Unavailable(err) || !strings.Contains(err.Error(), "ended") {
+	if err := <-failed; err == nil || !parse.Unavailable(err) || errors.Is(err, parse.ErrLost) || !strings.Contains(err.Error(), "ended") {
 		t.Errorf("a killed process: %v", err)
 	}
 
@@ -330,5 +330,15 @@ func TestRemoteCancel(t *testing.T) {
 	}
 	if _, err := s.remote.ProbeVideo(context.Background(), filepath.Join(s.library, "video.mp4")); err != nil {
 		t.Error(err)
+	}
+}
+
+// The application's limit on pictures holds in the replicas, which have none of their own.
+func TestRemoteLimitsPictures(t *testing.T) {
+	s := start(t, 1, parse.RemoteOptions{MaxMegapixels: 1})
+	path := filepath.Join(s.library, "large.jpg")
+	_, err := s.remote.Original(context.Background(), parse.Task{Path: path, Mime: "image/jpeg", Settings: media.DefaultSettings()})
+	if err == nil || parse.Unavailable(err) || !strings.Contains(err.Error(), "megapixel") {
+		t.Errorf("a large picture: %v", err)
 	}
 }

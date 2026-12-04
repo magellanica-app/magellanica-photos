@@ -19,9 +19,12 @@ import (
 // The messages between the application, a replica and the process a replica starts for a task.
 // A message is one byte, with which open files travel, the lengths, a JSON header and blobs.
 const (
-	maxHeader = 16 << 20
+	// A replica that was taken over chooses what it answers, so a message may not cost the
+	// application more memory than it has: the tags of a file come through a buffer of 4 MiB,
+	// and in the samples of 2026-12-04 the video of a motion photo reached 4 MiB.
+	maxHeader = 6 << 20
 	// maxBlobs bounds all blobs of a message together: previews and the video of a motion photo.
-	maxBlobs     = 256 << 20
+	maxBlobs     = 96 << 20
 	maxBlobCount = 4
 	maxFiles     = 2
 )
@@ -49,9 +52,11 @@ type request struct {
 	Mime         string         `json:"mime,omitempty"`
 	Settings     media.Settings `json:"settings"`
 	EmbeddedOnly bool           `json:"embeddedOnly,omitempty"`
-	Tag          string         `json:"tag,omitempty"`
-	Degrees      int            `json:"degrees,omitempty"`
-	Box          []float32      `json:"box,omitempty"`
+	// MaxMegapixels is the application's limit, so that it is set in one place.
+	MaxMegapixels int       `json:"maxMegapixels"`
+	Tag           string    `json:"tag,omitempty"`
+	Degrees       int       `json:"degrees,omitempty"`
+	Box           []float32 `json:"box,omitempty"`
 }
 
 const (

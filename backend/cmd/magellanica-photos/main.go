@@ -304,6 +304,7 @@ func newParser(cfg config.Config, layout storage.Layout) (parse.Parser, func(), 
 			{Dir: layout.Cache, ReadOnly: cfg.CacheReadOnlyDir},
 			{Dir: layout.Folders, ReadOnly: layout.Folders},
 		},
+		MaxMegapixels:   cfg.MaxMegapixels,
 		RequireReadOnly: true,
 	})
 	if err != nil {
@@ -318,10 +319,6 @@ func serveMedia() error {
 	socket, token := os.Getenv("MEDIA_SOCKET"), os.Getenv("MEDIA_TOKEN")
 	if socket == "" || len(token) < 16 {
 		return errors.New("the media service needs MEDIA_SOCKET and MEDIA_TOKEN of at least 16 characters")
-	}
-	megapixels, err := config.MaxMegapixels()
-	if err != nil {
-		return err
 	}
 	scratch := os.Getenv("TMPDIR")
 	if scratch == "" {
@@ -338,7 +335,7 @@ func serveMedia() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	replica := &parse.Replica{
-		Socket: socket, Token: token, Scratch: scratch, MaxMegapixels: megapixels, Clean: clean,
+		Socket: socket, Token: token, Scratch: scratch, Clean: clean,
 		Command: func() *exec.Cmd { return exec.Command(self, "media-task") },
 	}
 	slog.Info("media service ready", "socket", socket)

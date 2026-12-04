@@ -175,7 +175,7 @@ type startedWriter struct {
 
 // stalledDownload ends a download that nobody takes: while it lasts, ffmpeg, and where the media
 // service reads the files one of its replicas, can do nothing else.
-const stalledDownload = 2 * time.Minute
+var stalledDownload = 2 * time.Minute // Tests shorten it.
 
 func (w *startedWriter) Write(b []byte) (int, error) {
 	w.started = true

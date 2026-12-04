@@ -38,7 +38,8 @@ services:
       COOKIE_INSECURE: "true"
       IMPORT_STABLE_SECONDS: "1"
       # The media service reads the pictures and videos, as in the compose files.
-      MEDIA_SOCKET: /run/media/socket
+      # E2E_MEDIA_SOCKET= runs the test with the application reading the files itself.
+      MEDIA_SOCKET: ${E2E_MEDIA_SOCKET-/run/media/socket}
       MEDIA_TOKEN: e2e-media-token-of-the-test
       LIBRARY_RO_DIR: /data/ro/library
       CACHE_RO_DIR: /data/ro/cache

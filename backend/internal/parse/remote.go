@@ -48,6 +48,8 @@ type RemoteOptions struct {
 	Token string
 	// Mounts are the folders whose files are read.
 	Mounts []Mount
+	// MaxMegapixels is the largest picture that is decoded; zero means 250.
+	MaxMegapixels int
 	// RequireReadOnly refuses a read-only mount that can be written. Tests have no mounts.
 	RequireReadOnly bool
 	// BackgroundWait and InteractiveWait bound the wait for a free replica; zero means 30 and 5
@@ -95,6 +97,9 @@ func Listen(options RemoteOptions) (*Remote, error) {
 				return nil, err
 			}
 		}
+	}
+	if options.MaxMegapixels == 0 {
+		options.MaxMegapixels = 250
 	}
 	if options.BackgroundWait == 0 {
 		options.BackgroundWait = 30 * time.Second
@@ -260,6 +265,12 @@ func (r *Remote) acquire(ctx context.Context, interactive bool) (*replica, func(
 		return ready, release, nil
 	case <-timer.C:
 		err = ErrNoReplica
+		r.mu.Lock()
+		if len(r.idle)+r.busy == 0 {
+			// Jobs wait without an error of their own, so this is where it shows.
+			slog.Warn("no replica of the media service is connected: pictures and videos wait")
+		}
+		r.mu.Unlock()
 	case <-ctx.Done():
 		err = ctx.Err()
 	}
@@ -274,7 +285,9 @@ func (r *Remote) acquire(ctx context.Context, interactive bool) (*replica, func(
 	}
 }
 
-// errExited is the fault of the file: the process that read it ended without a result.
+// errExited says the process that read a file ended without a result. The file is the likely
+// cause, but a host out of memory ends such a process first, so it is tried again, and fails
+// once its attempts are used up.
 type errExited struct{ name, how string }
 
 func (e errExited) Error() string {
@@ -283,6 +296,7 @@ func (e errExited) Error() string {
 
 // do sends one task to a replica and returns its answer.
 func (r *Remote) do(ctx context.Context, interactive bool, req request, blobs [][]byte, files []*os.File, sent func()) (reply, [][]byte, error) {
+	req.MaxMegapixels = r.options.MaxMegapixels
 	for attempt := 1; ; attempt++ {
 		ready, release, err := r.acquire(ctx, interactive)
 		if err != nil {

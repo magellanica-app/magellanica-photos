@@ -83,6 +83,7 @@ const ReplicaWait = time.Minute
 // it cannot be: the same file is worth another try.
 func Unavailable(err error) bool {
 	var missing toolMissing
-	return media.ToolMissing(err) || errors.As(err, &missing) ||
+	var exited errExited
+	return media.ToolMissing(err) || errors.As(err, &missing) || errors.As(err, &exited) ||
 		errors.Is(err, ErrNoReplica) || errors.Is(err, ErrLost)
 }

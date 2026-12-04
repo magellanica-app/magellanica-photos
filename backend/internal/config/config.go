@@ -158,8 +158,9 @@ func Load() (Config, error) {
 		return Config{}, errors.New("WORKERS must be a positive number")
 	}
 	cfg.Workers = workers
-	if cfg.MaxMegapixels, err = MaxMegapixels(); err != nil {
-		return Config{}, err
+	cfg.MaxMegapixels, err = strconv.Atoi(getenv("MAX_MEGAPIXELS", "250"))
+	if err != nil || cfg.MaxMegapixels < 1 || cfg.MaxMegapixels > 1000 {
+		return Config{}, errors.New("MAX_MEGAPIXELS must be a number from 1 to 1000")
 	}
 	stable, err := strconv.Atoi(getenv("IMPORT_STABLE_SECONDS", "60"))
 	if err != nil || stable < 0 {
@@ -174,15 +175,6 @@ func Load() (Config, error) {
 		return Config{}, errors.New("LOG_FORMAT must be text or json")
 	}
 	return cfg, nil
-}
-
-// MaxMegapixels reads MAX_MEGAPIXELS, which the media service reads too.
-func MaxMegapixels() (int, error) {
-	megapixels, err := strconv.Atoi(getenv("MAX_MEGAPIXELS", "250"))
-	if err != nil || megapixels < 1 || megapixels > 1000 {
-		return 0, errors.New("MAX_MEGAPIXELS must be a number from 1 to 1000")
-	}
-	return megapixels, nil
 }
 
 // parseBytes reads a size such as 500M, 20G or 1048576, in binary units; empty is zero.
