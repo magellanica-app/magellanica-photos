@@ -60,6 +60,9 @@ func (r *Replica) Run(ctx context.Context) error {
 	for ctx.Err() == nil {
 		if spare == nil {
 			started, err := r.start(ctx)
+			if ctx.Err() != nil && err != nil {
+				break
+			}
 			if err != nil {
 				// Without a process, no task is asked for, so no file is blamed.
 				slog.Error("start the process of a task", "error", err)
