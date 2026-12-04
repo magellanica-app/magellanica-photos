@@ -129,7 +129,7 @@ func TestLoadClientIPHeader(t *testing.T) {
 
 func TestLoadMaxMegapixels(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://localhost/photos")
-	for value, want := range map[string]int{"": 240, "50": 50, "1000": 1000} {
+	for value, want := range map[string]int{"": 100, "50": 50, "1000": 1000} {
 		t.Setenv("MAX_MEGAPIXELS", value)
 		cfg, err := Load()
 		if err != nil || cfg.MaxMegapixels != want {

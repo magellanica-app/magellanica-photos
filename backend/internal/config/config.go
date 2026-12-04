@@ -143,7 +143,7 @@ func Load() (Config, error) {
 		return Config{}, errors.New("WORKERS must be a positive number")
 	}
 	cfg.Workers = workers
-	cfg.MaxMegapixels, err = strconv.Atoi(getenv("MAX_MEGAPIXELS", "240"))
+	cfg.MaxMegapixels, err = strconv.Atoi(getenv("MAX_MEGAPIXELS", "100"))
 	if err != nil || cfg.MaxMegapixels < 1 || cfg.MaxMegapixels > 1000 {
 		return Config{}, errors.New("MAX_MEGAPIXELS must be a number from 1 to 1000")
 	}
