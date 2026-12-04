@@ -11,6 +11,8 @@ from PIL import Image, UnidentifiedImageError
 
 MAX_UPLOAD_BYTES = 16 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
+# What the application sends are its previews. Pillow is not asked to read anything else.
+IMAGE_FORMATS = ("JPEG", "WEBP", "PNG")
 MAX_FACES = 64
 DIMENSIONS = 128
 # Old film scans are grainy, flat and often black and white, so the detector is
@@ -96,7 +98,7 @@ class FaceInference:
 
     def analyze(self, preview: bytes | bytearray) -> list[dict]:
         try:
-            with Image.open(io.BytesIO(preview)) as image:
+            with Image.open(io.BytesIO(preview), formats=IMAGE_FORMATS) as image:
                 width, height = image.size
                 if width * height > MAX_IMAGE_PIXELS or min(width, height) < 16:
                     raise InvalidPreview("unsupported preview dimensions")

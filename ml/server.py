@@ -16,7 +16,7 @@ from PIL import Image
 from pydantic import BaseModel
 from transformers import AutoModel, AutoProcessor
 
-from faces import DIMENSIONS as FACE_DIMENSIONS, MAX_IMAGE_PIXELS, MAX_UPLOAD_BYTES, FaceInference, InvalidPreview
+from faces import DIMENSIONS as FACE_DIMENSIONS, IMAGE_FORMATS, MAX_IMAGE_PIXELS, MAX_UPLOAD_BYTES, FaceInference, InvalidPreview
 
 MODEL_NAME = os.environ.get("ML_MODEL", "google/siglip2-base-patch16-384")
 # Change it whenever the preprocessing below changes, so that the application
@@ -156,7 +156,7 @@ def embed_image(images: list[UploadFile]) -> dict:
             if len(data) > MAX_UPLOAD_BYTES:
                 raise ValueError("the file is too large")
             # Opening reads only the header, so the size is checked before decoding.
-            image = Image.open(io.BytesIO(data))
+            image = Image.open(io.BytesIO(data), formats=IMAGE_FORMATS)
             if image.width * image.height > MAX_IMAGE_PIXELS:
                 raise ValueError("the picture has too many pixels")
             decoded.append(image.convert("RGB"))
