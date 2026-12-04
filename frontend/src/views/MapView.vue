@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
+// MapLibre looks for its worker beside its own file, where a build puts nothing. Vite bundles the
+// worker, with what it imports, and says where.
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -11,6 +14,8 @@ import EmptyState from '../components/EmptyState.vue'
 import PhotoBrowser from '../components/PhotoBrowser.vue'
 import { t } from '../i18n'
 import { usePhotosStore } from '../stores/photos'
+
+maplibregl.setWorkerUrl(workerUrl)
 
 type Cluster = components['schemas']['MapCluster']
 

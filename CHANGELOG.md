@@ -4,6 +4,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- The map's background worker is part of the build. Its address answered with the page of the application, and the browser's console said "Worker failed to load".
 - Every answer carries security headers, however the application is installed: a Content-Security-Policy that lets a page run and load only what the application serves, and the map's tiles from OpenStreetMap; `X-Content-Type-Options: nosniff`; `X-Frame-Options: DENY`, so another site cannot frame the application; and `Referrer-Policy: strict-origin-when-cross-origin`. A proxy or CDN that adds scripts of its own to the pages, such as Cloudflare's Rocket Loader or Web Analytics, will find them blocked.
 - The sign-in page and the account menu show what the running image was built from, beside the link to the source code: the last release, the commits since it and the commit, such as `v0.5.0-35-ge6f0348`.
 - **Before updating an existing installation with a compose file, follow "Moving an existing installation" in the deployment guide:** the compose files now sign the application in to PostgreSQL as `magellanica`, a role without SUPERUSER, with a password of its own in the new `APP_DB_PASSWORD`, and do not start without it. A TrueNAS app keeps working with its old YAML until you move it the same way. New installations get the role by themselves.

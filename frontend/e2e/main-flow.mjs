@@ -23,17 +23,21 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, loc
 const problems = []
 let loggedIn = false
 
-// What the Content-Security-Policy blocks is never sent and throws nothing: only the console tells.
-function watchPolicy(p) {
+// What the Content-Security-Policy blocks is never sent and throws nothing, and a worker of the map
+// that does not load fails as quietly: only the console tells.
+function watchConsole(p) {
   p.on('console', (message) => {
     if (message.text().includes('Content Security Policy')) {
       problems.push(`blocked by the policy: ${message.text()}`)
+    }
+    if (message.text().includes('Worker failed to load')) {
+      problems.push(`the map's worker: ${message.text()}`)
     }
   })
 }
 
 page.on('pageerror', (error) => problems.push(`page error: ${error.message}`))
-watchPolicy(page)
+watchConsole(page)
 page.on('response', (response) => {
   // Before logging in, the application asks who the user is and gets a 401.
   if (response.status() >= 400 && loggedIn) {
@@ -249,7 +253,7 @@ const steps = {
   'the second user sees them, read-only': async () => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-US' })
     const guest = await context.newPage()
-    watchPolicy(guest)
+    watchConsole(guest)
     guest.on('pageerror', (error) => problems.push(`second user's page error: ${error.message}`))
     await guest.goto(BASE)
     await guest.getByLabel('Login').fill('guest')
@@ -325,7 +329,7 @@ const steps = {
 
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-US' })
     const visitor = await context.newPage()
-    watchPolicy(visitor)
+    watchConsole(visitor)
     visitor.on('pageerror', (error) => problems.push(`visitor's page error: ${error.message}`))
     await visitor.goto(address)
     await visitor.getByRole('heading', { name: 'Trip' }).waitFor()
@@ -376,7 +380,7 @@ const steps = {
 
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-US' })
     const guest = await context.newPage()
-    watchPolicy(guest)
+    watchConsole(guest)
     guest.on('pageerror', (error) => problems.push(`contributor's page error: ${error.message}`))
     await guest.goto(BASE)
     await guest.getByLabel('Login').fill('guest')
@@ -635,8 +639,14 @@ const steps = {
     await page.goto(BASE)
     await page.getByTestId('upload-files').setInputFiles(join(FIXTURES, 'rotated.jpg'))
     await page.getByLabel('rotated.jpg', { exact: true }).click()
+    // The SPA fallback answers a missing file with the page, so the worker's type is checked.
+    const worker = page.waitForResponse((r) => r.url().includes('maplibre-gl-worker'))
     await page.getByTestId('viewer').getByRole('link', { name: '59.93000, 30.33000' }).click()
     await page.waitForURL(/\/map\?/)
+    const type = (await worker).headers()['content-type']
+    if (!type?.includes('javascript')) {
+      throw new Error(`the map's worker is served as ${type}`)
+    }
     // Tiles come from the public servers and are not checked: the markers are.
     const marker = page.locator('.fp-marker').first()
     await marker.waitFor()
