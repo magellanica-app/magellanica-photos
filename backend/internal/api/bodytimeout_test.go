@@ -92,6 +92,20 @@ func TestSlowBodies(t *testing.T) {
 			t.Errorf("error %v, context %v", o.err, o.cancelled)
 		}
 	})
+	t.Run("a refusal before a body the client holds back", func(t *testing.T) {
+		conn, err := net.Dial("tcp", server.Listener.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		io.WriteString(conn, "POST /unread HTTP/1.1\r\nHost: test\r\nContent-Length: 1000\r\nExpect: 100-continue\r\n\r\n")
+		// The server answers at once: it knows the body was never asked for.
+		conn.SetReadDeadline(time.Now().Add(wait / 2))
+		line, err := bufio.NewReader(conn).ReadString('\n')
+		if err != nil || !strings.HasPrefix(line, "HTTP/1.1 401") {
+			t.Errorf("answer %q, error %v", line, err)
+		}
+	})
 	t.Run("a body nobody reads", func(t *testing.T) {
 		conn := send(t, "POST", "/unread", 1000, 0, chunk)
 		conn.SetReadDeadline(time.Now().Add(10 * wait))
