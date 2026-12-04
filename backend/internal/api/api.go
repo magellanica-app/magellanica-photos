@@ -262,7 +262,7 @@ func NewHandler(deps Deps) http.Handler {
 		mux.Handle("/webdav/", deps.WebDAV)
 	}
 	mux.Handle("/", deps.Static)
-	return logRequests(refuseCrossOrigin(mux))
+	return logRequests(securityHeaders(refuseCrossOrigin(mux)))
 }
 
 func (s *server) health(w http.ResponseWriter, r *http.Request) {

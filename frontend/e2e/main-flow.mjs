@@ -22,7 +22,18 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, loc
 
 const problems = []
 let loggedIn = false
+
+// What the Content-Security-Policy blocks is never sent and throws nothing: only the console tells.
+function watchPolicy(p) {
+  p.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) {
+      problems.push(`blocked by the policy: ${message.text()}`)
+    }
+  })
+}
+
 page.on('pageerror', (error) => problems.push(`page error: ${error.message}`))
+watchPolicy(page)
 page.on('response', (response) => {
   // Before logging in, the application asks who the user is and gets a 401.
   if (response.status() >= 400 && loggedIn) {
@@ -238,6 +249,7 @@ const steps = {
   'the second user sees them, read-only': async () => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-US' })
     const guest = await context.newPage()
+    watchPolicy(guest)
     guest.on('pageerror', (error) => problems.push(`second user's page error: ${error.message}`))
     await guest.goto(BASE)
     await guest.getByLabel('Login').fill('guest')
@@ -313,6 +325,7 @@ const steps = {
 
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-US' })
     const visitor = await context.newPage()
+    watchPolicy(visitor)
     visitor.on('pageerror', (error) => problems.push(`visitor's page error: ${error.message}`))
     await visitor.goto(address)
     await visitor.getByRole('heading', { name: 'Trip' }).waitFor()
@@ -363,6 +376,7 @@ const steps = {
 
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-US' })
     const guest = await context.newPage()
+    watchPolicy(guest)
     guest.on('pageerror', (error) => problems.push(`contributor's page error: ${error.message}`))
     await guest.goto(BASE)
     await guest.getByLabel('Login').fill('guest')

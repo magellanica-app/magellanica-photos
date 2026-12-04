@@ -421,6 +421,8 @@ Caddy runs on the host network, and the application listens only on `127.0.0.1:1
 
 The application refuses a request that changes data and comes from another origin. Where browsers reach it over plain HTTP through a reverse proxy of your own, the proxy must pass the request's `Host` header on (nginx needs `proxy_set_header Host $http_host;`): such a browser tells the origin only in `Origin`, which has to match `Host`, or every sign-in answers "requests from other sites are refused". Caddy passes it on, and over HTTPS browsers say the origin in a way that needs no `Host`.
 
+Every answer carries a `Content-Security-Policy` that lets a page run and load only what the application serves, and the map's tiles from `tile.openstreetmap.org`, together with `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: strict-origin-when-cross-origin`. The application sets them itself, so a proxy in front needs nothing for them, and one that adds scripts of its own to the pages, such as Cloudflare's Rocket Loader or Web Analytics, finds them blocked. The application sends no `Strict-Transport-Security`; set it where HTTPS ends, if the name is only ever reached over HTTPS.
+
 This file uses Compose `configs` with `content`, which needs Docker Compose 2.23 or later.
 
 It uses the image that CI publishes to `ghcr.io/magellanica-app/magellanica-photos`, for `linux/amd64` and `linux/arm64`; Docker picks the one for the NAS. The `arm64` image has not been tried on an ARM NAS yet. The tags are:
