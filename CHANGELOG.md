@@ -4,6 +4,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- libvips no longer offers the loaders its authors do not trust with files from anyone, such as ImageMagick's and those of PDF, SVG or JPEG XL, none of which reads a format the application accepts.
+- The published image installs its Debian packages afresh with every build, so Debian's fixes arrive with the next one rather than with the next base image. An update downloads about 60 MB more.
 - Pictures over `MAX_MEGAPIXELS`, a new setting of 250 by default, are no longer processed: the upload is kept and marked as failed, with the size in the reason. A larger picture already in the library fails when its previews are made again. The machine learning service takes pictures up to 20 megapixels and files up to 16 MiB, far above the previews the application sends it.
 - An upload that stops, or brings less than 16 KiB in a minute of waiting, is ended with an answer of 408, and idle connections close after 3 minutes. Slow uploads that keep coming are not limited.
 - The map's background worker is part of the build. Its address answered with the page of the application, and the browser's console said "Worker failed to load".

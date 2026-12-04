@@ -272,6 +272,22 @@ func decodeRAWInTurn(ctx context.Context, path string, settings Settings) (Previ
 	return decodeRAW(path, settings)
 }
 
+// blockUntrustedLoaders keeps libvips to the loaders its authors trust with files from anyone.
+// The rest, such as ImageMagick's, read formats the application does not accept.
+func blockUntrustedLoaders() {
+	C.vips_block_untrusted_set(C.gboolean(1))
+}
+
+// hasLoader tells whether libvips offers a loader for data. It is here for the test of the block,
+// as govips refuses most formats itself and a test file cannot use cgo.
+func hasLoader(data []byte) bool {
+	buffer := C.CBytes(data)
+	defer C.free(buffer)
+	found := C.vips_foreign_find_load_buffer(buffer, C.size_t(len(data))) != nil
+	C.vips_error_clear()
+	return found
+}
+
 func disableVipsCache() {
 	C.vips_cache_set_max(0)
 }

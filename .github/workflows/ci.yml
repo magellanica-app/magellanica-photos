@@ -66,6 +66,9 @@ jobs:
           file: deploy/Dockerfile
           platforms: ${{ matrix.platform }}
           build-args: VERSION=${{ steps.version.outputs.version }}
+          # The packages of the running image are installed afresh: from the cache, Debian's
+          # fixes would wait for a new base image.
+          no-cache-filters: runtime
           labels: ${{ steps.meta.outputs.labels }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=${{ steps.arch.outputs.name }}
@@ -159,6 +162,7 @@ jobs:
           context: .
           file: deploy/Dockerfile
           target: transcoder-${{ matrix.vendor }}
+          no-cache-filters: transcoder,transcoder-${{ matrix.vendor }}
           platforms: linux/amd64
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

@@ -98,6 +98,7 @@ func Startup() error {
 	if err := vips.Startup(&vips.Config{ConcurrencyLevel: 1}); err != nil {
 		return err
 	}
+	blockUntrustedLoaders()
 	disableVipsCache()
 	return nil
 }
