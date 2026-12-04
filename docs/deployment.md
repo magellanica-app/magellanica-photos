@@ -31,7 +31,7 @@ Edit `deploy/.env`:
 | `TZ` | `UTC` | Time zone of `BACKUP_TIME`, for example `Europe/Moscow` |
 | `ML_URL` | empty | The ML service, for example `http://mac.local:8090`. See [Search and people](#search-and-people) |
 | `ML_TOKEN` | empty | Token the application sends to the ML service. People need it |
-| `MAX_MEGAPIXELS` | `100` | The largest picture that is decoded, from 1 to 1000. A larger one is kept and marked as failed; cameras and phones of 100 megapixels and more make pictures just over the default. Raise it for them, lower it where memory is short |
+| `MAX_MEGAPIXELS` | `250` | The largest picture that is decoded, from 1 to 1000. A larger one is kept and marked as failed. Lower it where memory is short |
 | `CLIENT_IP_HEADER` | empty | Header in which a trusted proxy gives the client's address. See [Wrong passwords](#wrong-passwords) |
 | `HTTP_PORT` | `80` | HTTP port on the host |
 | `HTTPS_PORT` | `443` | HTTPS port on the host |
@@ -173,7 +173,7 @@ FolderSync needs HTTPS: given an `http://` address, it still tries TLS and repor
 3. Set the app to upload only. Photos and videos are accepted, other files are refused. The video of an iPhone Live Photo is paired with its photo and plays as its motion, as long as the app keeps Apple's `ContentIdentifier` tag in both files.
 4. To sort uploads into albums, give each folder pair in the app its own server folder, such as `/Camera` and `/Telegram`. Then, under **Albums for folders** in the profile, choose **Link a folder** and pick the folder and the album. A folder can be linked before the app creates it, and `/` links the whole tree.
 
-Files deleted in the app, or by the app's sync, disappear from the WebDAV folder and stay in the library. Photos in the trash stay there when the app sends them again. A photo can be up to 512 MiB and a video up to 4 GiB. A picture over `MAX_MEGAPIXELS` (100) is kept and marked as failed, and an upload that stops, or brings less than 16 KiB in a minute, ends with an answer of 408.
+Files deleted in the app, or by the app's sync, disappear from the WebDAV folder and stay in the library. Photos in the trash stay there when the app sends them again. A photo can be up to 512 MiB and a video up to 4 GiB. A picture over `MAX_MEGAPIXELS` (250) is kept and marked as failed, and an upload that stops, or brings less than 16 KiB in a minute, ends with an answer of 408.
 
 ## Live Photos
 
@@ -193,7 +193,7 @@ The server logs every WebDAV request with its method, path, status and client, t
 
 Upload NEF, NRW, CR2, CR3, ARW, DNG (including Apple ProRAW), RAF, ORF, RW2, PEF and SRW through the browser, WebDAV or an import. Run a new folder or Takeout import to pick up RAW files counted as unsupported by an earlier version.
 
-For the viewer, the server uses the camera's largest embedded JPEG if it reaches the configured viewer size. Otherwise the server uses LibRaw 0.22.3. No sensor above `MAX_MEGAPIXELS` is decoded; with it raised, mosaic sensors above 120 MP and up to 240 MP use half-size processing. Larger files and files with unsupported formats or missing camera colour data can still show an embedded JPEG. If neither source works, the photo reports a processing error. The download button saves the original.
+For the viewer, the server uses the camera's largest embedded JPEG if it reaches the configured viewer size. Otherwise the server uses LibRaw 0.22.3. Mosaic sensors above 120 MP and up to 240 MP use half-size processing, and no sensor above `MAX_MEGAPIXELS` is decoded. Larger files and files with unsupported formats or missing camera colour data can still show an embedded JPEG. If neither source works, the photo reports a processing error. The download button saves the original.
 
 A full decode holds memory in proportion to the sensor: about 1.4 GB for 61 MP and 2.4 GB for 102 MP (measured on 2026-11-21). Only one runs at a time, whatever `WORKERS` is. The application container is limited to 4 GB (`MEMORY_LIMIT`), so a decode that goes wrong cannot take the NAS's memory. If the application goes over the limit, the kernel stops it, Docker starts it again, and the job queue processes the photo again. To see whether that happened, run `docker inspect <container> --format '{{.State.OOMKilled}}'`; `docker stats` shows the current use and the limit. Its figure includes the cache of recently read files, which the kernel gives back when needed; the process's own memory is the `anon` line of `docker exec <container> grep -E '^(anon|file) ' /sys/fs/cgroup/memory.stat`. Memory freed after a decode often stays with the process, so the use seen after an import is not a leak. The image sets `MALLOC_ARENA_MAX=2`, which keeps glibc from holding freed memory in one arena per thread: on 2026-11-28 the process held 680 MiB after hashing the previews of a whole library without it, and 120 MiB with it while an upload of many photos was processed.
 

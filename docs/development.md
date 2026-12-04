@@ -75,7 +75,7 @@ The server reads its settings from environment variables:
 | `FOLDERS_DIR` | `/data/folders` | The mount of library folders, read where they are. Only read, never changed |
 | `IMPORT_STABLE_SECONDS` | `60` | How long a file must stay unchanged before a scan imports it |
 | `WORKERS` | `3` | Photos processed at once |
-| `MAX_MEGAPIXELS` | `100` | The largest picture that is decoded; a larger one fails processing |
+| `MAX_MEGAPIXELS` | `250` | The largest picture that is decoded; a larger one fails processing |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. `debug` logs every request |
 | `LOG_FORMAT` | `text` | `text` or `json` |
 | `COOKIE_INSECURE` | unset | Set to `true` to allow the session cookie over plain HTTP. For local development and the e2e stack |

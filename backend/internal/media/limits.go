@@ -3,9 +3,9 @@ package media
 import "fmt"
 
 // maxPixels bounds the pictures that are decoded: a small file can declare a picture that takes
-// all the memory. Pictures over the default, such as the full 200 megapixels of a phone, need the setting raised. The RAW decoder
+// all the memory. The default lets the 200 megapixel pictures of phones through. The RAW decoder
 // keeps to it too, and to RAW_MAX_PIXELS of its own.
-var maxPixels int64 = 100_000_000
+var maxPixels int64 = 250_000_000
 
 // SetMaxMegapixels changes the limit. Call it before any picture is processed.
 func SetMaxMegapixels(megapixels int) {

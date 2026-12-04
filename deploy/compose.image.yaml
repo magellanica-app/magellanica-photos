@@ -50,7 +50,7 @@ services:
       # The header in which a trusted proxy gives the client's address. See "Wrong passwords" in
       # docs/deployment.md.
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
-      # The largest picture that is decoded, in megapixels; 100 when empty.
+      # The largest picture that is decoded, in megapixels; 250 when empty.
       MAX_MEGAPIXELS: ${MAX_MEGAPIXELS:-}
       # Sign-in through providers, off while these are empty. See docs/deployment.md.
       PUBLIC_URL: ${PUBLIC_URL:-}
