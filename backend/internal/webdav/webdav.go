@@ -225,6 +225,9 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, fs *fileSystem) {
 	case errors.Is(err, ingest.ErrTooLarge), errors.As(err, &tooBig):
 		http.Error(w, "the file is too large", http.StatusRequestEntityTooLarge)
 		return
+	case errors.Is(err, os.ErrDeadlineExceeded):
+		http.Error(w, "the file came too slowly", http.StatusRequestTimeout)
+		return
 	case err != nil:
 		internalError(w, r, err)
 		return

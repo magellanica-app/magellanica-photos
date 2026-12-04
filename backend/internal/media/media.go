@@ -116,6 +116,10 @@ func RenderPhoto(ctx context.Context, path, mime string, settings Settings) (Pre
 	if err != nil {
 		return Previews{}, 0, 0, err
 	}
+	// libvips has read only the header so far.
+	if err := checkPixels(width, height); err != nil {
+		return Previews{}, 0, 0, fmt.Errorf("%s: %w", path, err)
+	}
 	previews, err := Render(path, settings)
 	return previews, width, height, err
 }

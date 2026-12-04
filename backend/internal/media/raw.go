@@ -228,7 +228,7 @@ func rawJPEG(ctx context.Context, path string) (best []byte, orientation, edge i
 			continue
 		}
 		size, err := jpeg.DecodeConfig(bytes.NewReader(data))
-		if err == nil && size.Width*size.Height > bestArea {
+		if err == nil && checkPixels(size.Width, size.Height) == nil && size.Width*size.Height > bestArea {
 			best, edge = data, max(size.Width, size.Height)
 			bestArea = size.Width * size.Height
 		}

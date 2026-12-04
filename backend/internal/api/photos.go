@@ -754,6 +754,8 @@ func uploadError(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusUnsupportedMediaType, ingest.ErrUnsupportedMessage)
 	case errors.Is(err, ingest.ErrTooLarge), errors.As(err, &tooBig):
 		writeError(w, http.StatusRequestEntityTooLarge, "the file is too large")
+	case errors.Is(err, os.ErrDeadlineExceeded):
+		writeError(w, http.StatusRequestTimeout, "the file came too slowly")
 	default:
 		internalError(w, r, err)
 	}

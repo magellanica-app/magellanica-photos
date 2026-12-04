@@ -291,6 +291,10 @@ func listen(ctx context.Context, addr string, handler http.Handler) error {
 		Addr:              addr,
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
+		// Longer than proxies keep idle connections, 2 minutes for Caddy and 90 seconds for
+		// cloudflared, so that none sends a request on a connection being closed. Bodies have
+		// limits of their own in api.NewHandler.
+		IdleTimeout: 3 * time.Minute,
 		// Ends long-lived event streams on shutdown.
 		BaseContext: func(net.Listener) context.Context { return ctx },
 	}

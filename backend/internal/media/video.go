@@ -149,6 +149,9 @@ func RenderVideo(ctx context.Context, path string, video Video, settings Setting
 	}
 	width, height = image.Width(), image.Height()
 	image.Close()
+	if err := checkPixels(width, height); err != nil {
+		return Previews{}, 0, 0, fmt.Errorf("poster of %s: %w", path, err)
+	}
 
 	previews, err = render(poster, settings)
 	if err != nil {

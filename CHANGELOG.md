@@ -4,6 +4,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- Pictures over 240 megapixels are no longer processed: the upload is kept and marked as failed, with the size in the reason. A larger picture already in the library fails when its previews are made again. The machine learning service takes pictures up to 20 megapixels and files up to 16 MiB, far above the previews the application sends it.
+- An upload that stops, or brings less than 16 KiB in a minute of waiting, is ended with an answer of 408, and idle connections close after 3 minutes. Slow uploads that keep coming are not limited.
 - The map's background worker is part of the build. Its address answered with the page of the application, and the browser's console said "Worker failed to load".
 - Every answer carries security headers, however the application is installed: a Content-Security-Policy that lets a page run and load only what the application serves, and the map's tiles from OpenStreetMap; `X-Content-Type-Options: nosniff`; `X-Frame-Options: DENY`, so another site cannot frame the application; and `Referrer-Policy: strict-origin-when-cross-origin`. A proxy or CDN that adds scripts of its own to the pages, such as Cloudflare's Rocket Loader or Web Analytics, will find them blocked.
 - The sign-in page and the account menu show what the running image was built from, beside the link to the source code: the last release, the commits since it and the commit, such as `v0.5.0-35-ge6f0348`.
