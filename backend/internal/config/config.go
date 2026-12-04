@@ -42,6 +42,14 @@ type Config struct {
 	// copies of videos on the graphics. Without it no copies are made.
 	TranscoderURL   string
 	TranscoderToken string
+	// MediaSocket is where the replicas of the media service connect, which then read the pictures
+	// and videos. Without it the application reads them itself.
+	MediaSocket string
+	MediaToken  string
+	// LibraryReadOnlyDir and CacheReadOnlyDir are read-only mounts of the library and the cache,
+	// from which the files given to the media service are opened.
+	LibraryReadOnlyDir string
+	CacheReadOnlyDir   string
 	// CleanCacheMax bounds the space the versions of videos without metadata take in the cache, and
 	// CleanMinFree is the free space they leave on its disk. Zero means the defaults.
 	CleanCacheMax, CleanMinFree int64
@@ -86,6 +94,13 @@ func Load() (Config, error) {
 		MLModel:                  getenv("ML_MODEL", "google/siglip2-base-patch16-384@1"),
 		TranscoderURL:            os.Getenv("TRANSCODER_URL"),
 		TranscoderToken:          os.Getenv("TRANSCODER_TOKEN"),
+		MediaSocket:              os.Getenv("MEDIA_SOCKET"),
+		MediaToken:               os.Getenv("MEDIA_TOKEN"),
+		LibraryReadOnlyDir:       os.Getenv("LIBRARY_RO_DIR"),
+		CacheReadOnlyDir:         os.Getenv("CACHE_RO_DIR"),
+	}
+	if cfg.MediaSocket != "" && (len(cfg.MediaToken) < 16 || cfg.LibraryReadOnlyDir == "" || cfg.CacheReadOnlyDir == "") {
+		return Config{}, errors.New("MEDIA_SOCKET needs MEDIA_TOKEN of at least 16 characters, LIBRARY_RO_DIR and CACHE_RO_DIR")
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is required")
@@ -143,9 +158,8 @@ func Load() (Config, error) {
 		return Config{}, errors.New("WORKERS must be a positive number")
 	}
 	cfg.Workers = workers
-	cfg.MaxMegapixels, err = strconv.Atoi(getenv("MAX_MEGAPIXELS", "250"))
-	if err != nil || cfg.MaxMegapixels < 1 || cfg.MaxMegapixels > 1000 {
-		return Config{}, errors.New("MAX_MEGAPIXELS must be a number from 1 to 1000")
+	if cfg.MaxMegapixels, err = MaxMegapixels(); err != nil {
+		return Config{}, err
 	}
 	stable, err := strconv.Atoi(getenv("IMPORT_STABLE_SECONDS", "60"))
 	if err != nil || stable < 0 {
@@ -160,6 +174,15 @@ func Load() (Config, error) {
 		return Config{}, errors.New("LOG_FORMAT must be text or json")
 	}
 	return cfg, nil
+}
+
+// MaxMegapixels reads MAX_MEGAPIXELS, which the media service reads too.
+func MaxMegapixels() (int, error) {
+	megapixels, err := strconv.Atoi(getenv("MAX_MEGAPIXELS", "250"))
+	if err != nil || megapixels < 1 || megapixels > 1000 {
+		return 0, errors.New("MAX_MEGAPIXELS must be a number from 1 to 1000")
+	}
+	return megapixels, nil
 }
 
 // parseBytes reads a size such as 500M, 20G or 1048576, in binary units; empty is zero.

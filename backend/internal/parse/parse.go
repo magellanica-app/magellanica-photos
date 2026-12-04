@@ -6,7 +6,9 @@ package parse
 
 import (
 	"context"
+	"errors"
 	"io"
+	"time"
 
 	"github.com/magellanica-app/magellanica-photos/backend/internal/media"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/metadata"
@@ -41,6 +43,9 @@ type Task struct {
 	Path     string
 	Mime     string
 	Settings media.Settings
+	// EmbeddedOnly takes the previews of a RAW file from the preview the camera put in it,
+	// whatever its size, without decoding the sensor.
+	EmbeddedOnly bool
 }
 
 // Result is what processing reads from a file. A photo or a video is usable without its
@@ -71,8 +76,13 @@ type Rotated struct {
 	HashErr  error
 }
 
+// ReplicaWait is how long a job waits before it asks again for a media service that was not there.
+const ReplicaWait = time.Minute
+
 // Unavailable tells whether err says that the file could not be read at all, rather than that
 // it cannot be: the same file is worth another try.
 func Unavailable(err error) bool {
-	return media.ToolMissing(err)
+	var missing toolMissing
+	return media.ToolMissing(err) || errors.As(err, &missing) ||
+		errors.Is(err, ErrNoReplica) || errors.Is(err, ErrLost)
 }

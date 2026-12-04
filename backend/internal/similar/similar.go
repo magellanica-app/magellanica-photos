@@ -7,6 +7,7 @@ package similar
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -161,6 +162,9 @@ func (s *Service) hashPending(ctx context.Context, deadline time.Time) error {
 				continue
 			}
 			hash, err := s.Parser.Hash(ctx, data)
+			if errors.Is(err, parse.ErrNoReplica) {
+				return nil // The next run goes on.
+			}
 			if err != nil {
 				slog.Debug("hash photo", "photo", row.ID, "error", err)
 				continue

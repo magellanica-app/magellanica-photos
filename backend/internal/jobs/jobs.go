@@ -81,6 +81,9 @@ func (w *processPhotoWorker) Work(ctx context.Context, job *river.Job[ProcessPho
 	// A photo with previews is processed again because its file changed. The previews are
 	// written at the same paths, so their address must change with them.
 	err = w.process(ctx, photo, photo.PreviewFormat != nil)
+	if errors.Is(err, parse.ErrNoReplica) {
+		return river.JobSnooze(parse.ReplicaWait) // Nothing was read: no attempt is used.
+	}
 	if errors.Is(err, errOriginalUnavailable) {
 		// The file is in a library folder that is not readable now. The photo is not at
 		// fault: wait for the file, unless the photo is in the trash, which a scan
@@ -369,13 +372,14 @@ func linkRAWVersions(ctx context.Context, pool *pgxpool.Pool, ownerID *int64, id
 	return linked, nil
 }
 
-// extractMotion keeps the video of the motion photo at path, if its tag names one.
-func (w *processPhotoWorker) extractMotion(ctx context.Context, photoID int64, path, tag string) bool {
+// extractMotion keeps the video of the motion photo at path, if its tag names one, and tells
+// whether it did. The error is that of reading the video.
+func (w *processPhotoWorker) extractMotion(ctx context.Context, photoID int64, path, tag string) (bool, error) {
 	if tag == "" {
-		return false
+		return false, nil
 	}
 	data, err := w.parser.ExtractMotion(ctx, path, tag)
-	return w.saveMotion(photoID, data, err)
+	return w.saveMotion(photoID, data, err), err
 }
 
 // saveMotion keeps the video of a motion photo next to its previews and tells whether there is
@@ -467,6 +471,9 @@ func (w *renderGridWorker) Work(ctx context.Context, job *river.Job[RenderGridAr
 		JPEGQuality: int(settings.JpegQuality),
 		GridEdge:    int(settings.GridEdge),
 	})
+	if errors.Is(err, parse.ErrNoReplica) {
+		return river.JobSnooze(parse.ReplicaWait)
+	}
 	if err != nil {
 		return fmt.Errorf("render grid preview of photo %d: %w", photo.ID, err)
 	}
@@ -551,6 +558,9 @@ func (w *renderPreviewsWorker) Work(ctx context.Context, job *river.Job[RenderPr
 	}
 
 	err = w.process.process(ctx, photo, false)
+	if errors.Is(err, parse.ErrNoReplica) {
+		return river.JobSnooze(parse.ReplicaWait)
+	}
 	if errors.Is(err, errOriginalUnavailable) {
 		return nil // The next run finds it again.
 	}
@@ -625,7 +635,11 @@ func (w *backfillMotionWorker) Work(ctx context.Context, _ *river.Job[BackfillMo
 			if layout.Unavailable(photo.SourcePath, path) {
 				continue
 			}
-			if !w.process.extractMotion(ctx, photo.ID, path, metadata.MotionTag(photo.Exif)) {
+			found, err := w.process.extractMotion(ctx, photo.ID, path, metadata.MotionTag(photo.Exif))
+			if errors.Is(err, parse.ErrNoReplica) {
+				return river.JobSnooze(parse.ReplicaWait)
+			}
+			if !found {
 				continue
 			}
 			if err := queries.SetPhotoMotion(ctx, photo.ID); err != nil {
@@ -678,6 +692,9 @@ func (w *backfillVideoHDRWorker) Work(ctx context.Context, _ *river.Job[Backfill
 				continue
 			}
 			video, err := w.parser.ProbeVideo(ctx, path)
+			if errors.Is(err, parse.ErrNoReplica) {
+				return river.JobSnooze(parse.ReplicaWait)
+			}
 			if err != nil {
 				if parse.Unavailable(err) || ctx.Err() != nil {
 					return err

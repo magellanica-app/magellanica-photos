@@ -236,6 +236,22 @@ func rawJPEG(ctx context.Context, path string) (best []byte, orientation, edge i
 	return best, orientation, edge, camera
 }
 
+// RenderEmbeddedRAW makes the previews of a RAW file from the preview the camera put in it,
+// whatever its size, and leaves the sensor alone. The size returned is that of the preview.
+func RenderEmbeddedRAW(ctx context.Context, path, _ string, settings Settings) (Previews, int, int, error) {
+	path, err := filepath.Abs(path)
+	if err != nil {
+		return Previews{}, 0, 0, err
+	}
+	probe, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	embedded, orientation, _, camera := rawJPEG(probe, path)
+	if len(embedded) == 0 {
+		return Previews{}, 0, 0, fmt.Errorf("%s: the RAW file of %q holds no preview", path, camera)
+	}
+	return renderEmbeddedRAW(embedded, orientation, settings)
+}
+
 func renderEmbeddedRAW(jpeg []byte, orientation int, settings Settings) (Previews, int, int, error) {
 	params := vips.NewImportParams()
 	params.FailOnError.Set(false)

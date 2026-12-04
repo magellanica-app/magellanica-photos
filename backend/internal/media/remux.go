@@ -35,12 +35,20 @@ func Remux(ctx context.Context, in, out string) error {
 	}
 	tmp.Close()
 	defer os.Remove(tmp.Name()) // Fails harmlessly once the file has been moved.
-	args := remuxArgs(in, "-movflags", "+faststart", "-y", tmp.Name())
-	if _, err := run(exec.CommandContext(ctx, "ffmpeg", args...)); err != nil {
-		return fmt.Errorf("repackage %s: %w", in, err)
+	if err := RemuxInto(ctx, in, tmp.Name()); err != nil {
+		return err
 	}
 	if err := os.Rename(tmp.Name(), out); err != nil {
 		return fmt.Errorf("move the repackaged video into place: %w", err)
+	}
+	return nil
+}
+
+// RemuxInto writes the version without metadata of the video at in over the file at out.
+func RemuxInto(ctx context.Context, in, out string) error {
+	args := remuxArgs(in, "-movflags", "+faststart", "-y", out)
+	if _, err := run(exec.CommandContext(ctx, "ffmpeg", args...)); err != nil {
+		return fmt.Errorf("repackage %s: %w", in, err)
 	}
 	return nil
 }

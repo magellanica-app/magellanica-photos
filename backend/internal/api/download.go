@@ -1,12 +1,15 @@
 package api
 
 import (
+	"errors"
 	"mime"
 	"net/http"
 	"path"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/magellanica-app/magellanica-photos/backend/internal/parse"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/transcode"
@@ -148,7 +151,13 @@ func (s *server) downloadClean(w http.ResponseWriter, r *http.Request, photo sto
 		return
 	}
 	out := &startedWriter{ResponseWriter: w}
-	if err := s.Parser.RemuxTo(r.Context(), source, out); err != nil && !out.started {
+	err = s.Parser.RemuxTo(r.Context(), source, out)
+	// The connection may serve another request.
+	http.NewResponseController(w).SetWriteDeadline(time.Time{})
+	if errors.Is(err, parse.ErrNoReplica) && !out.started {
+		w.Header().Del("Content-Disposition")
+		writeError(w, http.StatusServiceUnavailable, "the media service is busy")
+	} else if err != nil && !out.started {
 		w.Header().Del("Content-Disposition")
 		internalError(w, r, err)
 	} else if err != nil {
@@ -164,7 +173,13 @@ type startedWriter struct {
 	started bool
 }
 
+// stalledDownload ends a download that nobody takes: while it lasts, ffmpeg, and where the media
+// service reads the files one of its replicas, can do nothing else.
+const stalledDownload = 2 * time.Minute
+
 func (w *startedWriter) Write(b []byte) (int, error) {
 	w.started = true
+	// A writer that takes no deadline, as in tests, is written without one.
+	http.NewResponseController(w.ResponseWriter).SetWriteDeadline(time.Now().Add(stalledDownload))
 	return w.ResponseWriter.Write(b)
 }

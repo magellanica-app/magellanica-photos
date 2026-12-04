@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ml"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/parse"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
 )
 
@@ -253,6 +254,10 @@ func (s *server) faceThumbnail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data, err := s.Parser.FaceThumbnail(r.Context(), viewer, box)
+	if errors.Is(err, parse.ErrNoReplica) {
+		writeError(w, http.StatusServiceUnavailable, "the media service is busy")
+		return
+	}
 	if err != nil {
 		internalError(w, r, err)
 		return

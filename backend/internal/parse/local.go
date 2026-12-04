@@ -79,7 +79,11 @@ func (l *Local) Original(ctx context.Context, task Task) (Result, error) {
 		return result, err
 	}
 
-	result.Previews, result.Width, result.Height, err = media.RenderPhoto(ctx, task.Path, task.Mime, task.Settings)
+	render := media.RenderPhoto
+	if task.EmbeddedOnly && storage.IsRAW(task.Mime) {
+		render = media.RenderEmbeddedRAW
+	}
+	result.Previews, result.Width, result.Height, err = render(ctx, task.Path, task.Mime, task.Settings)
 	if err != nil {
 		return result, err
 	}

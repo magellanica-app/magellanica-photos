@@ -364,6 +364,9 @@ func (w *worker) Work(ctx context.Context, job *river.Job[Args]) error {
 	}
 
 	state, err := s.makeCopy(ctx, photo.ID, source)
+	if errors.Is(err, parse.ErrNoReplica) {
+		return river.JobSnooze(parse.ReplicaWait)
+	}
 	if errors.Is(err, transcoder.ErrUnavailable) {
 		// Not the video's fault: it waits for the transcoder, and is queued
 		// again when the transcoder is back.

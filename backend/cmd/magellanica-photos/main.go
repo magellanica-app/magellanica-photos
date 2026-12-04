@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"strings"
 	"syscall"
@@ -66,6 +67,13 @@ func run(args []string) error {
 		// It needs no settings and no database: its output goes to psql in the database's container.
 		_, err := fmt.Print(db.AppRoleSQL)
 		return err
+	}
+	if (command == "media" || command == "media-task") && len(args) == 1 {
+		// The media service has no database and none of the application's settings.
+		if command == "media-task" {
+			return parse.ServeTask()
+		}
+		return serveMedia()
 	}
 	switch {
 	case command == "serve" && len(args) == 1:
@@ -149,11 +157,11 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 		return err
 	}
 
-	parser, err := parse.NewLocal(parse.Options{ScratchDir: layout.ScratchDir(), MaxMegapixels: cfg.MaxMegapixels})
+	parser, closeParser, err := newParser(cfg, layout)
 	if err != nil {
 		return err
 	}
-	defer parser.Close()
+	defer closeParser()
 
 	copies := &transcode.Service{Queries: store.New(pool), Layout: layout, CleanMax: cfg.CleanCacheMax, CleanMinFree: cfg.CleanMinFree, Parser: parser}
 	if cfg.TranscoderURL != "" {
@@ -270,6 +278,71 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 		Static:                   static,
 	})
 	return listen(ctx, cfg.HTTPAddr, handler)
+}
+
+// newParser returns what reads pictures and videos: the replicas of the media service where it is
+// set up, and this process otherwise.
+func newParser(cfg config.Config, layout storage.Layout) (parse.Parser, func(), error) {
+	if cfg.MediaSocket == "" {
+		local, err := parse.NewLocal(parse.Options{ScratchDir: layout.ScratchDir(), MaxMegapixels: cfg.MaxMegapixels})
+		if err != nil {
+			return nil, nil, err
+		}
+		return local, local.Close, nil
+	}
+	// Large temporary files, as of an upload, go to the disk of the cache.
+	if os.Getenv("TMPDIR") == "" {
+		if err := os.Setenv("TMPDIR", layout.ScratchDir()); err != nil {
+			return nil, nil, err
+		}
+	}
+	remote, err := parse.Listen(parse.RemoteOptions{
+		Socket: cfg.MediaSocket,
+		Token:  cfg.MediaToken,
+		Mounts: []parse.Mount{
+			{Dir: layout.Library, ReadOnly: cfg.LibraryReadOnlyDir},
+			{Dir: layout.Cache, ReadOnly: cfg.CacheReadOnlyDir},
+			{Dir: layout.Folders, ReadOnly: layout.Folders},
+		},
+		RequireReadOnly: true,
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	slog.Info("pictures and videos are read by the media service", "socket", cfg.MediaSocket)
+	return remote, remote.Close, nil
+}
+
+// serveMedia runs one replica of the media service.
+func serveMedia() error {
+	socket, token := os.Getenv("MEDIA_SOCKET"), os.Getenv("MEDIA_TOKEN")
+	if socket == "" || len(token) < 16 {
+		return errors.New("the media service needs MEDIA_SOCKET and MEDIA_TOKEN of at least 16 characters")
+	}
+	megapixels, err := config.MaxMegapixels()
+	if err != nil {
+		return err
+	}
+	scratch := os.Getenv("TMPDIR")
+	if scratch == "" {
+		scratch = "/var/tmp"
+	}
+	clean, err := parse.Sandbox(scratch)
+	if err != nil {
+		return err
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	replica := &parse.Replica{
+		Socket: socket, Token: token, Scratch: scratch, MaxMegapixels: megapixels, Clean: clean,
+		Command: func() *exec.Cmd { return exec.Command(self, "media-task") },
+	}
+	slog.Info("media service ready", "socket", socket)
+	return replica.Run(ctx)
 }
 
 func listen(ctx context.Context, addr string, handler http.Handler) error {

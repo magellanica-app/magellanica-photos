@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
+	"github.com/magellanica-app/magellanica-photos/backend/internal/parse"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 )
@@ -140,6 +141,9 @@ func (w *cleanWorker) Work(ctx context.Context, job *river.Job[CleanArgs]) error
 				size = &n
 			}
 		}
+	}
+	if errors.Is(err, parse.ErrNoReplica) {
+		return river.JobSnooze(parse.ReplicaWait)
 	}
 	if errors.Is(err, storage.ErrUnsafeSource) {
 		slog.Error("make the version without metadata", "photo", photo.ID, "error", err)

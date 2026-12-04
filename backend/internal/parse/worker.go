@@ -1,0 +1,361 @@
+package parse
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"log/slog"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/magellanica-app/magellanica-photos/backend/internal/media"
+)
+
+// Replica is one replica of the media service. It keeps one process ready for the next task,
+// with the libraries started, and ends it with the task. The replica itself reads no file: it
+// passes messages between the application and that process.
+type Replica struct {
+	Socket string
+	Token  string
+	// Scratch is where each process gets a folder for temporary files.
+	Scratch string
+	// MaxMegapixels is the largest picture that is decoded.
+	MaxMegapixels int
+	// Command starts a process that calls ServeTask.
+	Command func() *exec.Cmd
+	// Clean ends what a task has left behind, after its process: see Sandbox.
+	Clean func()
+}
+
+// child is the process of the next task.
+type child struct {
+	cmd     *exec.Cmd
+	conn    *net.UnixConn
+	scratch string
+}
+
+// Run serves tasks until ctx ends.
+func (r *Replica) Run(ctx context.Context) error {
+	var spare *child
+	defer func() {
+		if spare != nil {
+			r.end(spare)
+		}
+	}()
+	pause := func() {
+		select {
+		case <-ctx.Done():
+		case <-time.After(time.Second):
+		}
+	}
+	for ctx.Err() == nil {
+		if spare == nil {
+			started, err := r.start(ctx)
+			if err != nil {
+				// Without a process, no task is asked for, so no file is blamed.
+				slog.Error("start the process of a task", "error", err)
+				pause()
+				continue
+			}
+			spare = started
+		}
+		conn, err := r.connect(ctx)
+		if err != nil {
+			slog.Debug("connect to the application", "error", err)
+			pause()
+			continue
+		}
+		stop := context.AfterFunc(ctx, func() { conn.Close() })
+		task, err := receive(conn, true)
+		if err != nil {
+			// The application stopped while this replica waited; the process has read nothing.
+			stop()
+			conn.Close()
+			pause()
+			continue
+		}
+		r.serve(conn, spare, task)
+		spare = nil // Ended with its task.
+		stop()
+		conn.Close()
+	}
+	return nil
+}
+
+func (r *Replica) start(ctx context.Context) (*child, error) {
+	scratch, err := os.MkdirTemp(r.Scratch, "task-*")
+	if err != nil {
+		return nil, err
+	}
+	fds, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
+	if err != nil {
+		os.RemoveAll(scratch)
+		return nil, err
+	}
+	syscall.CloseOnExec(fds[0])
+	syscall.CloseOnExec(fds[1])
+	ours, theirs := os.NewFile(uintptr(fds[0]), "replica"), os.NewFile(uintptr(fds[1]), "task")
+	defer ours.Close()
+	defer theirs.Close()
+	conn, err := net.FileConn(ours)
+	if err != nil {
+		os.RemoveAll(scratch)
+		return nil, err
+	}
+	cmd := r.Command()
+	// Nothing of the replica's environment, so not the token. No home, where a tool would read
+	// settings that an earlier task could have written.
+	cmd.Env = append(cmd.Env, "PATH="+os.Getenv("PATH"), "HOME=/nonexistent", "TMPDIR="+scratch,
+		"MAX_MEGAPIXELS="+strconv.Itoa(r.MaxMegapixels), "MALLOC_ARENA_MAX=2")
+	cmd.ExtraFiles = []*os.File{theirs}
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	started := &child{cmd: cmd, conn: conn.(*net.UnixConn), scratch: scratch}
+	if err := cmd.Start(); err != nil {
+		started.conn.Close()
+		os.RemoveAll(scratch)
+		return nil, err
+	}
+	theirs.Close()
+	stop := context.AfterFunc(ctx, func() { started.conn.Close() })
+	defer stop()
+	started.conn.SetDeadline(time.Now().Add(time.Minute))
+	ready, err := receive(started.conn, false)
+	var answer reply
+	if err == nil {
+		err = json.Unmarshal(ready.header, &answer)
+	}
+	if err == nil && answer.Kind != kindReady {
+		err = fmt.Errorf("it said %q", answer.Kind)
+	}
+	if err != nil {
+		how := r.end(started)
+		return nil, fmt.Errorf("the process did not become ready: %w (%s)", err, how)
+	}
+	started.conn.SetDeadline(time.Time{})
+	return started, nil
+}
+
+// end kills the process of a task with all it started and returns how it ended.
+func (r *Replica) end(c *child) string {
+	syscall.Kill(-c.cmd.Process.Pid, syscall.SIGKILL)
+	how := "it ended"
+	if err := c.cmd.Wait(); err != nil {
+		how = err.Error()
+	}
+	c.conn.Close()
+	if r.Clean != nil {
+		r.Clean()
+	}
+	if err := os.RemoveAll(c.scratch); err != nil {
+		slog.Warn("remove the temporary files of a task", "error", err)
+	}
+	return how
+}
+
+// serve passes a task to the process and its answer back. The application sends nothing more on
+// the connection, so its end means the task is no longer wanted.
+func (r *Replica) serve(conn *net.UnixConn, c *child, task message) {
+	err := send(c.conn, task.header, task.blobs, task.files)
+	task.closeFiles()
+	answered := make(chan answer, 1)
+	if err != nil {
+		answered <- answer{err: err}
+	} else {
+		go func() {
+			m, err := receive(c.conn, false)
+			answered <- answer{m, err}
+		}()
+	}
+	cancelled := make(chan struct{})
+	go func() {
+		conn.Read(make([]byte, 1))
+		close(cancelled)
+	}()
+	select {
+	case <-cancelled:
+		r.end(c)
+	case got := <-answered:
+		if got.err != nil {
+			// It has ended by itself, as when killed for want of memory.
+			err = send(conn, reply{Kind: kindExited, Error: r.end(c)}, nil, nil)
+		} else {
+			// Ended first: the next task must not start beside it.
+			r.end(c)
+			err = send(conn, got.message.header, got.message.blobs, nil)
+		}
+		if err != nil {
+			slog.Debug("answer the application", "error", err)
+		}
+	}
+}
+
+func (r *Replica) connect(ctx context.Context) (*net.UnixConn, error) {
+	var dialer net.Dialer
+	dialed, err := dialer.DialContext(ctx, "unix", r.Socket)
+	if err != nil {
+		return nil, err
+	}
+	conn := dialed.(*net.UnixConn)
+	conn.SetDeadline(time.Now().Add(handshakeTimeout))
+	nonce := make([]byte, 32)
+	if _, err = io.ReadFull(conn, nonce); err == nil {
+		_, err = conn.Write(prove(r.Token, nonce))
+	}
+	if err != nil {
+		conn.Close()
+		return nil, err
+	}
+	conn.SetDeadline(time.Time{})
+	return conn, nil
+}
+
+// ServeTask is the process of one task: it starts the libraries, says it is ready, reads the one
+// task from the replica, which is file 3, and answers.
+func ServeTask() error {
+	// When memory runs out, this process and its tools go first, not the replica.
+	if err := os.WriteFile("/proc/self/oom_score_adj", []byte("1000"), 0o644); err != nil {
+		slog.Debug("raise the score of the process for the memory killer", "error", err)
+	}
+	// The tools started from here must not have the socket.
+	syscall.CloseOnExec(3)
+	file := os.NewFile(3, "replica")
+	generic, err := net.FileConn(file)
+	if err != nil {
+		return err
+	}
+	file.Close()
+	conn := generic.(*net.UnixConn)
+	megapixels, err := strconv.Atoi(os.Getenv("MAX_MEGAPIXELS"))
+	if err != nil {
+		return fmt.Errorf("MAX_MEGAPIXELS: %w", err)
+	}
+	scratch := os.Getenv("TMPDIR")
+	local, err := NewLocal(Options{ScratchDir: scratch, MaxMegapixels: megapixels})
+	if err != nil {
+		return err
+	}
+	if err := send(conn, reply{Kind: kindReady}, nil, nil); err != nil {
+		return err
+	}
+	task, err := receive(conn, true)
+	if errors.Is(err, io.EOF) || errors.Is(err, fs.ErrClosed) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var req request
+	if err := json.Unmarshal(task.header, &req); err != nil {
+		return err
+	}
+	result, blobs := local.perform(context.Background(), req, task, scratch)
+	return send(conn, result, blobs, nil)
+}
+
+// link gives the open file a path in dir with the extension of its name, which some tools go by.
+// The path leads through this process, so that the tools it started before the file came, such
+// as exiftool, can open it too.
+func link(dir, role, name string, f *os.File) (string, error) {
+	path := filepath.Join(dir, role+filepath.Ext(name))
+	return path, os.Symlink(fmt.Sprintf("/proc/%d/fd/%d", os.Getpid(), f.Fd()), path)
+}
+
+func (l *Local) perform(ctx context.Context, req request, task message, dir string) (reply, [][]byte) {
+	result := reply{Kind: kindResult}
+	var in, out string
+	var err error
+	if len(task.files) > 0 {
+		in, err = link(dir, "original", req.Name, task.files[0])
+	}
+	if err == nil && len(task.files) > 1 && req.Op == opRemux {
+		out, err = link(dir, "copy", ".mov", task.files[1])
+	}
+	// Errors name the file as the application knows it.
+	text := func(err error) string {
+		if err == nil {
+			return ""
+		}
+		if in == "" {
+			return err.Error()
+		}
+		return strings.ReplaceAll(err.Error(), in, req.Name)
+	}
+	var blobs [][]byte
+	viewer := blob(task.blobs, 0)
+	keep := func(p media.Previews) {
+		result.Viewer = [2]int{p.Viewer.Width, p.Viewer.Height}
+		result.Grid = [2]int{p.Grid.Width, p.Grid.Height}
+		blobs = [][]byte{p.Viewer.Data, p.Grid.Data}
+	}
+	if err == nil {
+		switch req.Op {
+		case opOriginal:
+			var read Result
+			read, err = l.Original(ctx, Task{Path: in, Mime: req.Mime, Settings: req.Settings, EmbeddedOnly: req.EmbeddedOnly})
+			result.Metadata, result.MetadataErr = read.Metadata, text(read.MetadataErr)
+			result.Width, result.Height, result.Video = read.Width, read.Height, read.Video
+			result.MotionErr, result.Hash, result.HashErr = text(read.MotionErr), read.Hash, text(read.HashErr)
+			if err == nil {
+				keep(read.Previews)
+				if read.Motion != nil {
+					result.HasMotion = true
+					blobs = append(blobs, read.Motion)
+				}
+			}
+		case opExtractMotion:
+			var data []byte
+			data, err = l.ExtractMotion(ctx, in, req.Tag)
+			blobs = [][]byte{data}
+		case opProbeVideo:
+			result.Video, err = l.ProbeVideo(ctx, in)
+		case opRemux:
+			err = media.RemuxInto(ctx, in, out)
+		case opRemuxTo:
+			if len(task.files) < 2 {
+				err = errors.New("no file to write to")
+				break
+			}
+			err = l.RemuxTo(ctx, in, task.files[1])
+		case opRenderGrid:
+			var grid media.Preview
+			grid, err = l.RenderGrid(ctx, viewer, req.Settings)
+			result.Grid = [2]int{grid.Width, grid.Height}
+			blobs = [][]byte{grid.Data}
+		case opRotate:
+			var rotated Rotated
+			rotated, err = l.RotatePreviews(ctx, viewer, req.Degrees, req.Settings)
+			result.Hash, result.HashErr = rotated.Hash, text(rotated.HashErr)
+			keep(rotated.Previews)
+		case opFace:
+			var data []byte
+			data, err = l.FaceThumbnail(ctx, viewer, req.Box)
+			blobs = [][]byte{data}
+		case opHash:
+			result.Hash, err = l.Hash(ctx, viewer)
+		default:
+			err = fmt.Errorf("unknown task %q", req.Op)
+		}
+	}
+	if err != nil {
+		result.Error, result.ToolMissing = text(err), media.ToolMissing(err)
+		blobs = nil
+	}
+	size := 0
+	for _, b := range blobs {
+		size += len(b)
+	}
+	if size > maxBlobs {
+		result.Error, blobs = "the result is too large to pass on", nil
+	}
+	return result, blobs
+}
