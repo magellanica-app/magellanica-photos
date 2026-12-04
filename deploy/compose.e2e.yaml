@@ -37,10 +37,45 @@ services:
       DATABASE_URL: postgres://magellanica:e2e-app@postgres:5432/e2e
       COOKIE_INSECURE: "true"
       IMPORT_STABLE_SECONDS: "1"
+      # The media service reads the pictures and videos, as in the compose files.
+      MEDIA_SOCKET: /run/media/socket
+      MEDIA_TOKEN: e2e-media-token-of-the-test
+      LIBRARY_RO_DIR: /data/ro/library
+      CACHE_RO_DIR: /data/ro/cache
     tmpfs:
       - /tmp:size=256m
       - /data:uid=1000,gid=1000
     volumes:
       - ../backend/internal/media/testdata:/data/import:ro
+      - library:/data/library
+      - cache:/data/cache
+      # The same files again, from which those given to the media service are opened.
+      - library:/data/ro/library:ro
+      - cache:/data/ro/cache:ro
+      - media-socket:/run/media
     ports:
       - "127.0.0.1:18080:8080"
+
+  media:
+    image: magellanica-photos:e2e
+    command: [magellanica-photos, media]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    network_mode: none
+    depends_on: [app]
+    mem_limit: 2560m
+    deploy:
+      replicas: 2
+    environment:
+      MEDIA_SOCKET: /run/media/socket
+      MEDIA_TOKEN: e2e-media-token-of-the-test
+    volumes:
+      - media-socket:/run/media:ro
+      # Temporary files, a volume of each replica's own.
+      - /var/tmp
+
+volumes:
+  library:
+  cache:
+  media-socket:

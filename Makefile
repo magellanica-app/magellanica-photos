@@ -128,7 +128,7 @@ test:
 	status=$$?; $(COMPOSE_TEST) down --volumes; exit $$status
 
 e2e:
-	$(COMPOSE_E2E) up --build --detach --wait app; \
+	$(COMPOSE_E2E) up --build --detach --wait app media; \
 	status=$$?; \
 	if [ $$status -eq 0 ]; then \
 		for i in $$(seq 60); do curl -sf http://127.0.0.1:18080/api/v1/health >/dev/null && break; sleep 1; done; \
@@ -136,7 +136,7 @@ e2e:
 		(cd frontend && E2E_PASSWORD="$(E2E_PASSWORD)" pnpm e2e); \
 		status=$$?; \
 	fi; \
-	if [ $$status -ne 0 ]; then $(COMPOSE_E2E) logs --tail 30 app; fi; \
+	if [ $$status -ne 0 ]; then $(COMPOSE_E2E) logs --tail 30 app media; fi; \
 	$(COMPOSE_E2E) down --volumes; exit $$status
 
 PLATFORM ?= linux/amd64
