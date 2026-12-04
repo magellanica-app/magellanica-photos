@@ -406,6 +406,10 @@ While no replica is connected, uploads are kept and wait, the log of the applica
 
 Starting a process for each file costs time. On 2026-12-04, on an Intel N150 with `WORKERS` at 3, 3551 JPEG in a library folder were processed in 44 minutes with four replicas of 1.5 GB and in 30 minutes by the application itself; 34 RAW files took 135 s and 140 s. No process went over its limit and no RAW file fell back to its preview for want of memory. The peak of each replica (`memory.peak`) reached its limit. That figure includes cache the kernel can take back, and how much of it was cache was not measured.
 
+With replicas of 1 GB (`MEDIA_MEMORY_LIMIT=1024M`) the same files were processed too, with no process over its limit: the JPEG in 48 minutes, with sampling of the memory running for part of it, and the RAW files in 139 s. Peaks reached 650 MiB after the JPEG and 899 MiB after the RAW files, which leaves little room for a larger sensor, so the default stays 1.5 GB. During the JPEG a processing replica held about 100 MiB of its own and up to 550 MiB of cache; one RAW file took 650 MiB of its own.
+
+A replica ends every other process in its container after each file, a `docker exec` into it included. To watch its memory, read its control group on the host: `/sys/fs/cgroup` followed by the path in `/proc/<pid>/cgroup`, with the pid from `docker inspect -f '{{.State.Pid}}' <container>`.
+
 Without `MEDIA_SOCKET` the application reads the files itself, as before.
 
 ### Moving an existing installation to the media service
