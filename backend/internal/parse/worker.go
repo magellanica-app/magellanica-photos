@@ -273,15 +273,14 @@ func link(dir, role, name string, f *os.File) (string, error) {
 	return path, os.Symlink(fmt.Sprintf("/proc/%d/fd/%d", os.Getpid(), f.Fd()), path)
 }
 
-// linked is where tests collect garbage, between the making of the paths and the reading.
-var linked = func() {}
+// reading is where tests collect garbage: the paths are made and nothing is read yet.
+var reading = func() {}
 
 // perform reads what req asks for from the files and blobs of task, which it closes. It holds
 // the files until then: their paths lead through their descriptors, and the garbage collector
 // closes a file that nothing refers to.
 func (l *Local) perform(ctx context.Context, req request, task message, dir string) (reply, [][]byte) {
 	defer task.closeFiles()
-	result := reply{Kind: kindResult}
 	var in, out string
 	var err error
 	if len(task.files) > 0 {
@@ -290,7 +289,21 @@ func (l *Local) perform(ctx context.Context, req request, task message, dir stri
 	if err == nil && len(task.files) > 1 && req.Op == opRemux {
 		out, err = link(dir, "copy", ".mov", task.files[1])
 	}
-	linked()
+	var pipe *os.File
+	if req.Op == opRemuxTo && len(task.files) > 1 {
+		pipe = task.files[1]
+	}
+	if err != nil {
+		return reply{Kind: kindResult, Error: err.Error()}, nil
+	}
+	return l.read(ctx, req, in, out, pipe, blob(task.blobs, 0))
+}
+
+// read reads from the paths and the preview that perform has made ready.
+func (l *Local) read(ctx context.Context, req request, in, out string, pipe *os.File, viewer []byte) (reply, [][]byte) {
+	reading()
+	result := reply{Kind: kindResult}
+	var err error
 	// Errors name the file as the application knows it.
 	text := func(err error) string {
 		if err == nil {
@@ -302,60 +315,57 @@ func (l *Local) perform(ctx context.Context, req request, task message, dir stri
 		return strings.ReplaceAll(err.Error(), in, req.Name)
 	}
 	var blobs [][]byte
-	viewer := blob(task.blobs, 0)
 	keep := func(p media.Previews) {
 		result.Viewer = [2]int{p.Viewer.Width, p.Viewer.Height}
 		result.Grid = [2]int{p.Grid.Width, p.Grid.Height}
 		blobs = [][]byte{p.Viewer.Data, p.Grid.Data}
 	}
-	if err == nil {
-		switch req.Op {
-		case opOriginal:
-			var read Result
-			read, err = l.Original(ctx, Task{Path: in, Mime: req.Mime, Settings: req.Settings, EmbeddedOnly: req.EmbeddedOnly})
-			result.Metadata, result.MetadataErr = read.Metadata, text(read.MetadataErr)
-			result.Width, result.Height, result.Video = read.Width, read.Height, read.Video
-			result.MotionErr, result.Hash, result.HashErr = text(read.MotionErr), read.Hash, text(read.HashErr)
-			if err == nil {
-				keep(read.Previews)
-				if read.Motion != nil {
-					result.HasMotion = true
-					blobs = append(blobs, read.Motion)
-				}
+	switch req.Op {
+	case opOriginal:
+		var read Result
+		read, err = l.Original(ctx, Task{Path: in, Mime: req.Mime, Settings: req.Settings, EmbeddedOnly: req.EmbeddedOnly})
+		result.Metadata, result.MetadataErr = read.Metadata, text(read.MetadataErr)
+		result.Width, result.Height, result.Video = read.Width, read.Height, read.Video
+		result.MotionErr, result.Hash, result.HashErr = text(read.MotionErr), read.Hash, text(read.HashErr)
+		if err == nil {
+			keep(read.Previews)
+			if read.Motion != nil {
+				result.HasMotion = true
+				blobs = append(blobs, read.Motion)
 			}
-		case opExtractMotion:
-			var data []byte
-			data, err = l.ExtractMotion(ctx, in, req.Tag)
-			blobs = [][]byte{data}
-		case opProbeVideo:
-			result.Video, err = l.ProbeVideo(ctx, in)
-		case opRemux:
-			err = media.RemuxInto(ctx, in, out)
-		case opRemuxTo:
-			if len(task.files) < 2 {
-				err = errors.New("no file to write to")
-				break
-			}
-			err = l.RemuxTo(ctx, in, task.files[1])
-		case opRenderGrid:
-			var grid media.Preview
-			grid, err = l.RenderGrid(ctx, viewer, req.Settings)
-			result.Grid = [2]int{grid.Width, grid.Height}
-			blobs = [][]byte{grid.Data}
-		case opRotate:
-			var rotated Rotated
-			rotated, err = l.RotatePreviews(ctx, viewer, req.Degrees, req.Settings)
-			result.Hash, result.HashErr = rotated.Hash, text(rotated.HashErr)
-			keep(rotated.Previews)
-		case opFace:
-			var data []byte
-			data, err = l.FaceThumbnail(ctx, viewer, req.Box)
-			blobs = [][]byte{data}
-		case opHash:
-			result.Hash, err = l.Hash(ctx, viewer)
-		default:
-			err = fmt.Errorf("unknown task %q", req.Op)
 		}
+	case opExtractMotion:
+		var data []byte
+		data, err = l.ExtractMotion(ctx, in, req.Tag)
+		blobs = [][]byte{data}
+	case opProbeVideo:
+		result.Video, err = l.ProbeVideo(ctx, in)
+	case opRemux:
+		err = media.RemuxInto(ctx, in, out)
+	case opRemuxTo:
+		if pipe == nil {
+			err = errors.New("no file to write to")
+			break
+		}
+		err = l.RemuxTo(ctx, in, pipe)
+	case opRenderGrid:
+		var grid media.Preview
+		grid, err = l.RenderGrid(ctx, viewer, req.Settings)
+		result.Grid = [2]int{grid.Width, grid.Height}
+		blobs = [][]byte{grid.Data}
+	case opRotate:
+		var rotated Rotated
+		rotated, err = l.RotatePreviews(ctx, viewer, req.Degrees, req.Settings)
+		result.Hash, result.HashErr = rotated.Hash, text(rotated.HashErr)
+		keep(rotated.Previews)
+	case opFace:
+		var data []byte
+		data, err = l.FaceThumbnail(ctx, viewer, req.Box)
+		blobs = [][]byte{data}
+	case opHash:
+		result.Hash, err = l.Hash(ctx, viewer)
+	default:
+		err = fmt.Errorf("unknown task %q", req.Op)
 	}
 	if err != nil {
 		result.Error, result.ToolMissing = text(err), media.ToolMissing(err)
