@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"runtime"
 	"syscall"
 	"time"
 
@@ -108,7 +109,10 @@ func send(conn *net.UnixConn, header any, blobs [][]byte, files []*os.File) erro
 		}
 		rights = syscall.UnixRights(fds...)
 	}
-	if _, _, err := conn.WriteMsgUnix([]byte{byte(len(blobs))}, rights, nil); err != nil {
+	_, _, err := conn.WriteMsgUnix([]byte{byte(len(blobs))}, rights, nil)
+	// Until here the numbers in rights have to name the files.
+	runtime.KeepAlive(files)
+	if err != nil {
 		return err
 	}
 	lengths := binary.BigEndian.AppendUint64(nil, uint64(len(encoded)))

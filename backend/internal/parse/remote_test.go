@@ -82,7 +82,9 @@ func start(t *testing.T, replicas int, options parse.RemoteOptions) service {
 			Socket: options.Socket, Token: testToken, Scratch: t.TempDir(), MaxMegapixels: 250,
 			Command: func() *exec.Cmd {
 				cmd := exec.Command(os.Args[0])
-				cmd.Env = []string{"PARSE_TEST_TASK=serve"}
+				// Collecting garbage all the time, as a large picture makes the process do, closes
+				// any file that nothing holds on to.
+				cmd.Env = []string{"PARSE_TEST_TASK=serve", "GOGC=1"}
 				tasks <- cmd
 				return cmd
 			},

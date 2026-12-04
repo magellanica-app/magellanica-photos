@@ -273,7 +273,14 @@ func link(dir, role, name string, f *os.File) (string, error) {
 	return path, os.Symlink(fmt.Sprintf("/proc/%d/fd/%d", os.Getpid(), f.Fd()), path)
 }
 
+// linked is where tests collect garbage, between the making of the paths and the reading.
+var linked = func() {}
+
+// perform reads what req asks for from the files and blobs of task, which it closes. It holds
+// the files until then: their paths lead through their descriptors, and the garbage collector
+// closes a file that nothing refers to.
 func (l *Local) perform(ctx context.Context, req request, task message, dir string) (reply, [][]byte) {
+	defer task.closeFiles()
 	result := reply{Kind: kindResult}
 	var in, out string
 	var err error
@@ -283,6 +290,7 @@ func (l *Local) perform(ctx context.Context, req request, task message, dir stri
 	if err == nil && len(task.files) > 1 && req.Op == opRemux {
 		out, err = link(dir, "copy", ".mov", task.files[1])
 	}
+	linked()
 	// Errors name the file as the application knows it.
 	text := func(err error) string {
 		if err == nil {
