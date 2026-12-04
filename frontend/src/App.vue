@@ -9,7 +9,7 @@ import AppToasts from './components/AppToasts.vue'
 import UploadDialog, { type AlbumChoice } from './components/UploadDialog.vue'
 import UploadPanel from './components/UploadPanel.vue'
 import { api } from './api/client'
-import { SOURCE_URL } from './lib/source'
+import { APP_VERSION, SOURCE_URL } from './lib/source'
 import { apiError } from './i18n/apiErrors'
 import { useNoticesStore } from './stores/notices'
 import { ACCEPT, sift } from './lib/uploadFiles'
@@ -181,7 +181,7 @@ window.addEventListener('beforeunload', (event) => {
           <v-list-item v-if="auth.isAdmin" to="/library-folders" prepend-icon="fa-folder-open" :title="t('library.title')" />
           <v-list-item v-if="auth.isAdmin" to="/admin" prepend-icon="fa-gear" :title="t('admin.title')" />
           <v-list-item to="/profile" prepend-icon="fa-user-gear" :title="t('nav.profile')" />
-          <v-list-item :href="SOURCE_URL" target="_blank" rel="noopener" prepend-icon="fa-code" :title="t('common.sourceCode')" />
+          <v-list-item :href="SOURCE_URL" target="_blank" rel="noopener" prepend-icon="fa-code" :title="t('common.sourceCode')" :subtitle="APP_VERSION" />
           <v-list-item prepend-icon="fa-right-from-bracket" :title="t('nav.logout')" @click="logout" />
         </v-list>
       </v-menu>

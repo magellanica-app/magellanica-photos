@@ -4,6 +4,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- The sign-in page and the account menu show what the running image was built from, beside the link to the source code: the last release, the commits since it and the commit, such as `v0.5.0-35-ge6f0348`.
 - **Before updating an existing installation with a compose file, follow "Moving an existing installation" in the deployment guide:** the compose files now sign the application in to PostgreSQL as `magellanica`, a role without SUPERUSER, with a password of its own in the new `APP_DB_PASSWORD`, and do not start without it. A TrueNAS app keeps working with its old YAML until you move it the same way. New installations get the role by themselves.
 - Wrong passwords of a login slow down the address they come from, not everyone: 5 from one address, and 50 for the login from all addresses together. Where a proxy gives the address, one that tries many logins waits after 100. Behind a proxy or tunnel, name the header with the visitor's address in the new `CLIENT_IP_HEADER`, such as `CF-Connecting-IP`, or all visitors still count as one. See "Wrong passwords" in the deployment guide.
 - The compose files and the TrueNAS YAML run the containers with fewer rights: no gaining of privileges, and for the application a read-only file system and no capabilities. Large temporary files of image processing go into `tmp` under the cache. An existing install changes only when its YAML is updated, as in "Container rights" of the deployment guide.

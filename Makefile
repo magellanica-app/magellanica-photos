@@ -141,8 +141,11 @@ e2e:
 
 PLATFORM ?= linux/amd64
 
+# What the image is built from, shown in the interface. VERSION belongs to release.
+VERSION_ARG = --build-arg VERSION="$$(git describe --tags --match 'v*' --long --abbrev=7 --always --dirty || echo dev)"
+
 image:
-	docker buildx build --platform $(PLATFORM) --load -f deploy/Dockerfile -t magellanica-photos:latest .
+	docker buildx build --platform $(PLATFORM) $(VERSION_ARG) --load -f deploy/Dockerfile -t magellanica-photos:latest .
 
 release:
 	scripts/release.sh "$(VERSION)"

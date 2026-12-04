@@ -16,6 +16,8 @@ export default defineConfig({
     __VUE_I18N_FULL_INSTALL__: true,
     __VUE_I18N_LEGACY_API__: false,
     __INTLIFY_PROD_DEVTOOLS__: false,
+    // The image build passes the output of git describe; the build context has no .git.
+    __APP_VERSION__: JSON.stringify(process.env.VERSION || 'dev'),
   },
   server: {
     // Listen on all interfaces so phones on the local network can open the dev server.

@@ -239,6 +239,8 @@ The transcoder's images, the `transcoder-intel` and `transcoder-amd` targets of 
 
 Only the publishing jobs can write packages, and only the release job can write to the repository. The actions are pinned to commits, with the version in a comment. Dependabot (`.github/dependabot.yml`) proposes updates of them and of the dependencies once a month; its pull requests only build the image, so run the tests before merging one.
 
+The image shows what it was built from beside the link to the source code. The publishing jobs and `make image` pass the output of `git describe` as the build argument `VERSION`; a build without it, such as the dev server or a compose build, shows `dev`.
+
 Tests do not run in CI, so run `make test` and, for interface changes, `make e2e` before pushing. On an Apple Silicon Mac, `make e2e` builds and runs the `linux/arm64` image.
 
 ### Releases

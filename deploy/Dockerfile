@@ -6,7 +6,10 @@ WORKDIR /src/frontend
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY frontend/ ./
-RUN pnpm build
+# Shown beside the link to the source. Declared this late so that a new commit keeps the
+# dependency layer cached.
+ARG VERSION=dev
+RUN VERSION="$VERSION" pnpm build
 
 # ffmpeg source and the configure options both builds share: reading MP4
 # and MOV, decoding a frame, tone mapping HDR with zscale and writing a PNG,

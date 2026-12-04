@@ -40,6 +40,11 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # git describe needs the history and the tags.
+          fetch-depth: 0
+      - id: version
+        run: echo "version=$(git describe --tags --match 'v*' --long --abbrev=7 --always)" >> "$GITHUB_OUTPUT"
       - id: arch
         run: echo "name=${PLATFORM#linux/}" >> "$GITHUB_OUTPUT"
         env:
@@ -60,6 +65,7 @@ jobs:
           context: .
           file: deploy/Dockerfile
           platforms: ${{ matrix.platform }}
+          build-args: VERSION=${{ steps.version.outputs.version }}
           labels: ${{ steps.meta.outputs.labels }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=${{ steps.arch.outputs.name }}
