@@ -110,6 +110,10 @@ Queue behavior:
 - Bulk imports run at low priority
 - Processing resumes where it stopped after a restart
 
+## Reading files
+
+Decided on 2026-12-04: everything that reads the bytes of a picture or a video, and of the previews made from them, is behind `parse.Parser`, and a test fails on a call around it. Where `MEDIA_SOCKET` is set, replicas of the media service implement it. They connect to the application, as the volume of the socket is read-only for them and nothing there can be replaced. A connection is one replica ready for one task, so the application does the balancing, and keeps one replica from background work for what somebody waits for. Files are passed as open descriptors from read-only mounts, because a replica runs as the application's user. A replica reads nothing itself: a process it starts ahead, with the libraries up and without the token, takes one task and ends with it, so a file that takes the process over does not see the next one. Reusing processes, or starting the next one early, would be faster and was rejected for that reason. See "Media service" in docs/deployment.md.
+
 ## Machine learning
 
 The ML service has three endpoints: `GET /health` returns the model, the vector size and the preprocessing version; `POST /embed/image` takes a batch of viewer previews; `POST /embed/text` takes a search text. The model name stored with a vector includes the preprocessing version, as resizing and normalization happen in the service.

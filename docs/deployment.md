@@ -22,7 +22,10 @@ Edit `deploy/.env`:
 | `FOLDERS_DIR` | `./data/folders` | Folders read where they are, mounted read-only. See [Library folders](#library-folders) |
 | `IMPORT_STABLE_SECONDS` | `60` | How long a file must stay unchanged before a folder scan imports it |
 | `WORKERS` | `3` | Photos processed at once. Keep at least one core free for the UI |
-| `MEMORY_LIMIT` | `4G` | Memory the application container may take. See [RAW photos](#raw-photos) |
+| `MEDIA_TOKEN` | required | At least 16 characters that the media service proves it knows. See [Media service](#media-service) |
+| `MEDIA_REPLICAS` | `4` | Files the media service reads at once; one more than `WORKERS` |
+| `MEDIA_MEMORY_LIMIT` | `2G` | Memory each replica of the media service may take. See [RAW photos](#raw-photos) |
+| `MEMORY_LIMIT` | `1G` | Memory the application container may take |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. See [Logs](#logs) |
 | `LOG_FORMAT` | `text` | `text`, or `json` for a log collector |
 | `BACKUP_DIR` | `./data/backups` | Nightly database dumps. See [Backups](#backups) |
@@ -195,7 +198,7 @@ Upload NEF, NRW, CR2, CR3, ARW, DNG (including Apple ProRAW), RAF, ORF, RW2, PEF
 
 For the viewer, the server uses the camera's largest embedded JPEG if it reaches the configured viewer size. Otherwise the server uses LibRaw 0.22.3. Mosaic sensors above 120 MP and up to 240 MP use half-size processing, and no sensor above `MAX_MEGAPIXELS` is decoded. Larger files and files with unsupported formats or missing camera colour data can still show an embedded JPEG. If neither source works, the photo reports a processing error. The download button saves the original.
 
-A full decode holds memory in proportion to the sensor: about 1.4 GB for 61 MP and 2.4 GB for 102 MP (measured on 2026-11-21). Only one runs at a time, whatever `WORKERS` is. The application container is limited to 4 GB (`MEMORY_LIMIT`), so a decode that goes wrong cannot take the NAS's memory. If the application goes over the limit, the kernel stops it, Docker starts it again, and the job queue processes the photo again. To see whether that happened, run `docker inspect <container> --format '{{.State.OOMKilled}}'`; `docker stats` shows the current use and the limit. Its figure includes the cache of recently read files, which the kernel gives back when needed; the process's own memory is the `anon` line of `docker exec <container> grep -E '^(anon|file) ' /sys/fs/cgroup/memory.stat`. Memory freed after a decode often stays with the process, so the use seen after an import is not a leak. The image sets `MALLOC_ARENA_MAX=2`, which keeps glibc from holding freed memory in one arena per thread: on 2026-11-28 the process held 680 MiB after hashing the previews of a whole library without it, and 120 MiB with it while an upload of many photos was processed.
+A full decode holds memory in proportion to the sensor: about 1.4 GB for 61 MP and 2.4 GB for 102 MP (measured on 2026-11-21). The [media service](#media-service) does the decoding, one file in a replica, each limited to 2 GB (`MEDIA_MEMORY_LIMIT`), so a decode that goes wrong cannot take the NAS's memory. A process that goes over the limit is stopped and the photo is tried again; a RAW file is then shown from the preview the camera put in it, however small. Where the application reads the files itself, only one full decode runs at a time, whatever `WORKERS` is, and the limit that counts is `MEMORY_LIMIT`: allow 4 GB for large sensors. To see whether a container went over its limit, run `docker inspect <container> --format '{{.State.OOMKilled}}'`; `docker stats` shows the current use and the limit. Its figure includes the cache of recently read files, which the kernel gives back when needed; the process's own memory is the `anon` line of `docker exec <container> grep -E '^(anon|file) ' /sys/fs/cgroup/memory.stat`. Memory freed after a decode often stays with the process, so the use seen after an import is not a leak. The image sets `MALLOC_ARENA_MAX=2`, which keeps glibc from holding freed memory in one arena per thread: on 2026-11-28 the process held 680 MiB after hashing the previews of a whole library without it, and 120 MiB with it while an upload of many photos was processed.
 
 A RAW and JPEG from the same owner are paired if the base name, capture time including sub-seconds, and camera make and model match. The files can come from different directories or uploads. The JPEG stays in the library view. Its owner can switch to RAW in the viewer. Both files go into and out of the trash together.
 
@@ -393,6 +396,22 @@ sudo docker exec -it <postgres container> psql -U photos -d photos -c '\password
 
 Then edit the app's YAML: in `DATABASE_URL`, put `magellanica` and the new password in place of `photos` and the superuser's, and add `APP_DB_PASSWORD` and the `app_role` config as in [the YAML above](#running-on-truenas), for a database made anew later.
 
+## Media service
+
+The pictures and videos people give the application are read by libraries and tools with a long history of faults: libvips, libheif, LibRaw, ExifTool and FFmpeg. In the compose files and the TrueNAS YAML they run in a service of its own, `media`, from the same image. It has no network, no database, none of the application's settings and none of its folders. The application opens a file on a read-only mount, hands the open file over a Unix socket, and writes what comes back itself. A replica reads one file at a time in a process that ends with it.
+
+The application needs `MEDIA_SOCKET`, `MEDIA_TOKEN`, and the library and the cache mounted a second time, read-only, at `LIBRARY_RO_DIR` and `CACHE_RO_DIR`; it does not start if those can be written. The service needs the same `MEDIA_SOCKET` and `MEDIA_TOKEN`, the volume of the socket read-only, a volume of its own at `/var/tmp` in each replica, and the user of the application. It runs without `init`. A dataset mounted inside the library or the cache is read-only on the second mount too with Docker 25 and Linux 5.12 or later.
+
+While no replica is connected, uploads are kept and wait, the log of the application says so, and the people page, turning a photo and downloading a video without its metadata answer that the service is busy.
+
+Starting a process for each file costs time: on 2026-12-04, 200 photos of 12 MP took 36 s with one replica and 14 s with three, of which processing used two, against 23 s and 8 s in the application itself, on an Apple Silicon Mac under Docker.
+
+Without `MEDIA_SOCKET` the application reads the files itself, as before.
+
+### Moving an existing installation to the media service
+
+An installation keeps working as it was until its compose file changes. First finish [Database role](#database-role) and [Container rights](#container-rights) if they are not done. Then, with a compose file, add `MEDIA_TOKEN` to `.env`, remove a `MEMORY_LIMIT` set there or lower it, take the new compose file and image, and run `docker compose up -d`. On TrueNAS, update the app first, then edit its YAML to add what [the YAML below](#running-on-truenas) has for `media`: the four variables and three volumes of `app`, its lower memory limit, the `media` service and the `media_socket` volume.
+
 ## Container rights
 
 The compose files and the TrueNAS YAML run the containers with `no-new-privileges`. The application also has a read-only file system and no capabilities: it writes into the library and the cache, and into a `/tmp` of 256 MiB kept in memory. Large temporary files go into `tmp` under the cache instead. Caddy keeps only the right to bind a port, and in `compose.image.yaml`, where it runs as root, to write into `CADDY_DIR` whoever owns it. An app installed earlier gets none of this until you copy the lines into its YAML; the application runs either way.
@@ -437,7 +456,7 @@ The transcoder, which makes H.264 copies of videos on the graphics as described 
 
 Release notes are on the GitHub releases page and in `CHANGELOG.md`.
 
-Copy `deploy/compose.image.yaml` to a folder on the NAS as `docker-compose.yml`. Next to it, create a `.env` file with `POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `SITE_ADDRESS` and any of the other variables from [First start](#first-start), apart from `HTTP_PORT`. Some of them differ here:
+Copy `deploy/compose.image.yaml` to a folder on the NAS as `docker-compose.yml`. Next to it, create a `.env` file with `POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `MEDIA_TOKEN`, `SITE_ADDRESS` and any of the other variables from [First start](#first-start), apart from `HTTP_PORT`. Some of them differ here:
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -572,6 +591,10 @@ services:
       WORKERS: 3
       IMPORT_STABLE_SECONDS: 60
       LOG_LEVEL: info
+      MEDIA_SOCKET: /run/media/socket
+      MEDIA_TOKEN: change-me-media-token
+      LIBRARY_RO_DIR: /data/ro/library
+      CACHE_RO_DIR: /data/ro/cache
     ports:
       - '127.0.0.1:10303:8080'
     logging:
@@ -584,10 +607,41 @@ services:
       - /mnt/pool/magellanica/cache:/data/cache
       - /mnt/pool/magellanica/import:/data/import:ro
       - /mnt/pool/magellanica/folders:/data/folders:ro
+      - /mnt/pool/magellanica/library:/data/ro/library:ro
+      - /mnt/pool/magellanica/cache:/data/ro/cache:ro
+      - media_socket:/run/media
     deploy:
       resources:
         limits:
-          memory: 4G
+          memory: 1G
+
+  media:
+    image: ghcr.io/magellanica-app/magellanica-photos:latest
+    command: [magellanica-photos, media]
+    restart: unless-stopped
+    user: '568:568'
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    network_mode: none
+    depends_on:
+      - app
+    environment:
+      MEDIA_SOCKET: /run/media/socket
+      MEDIA_TOKEN: change-me-media-token
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '5'
+    volumes:
+      - media_socket:/run/media:ro
+      - /var/tmp
+    deploy:
+      replicas: 4
+      resources:
+        limits:
+          memory: 2G
 
   backup:
     image: postgres:18
@@ -645,6 +699,9 @@ services:
     volumes:
       - /mnt/pool/magellanica/caddy:/data
 
+volumes:
+  media_socket:
+
 configs:
   app_role:
     content: |
@@ -671,6 +728,8 @@ configs:
 Replace `192.168.0.101, 10.8.1.7` with the addresses that browsers and phones use for the NAS, separated by commas. Each address gets its own certificate.
 
 An app installed from the earlier YAML, which served plain HTTP on port 10303, changes over when you edit its YAML to this one. The session cookie then needs HTTPS, so log in again at the new address.
+
+`MEDIA_TOKEN` appears twice with the same value, such as the output of `openssl rand -hex 32`. See [Media service](#media-service).
 
 There are two passwords. That of the database superuser appears twice, in `POSTGRES_PASSWORD` and `PGPASSWORD`, and both must match. That of the application's [role](#database-role) appears in `APP_DB_PASSWORD` and in `DATABASE_URL`, and must be another one. An app installed from an earlier YAML first follows [Moving an existing installation](#moving-an-existing-installation). Set `TZ` to your time zone for the nightly dump at `BACKUP_TIME`. In the `backup` script, `$$` stands for `$`, as Compose would otherwise fill in the variables itself. Use only URL-safe characters.
 

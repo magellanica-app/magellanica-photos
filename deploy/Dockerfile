@@ -242,7 +242,7 @@ USER 1000:1000
 FROM runtime
 COPY --from=ffmpeg /opt/ffmpeg/lib /opt/ffmpeg/lib
 COPY --from=ffmpeg /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg/bin/ffprobe /usr/local/bin/
-# A new volume takes the owner of the folder it is first mounted on: that of the socket of the
-# media service, and those of the library and the cache.
-RUN install -d -o 1000 -g 1000 /run/media /data /data/library /data/cache
+# A new volume takes the owner and the mode of the folder it is first mounted on. The
+# application, whatever user it runs as, makes the socket of the media service in /run/media.
+RUN install -d -o 1000 -g 1000 /data /data/library /data/cache && install -d -m 1777 /run/media
 USER 1000:1000
