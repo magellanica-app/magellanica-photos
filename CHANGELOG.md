@@ -4,7 +4,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
-- Pictures and videos are read by a service of its own, `media`, from the same image: no network, no database, no secrets and no library, one open file at a time in a process that ends with it. The compose files and the TrueNAS YAML run four replicas with 2 GB each and give the application 1 GB. A new compose file needs `MEDIA_TOKEN`; an installation keeps working as it was until its compose file changes. Processing takes longer, as every file starts a process. See "Media service" in docs/deployment.md.
+- Pictures and videos are read by a service of its own, `media`, from the same image: no network, no database, no secrets and no library, one open file at a time in a process that ends with it. The compose files and the TrueNAS YAML run four replicas with 1.5 GB each and give the application 1 GB. A new compose file needs `MEDIA_TOKEN`; an installation keeps working as it was until its compose file changes. Processing takes longer, as every file starts a process: on an Intel N150, 3551 JPEG took 44 minutes instead of 30. See "Media service" in docs/deployment.md.
 - A download of a video without its metadata that is not taken for two minutes ends, rather than keeping ffmpeg waiting.
 - libvips no longer offers the loaders its authors do not trust with files from anyone, such as ImageMagick's and those of PDF, SVG or JPEG XL, none of which reads a format the application accepts.
 - The published image installs its Debian packages afresh with every build, so Debian's fixes arrive with the next one rather than with the next base image. An update downloads about 60 MB more.

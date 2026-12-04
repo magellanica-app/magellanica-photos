@@ -24,7 +24,7 @@ Edit `deploy/.env`:
 | `WORKERS` | `3` | Photos processed at once. Keep at least one core free for the UI |
 | `MEDIA_TOKEN` | required | At least 16 characters that the media service proves it knows. See [Media service](#media-service) |
 | `MEDIA_REPLICAS` | `4` | Files the media service reads at once; one more than `WORKERS` |
-| `MEDIA_MEMORY_LIMIT` | `2G` | Memory each replica of the media service may take. See [RAW photos](#raw-photos) |
+| `MEDIA_MEMORY_LIMIT` | `1536M` | Memory each replica of the media service may take. See [RAW photos](#raw-photos) |
 | `MEMORY_LIMIT` | `1G` | Memory the application container may take |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. See [Logs](#logs) |
 | `LOG_FORMAT` | `text` | `text`, or `json` for a log collector |
@@ -198,7 +198,7 @@ Upload NEF, NRW, CR2, CR3, ARW, DNG (including Apple ProRAW), RAF, ORF, RW2, PEF
 
 For the viewer, the server uses the camera's largest embedded JPEG if it reaches the configured viewer size. Otherwise the server uses LibRaw 0.22.3. Mosaic sensors above 120 MP and up to 240 MP use half-size processing, and no sensor above `MAX_MEGAPIXELS` is decoded. Larger files and files with unsupported formats or missing camera colour data can still show an embedded JPEG. If neither source works, the photo reports a processing error. The download button saves the original.
 
-A full decode holds memory in proportion to the sensor: about 1.4 GB for 61 MP and 2.4 GB for 102 MP (measured on 2026-11-21). The [media service](#media-service) does the decoding, one file in a replica, each limited to 2 GB (`MEDIA_MEMORY_LIMIT`), so a decode that goes wrong cannot take the NAS's memory. A process that goes over the limit is stopped and the photo is tried again; a RAW file is then shown from the preview the camera put in it, however small. Where the application reads the files itself, only one full decode runs at a time, whatever `WORKERS` is, and the limit that counts is `MEMORY_LIMIT`: allow 4 GB for large sensors. To see whether a container went over its limit, run `docker inspect <container> --format '{{.State.OOMKilled}}'`; `docker stats` shows the current use and the limit. Its figure includes the cache of recently read files, which the kernel gives back when needed; the process's own memory is the `anon` line of `docker exec <container> grep -E '^(anon|file) ' /sys/fs/cgroup/memory.stat`. Memory freed after a decode often stays with the process, so the use seen after an import is not a leak. The image sets `MALLOC_ARENA_MAX=2`, which keeps glibc from holding freed memory in one arena per thread: on 2026-11-28 the process held 680 MiB after hashing the previews of a whole library without it, and 120 MiB with it while an upload of many photos was processed.
+A full decode holds memory in proportion to the sensor: about 1.4 GB for 61 MP and 2.4 GB for 102 MP (measured on 2026-11-21). The [media service](#media-service) does the decoding, one file in a replica, each limited to 1.5 GB (`MEDIA_MEMORY_LIMIT`), so a decode that goes wrong cannot take the NAS's memory. A process that goes over the limit is stopped and the photo is tried again; a RAW file is then shown from the preview the camera put in it, however small. Where the application reads the files itself, only one full decode runs at a time, whatever `WORKERS` is, and the limit that counts is `MEMORY_LIMIT`: allow 4 GB for large sensors. To see whether a container went over its limit, run `docker inspect <container> --format '{{.State.OOMKilled}}'`; `docker stats` shows the current use and the limit. Its figure includes the cache of recently read files, which the kernel gives back when needed; the process's own memory is the `anon` line of `docker exec <container> grep -E '^(anon|file) ' /sys/fs/cgroup/memory.stat`. Memory freed after a decode often stays with the process, so the use seen after an import is not a leak. The image sets `MALLOC_ARENA_MAX=2`, which keeps glibc from holding freed memory in one arena per thread: on 2026-11-28 the process held 680 MiB after hashing the previews of a whole library without it, and 120 MiB with it while an upload of many photos was processed.
 
 A RAW and JPEG from the same owner are paired if the base name, capture time including sub-seconds, and camera make and model match. The files can come from different directories or uploads. The JPEG stays in the library view. Its owner can switch to RAW in the viewer. Both files go into and out of the trash together.
 
@@ -404,7 +404,7 @@ The application needs `MEDIA_SOCKET`, `MEDIA_TOKEN`, and the library and the cac
 
 While no replica is connected, uploads are kept and wait, the log of the application says so, and the people page, turning a photo and downloading a video without its metadata answer that the service is busy.
 
-Starting a process for each file costs time: on 2026-12-04, 200 photos of 12 MP took 36 s with one replica and 14 s with three, of which processing used two, against 23 s and 8 s in the application itself, on an Apple Silicon Mac under Docker.
+Starting a process for each file costs time. On 2026-12-04, on an Intel N150 with `WORKERS` at 3, 3551 JPEG in a library folder were processed in 44 minutes with four replicas of 1.5 GB and in 30 minutes by the application itself; 34 RAW files took 135 s and 140 s. No process went over its limit and no RAW file fell back to its preview for want of memory. The peak of each replica (`memory.peak`) reached its limit. That figure includes cache the kernel can take back, and how much of it was cache was not measured.
 
 Without `MEDIA_SOCKET` the application reads the files itself, as before.
 
@@ -641,7 +641,7 @@ services:
       replicas: 4
       resources:
         limits:
-          memory: 2G
+          memory: 1536M
 
   backup:
     image: postgres:18

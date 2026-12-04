@@ -124,7 +124,7 @@ services:
       replicas: ${MEDIA_REPLICAS:-4}
       resources:
         limits:
-          memory: ${MEDIA_MEMORY_LIMIT:-2G}
+          memory: ${MEDIA_MEMORY_LIMIT:-1536M}
     volumes:
       - media_socket:/run/media:ro
       # Temporary files, on a volume of each replica's own.
