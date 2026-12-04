@@ -126,3 +126,20 @@ func TestLoadClientIPHeader(t *testing.T) {
 		t.Error("two headers are accepted")
 	}
 }
+
+func TestLoadMaxMegapixels(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://localhost/photos")
+	for value, want := range map[string]int{"": 240, "50": 50, "1000": 1000} {
+		t.Setenv("MAX_MEGAPIXELS", value)
+		cfg, err := Load()
+		if err != nil || cfg.MaxMegapixels != want {
+			t.Errorf("MAX_MEGAPIXELS=%q: %d, %v, want %d", value, cfg.MaxMegapixels, err, want)
+		}
+	}
+	for _, value := range []string{"0", "-1", "1001", "50MP"} {
+		t.Setenv("MAX_MEGAPIXELS", value)
+		if _, err := Load(); err == nil {
+			t.Errorf("MAX_MEGAPIXELS=%q is accepted", value)
+		}
+	}
+}

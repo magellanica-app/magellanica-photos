@@ -31,6 +31,7 @@ Edit `deploy/.env`:
 | `TZ` | `UTC` | Time zone of `BACKUP_TIME`, for example `Europe/Moscow` |
 | `ML_URL` | empty | The ML service, for example `http://mac.local:8090`. See [Search and people](#search-and-people) |
 | `ML_TOKEN` | empty | Token the application sends to the ML service. People need it |
+| `MAX_MEGAPIXELS` | `240` | The largest picture that is decoded, from 1 to 1000. A larger one is kept and marked as failed. Lower it where memory is short |
 | `CLIENT_IP_HEADER` | empty | Header in which a trusted proxy gives the client's address. See [Wrong passwords](#wrong-passwords) |
 | `HTTP_PORT` | `80` | HTTP port on the host |
 | `HTTPS_PORT` | `443` | HTTPS port on the host |
@@ -172,7 +173,7 @@ FolderSync needs HTTPS: given an `http://` address, it still tries TLS and repor
 3. Set the app to upload only. Photos and videos are accepted, other files are refused. The video of an iPhone Live Photo is paired with its photo and plays as its motion, as long as the app keeps Apple's `ContentIdentifier` tag in both files.
 4. To sort uploads into albums, give each folder pair in the app its own server folder, such as `/Camera` and `/Telegram`. Then, under **Albums for folders** in the profile, choose **Link a folder** and pick the folder and the album. A folder can be linked before the app creates it, and `/` links the whole tree.
 
-Files deleted in the app, or by the app's sync, disappear from the WebDAV folder and stay in the library. Photos in the trash stay there when the app sends them again. A photo can be up to 512 MiB and a video up to 4 GiB. A picture over 240 megapixels is kept and marked as failed, and an upload that stops, or brings less than 16 KiB in a minute, ends with an answer of 408.
+Files deleted in the app, or by the app's sync, disappear from the WebDAV folder and stay in the library. Photos in the trash stay there when the app sends them again. A photo can be up to 512 MiB and a video up to 4 GiB. A picture over `MAX_MEGAPIXELS` (240) is kept and marked as failed, and an upload that stops, or brings less than 16 KiB in a minute, ends with an answer of 408.
 
 ## Live Photos
 

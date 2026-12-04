@@ -23,7 +23,7 @@ typedef struct {
 #define RAW_MAX_PIXELS UINT64_C(240000000)
 #define RAW_UNPACK_MB 1536
 
-static int raw_thumbnail(const char *path, int edge, int *width, int *height, RawThumbnail *result, char **error) {
+static int raw_thumbnail(const char *path, int edge, uint64_t max_pixels, int *width, int *height, RawThumbnail *result, char **error) {
 	libraw_data_t *raw = libraw_init(0);
 	libraw_processed_image_t *bitmap = NULL;
 	VipsImage *source = NULL;
@@ -48,7 +48,7 @@ static int raw_thumbnail(const char *path, int edge, int *width, int *height, Ra
 	}
 
 	const uint64_t pixels = (uint64_t)raw->sizes.raw_width * raw->sizes.raw_height;
-	if (pixels > RAW_MAX_PIXELS || (pixels > RAW_FULL_PIXELS && !raw->idata.filters)) {
+	if (pixels > RAW_MAX_PIXELS || pixels > max_pixels || (pixels > RAW_FULL_PIXELS && !raw->idata.filters)) {
 		*error = g_strdup("RAW sensor exceeds the safe decode size");
 		goto done;
 	}
@@ -282,7 +282,7 @@ func decodeRAW(path string, settings Settings) (Previews, int, int, error) {
 	var width, height C.int
 	var thumbnail C.RawThumbnail
 	var cError *C.char
-	if C.raw_thumbnail(filename, C.int(settings.ViewerEdge), &width, &height, &thumbnail, &cError) != 0 {
+	if C.raw_thumbnail(filename, C.int(settings.ViewerEdge), C.uint64_t(maxPixels), &width, &height, &thumbnail, &cError) != 0 {
 		message := strings.TrimSpace(C.GoString(cError))
 		C.g_free(C.gpointer(cError))
 		if message == "" {

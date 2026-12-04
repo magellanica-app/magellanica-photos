@@ -156,6 +156,7 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 			return err
 		}
 	}
+	media.SetMaxMegapixels(cfg.MaxMegapixels)
 	if err := media.Startup(); err != nil {
 		return fmt.Errorf("start libvips: %w", err)
 	}

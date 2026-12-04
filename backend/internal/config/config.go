@@ -22,8 +22,10 @@ type Config struct {
 	FoldersDir               string
 	ImportDir                string
 	ImportStable             time.Duration
-	Workers                  int
-	CookieSecure             bool
+	// MaxMegapixels is the largest picture that is decoded.
+	MaxMegapixels int
+	Workers       int
+	CookieSecure  bool
 	// ClientIPHeader names the header in which a trusted proxy gives the client's address, such as
 	// CF-Connecting-IP. Empty when the application must not believe any such header.
 	ClientIPHeader string
@@ -141,6 +143,10 @@ func Load() (Config, error) {
 		return Config{}, errors.New("WORKERS must be a positive number")
 	}
 	cfg.Workers = workers
+	cfg.MaxMegapixels, err = strconv.Atoi(getenv("MAX_MEGAPIXELS", "240"))
+	if err != nil || cfg.MaxMegapixels < 1 || cfg.MaxMegapixels > 1000 {
+		return Config{}, errors.New("MAX_MEGAPIXELS must be a number from 1 to 1000")
+	}
 	stable, err := strconv.Atoi(getenv("IMPORT_STABLE_SECONDS", "60"))
 	if err != nil || stable < 0 {
 		return Config{}, errors.New("IMPORT_STABLE_SECONDS must be zero or a positive number")
