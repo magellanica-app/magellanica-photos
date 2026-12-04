@@ -31,14 +31,43 @@ func names(list ...string) map[string]bool {
 	return set
 }
 
+// readers are the folders of the backend that may read files: this package, those it reads
+// with, and the benchmark of them, which is not part of the application.
+var readers = names("internal/parse", "internal/media", "internal/metadata", "cmd/imgbench")
+
+// tool tells whether call starts a program that reads pictures or videos. vaapi may start ffmpeg:
+// the application asks it only what ffmpeg and the graphics can do, and the transcoder, which
+// has a container of its own, makes the copies.
+func tool(path string, call *ast.CallExpr) (string, bool) {
+	selector, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || strings.Contains(path, "internal/vaapi/") {
+		return "", false
+	}
+	if x, ok := selector.X.(*ast.Ident); !ok || x.Name != "exec" {
+		return "", false
+	}
+	first := map[string]int{"Command": 0, "CommandContext": 1}
+	at, ok := first[selector.Sel.Name]
+	if !ok || len(call.Args) <= at {
+		return "", false
+	}
+	literal, ok := call.Args[at].(*ast.BasicLit)
+	if !ok {
+		return "", false
+	}
+	name, _ := strconv.Unquote(literal.Value)
+	name = filepath.Base(name)
+	return name, name == "ffmpeg" || name == "ffprobe" || name == "exiftool" || strings.HasPrefix(name, "vips")
+}
+
 func TestNothingParsesOutside(t *testing.T) {
-	err := filepath.WalkDir("..", func(path string, entry fs.DirEntry, err error) error {
+	root := filepath.Join("..", "..")
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if entry.IsDir() {
-			switch path {
-			case filepath.Join("..", "parse"), filepath.Join("..", "media"), filepath.Join("..", "metadata"):
+			if relative, err := filepath.Rel(root, path); err == nil && readers[filepath.ToSlash(relative)] {
 				return fs.SkipDir
 			}
 			return nil
@@ -74,6 +103,11 @@ func TestNothingParsesOutside(t *testing.T) {
 					if name, ok := guarded[x.Name]; ok && !pure[name][selector.Sel.Name] {
 						t.Errorf("%s uses %s.%s: files and pictures are read through package parse", path, name, selector.Sel.Name)
 					}
+				}
+			}
+			if call, ok := node.(*ast.CallExpr); ok {
+				if name, ok := tool(filepath.ToSlash(path), call); ok {
+					t.Errorf("%s starts %s: files and pictures are read through package parse", path, name)
 				}
 			}
 			return true
