@@ -304,6 +304,8 @@ func newParser(cfg config.Config, layout storage.Layout) (parse.Parser, func(), 
 		Token:          cfg.MediaToken,
 		WarmEXIFSocket: os.Getenv("MEDIA_WARM_EXIF_SOCKET"),
 		WarmJPEGSocket: os.Getenv("MEDIA_WARM_JPEG_SOCKET"),
+		// Experimental, for measuring: render a JPEG while its metadata is read.
+		WarmJPEGParallel: os.Getenv("MEDIA_WARM_JPEG_PARALLEL") == "1",
 		Mounts: []parse.Mount{
 			{Dir: layout.Library, ReadOnly: cfg.LibraryReadOnlyDir},
 			{Dir: layout.Cache, ReadOnly: cfg.CacheReadOnlyDir},

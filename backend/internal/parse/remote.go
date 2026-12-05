@@ -50,6 +50,9 @@ type RemoteOptions struct {
 	WarmEXIFSocket string
 	// WarmJPEGSocket enables the optional native JPEG renderer.
 	WarmJPEGSocket string
+	// WarmJPEGParallel renders a JPEG while its metadata is still being read. A Motion Photo,
+	// known only from its metadata, is then rendered once for nothing.
+	WarmJPEGParallel bool
 	// Mounts are the folders whose files are read.
 	Mounts []Mount
 	// MaxMegapixels is the largest picture that is decoded; zero means 250.
@@ -453,13 +456,33 @@ func (r *Remote) onFile(ctx context.Context, interactive bool, req request, path
 	}
 	defer f.Close()
 	req.Name = path
+	var stages *Stages
+	if req.Op == opOriginal && req.Mime == "image/jpeg" {
+		stages = StartStages("remote stages")
+		defer stages.Done()
+	}
 	var blobs [][]byte
 	if req.Op == opOriginal && req.Mime == "image/jpeg" && r.warm != nil {
-		if data, err := r.warm.read(ctx, f); err == nil {
+		var render func([]byte) (reply, [][]byte, error)
+		if r.jpeg != nil && req.Settings.Format == media.WebP {
+			render = func(tags []byte) (reply, [][]byte, error) {
+				return r.renderWarmJPEG(ctx, f, req.Settings, tags)
+			}
+			if r.options.WarmJPEGParallel {
+				started := r.startWarmJPEG(ctx, f, req.Settings)
+				// The file stays open and the renderer's slot taken until it has answered.
+				defer started.wait()
+				render = started.result
+			}
+		}
+		data, err := r.warm.read(ctx, f)
+		stages.Mark("exif")
+		if err == nil {
 			blobs = [][]byte{data}
 			slog.Debug("read JPEG metadata with warm ExifTool")
-			if r.jpeg != nil && req.Settings.Format == media.WebP {
-				result, previews, err := r.renderWarmJPEG(ctx, f, req.Settings, data)
+			if render != nil {
+				result, previews, err := render(data)
+				stages.Mark("jpeg")
 				if err == nil {
 					slog.Debug("render JPEG with warm libvips")
 					return result, previews, nil
@@ -475,7 +498,9 @@ func (r *Remote) onFile(ctx context.Context, interactive bool, req request, path
 			slog.Debug("fall back from warm ExifTool", "error", err)
 		}
 	}
-	return r.do(ctx, interactive, req, blobs, append([]*os.File{f}, also...), nil)
+	result, answer, err := r.do(ctx, interactive, req, blobs, append([]*os.File{f}, also...), nil)
+	stages.Mark("task")
+	return result, answer, err
 }
 
 func blob(blobs [][]byte, i int) []byte {

@@ -97,6 +97,22 @@ sub sweep {
     }
 }
 
+# ExifTool loads the code for a kind of metadata when a file first needs it. A
+# forked parser would load it again for every file, so the parent loads what
+# camera JPEGs use. A module missing here only costs time in each child.
+sub preload {
+    require Digest::MD5;
+    require "Image/ExifTool/$_" for qw(
+        Writer.pl XMP2.pl Charset.pm Fixup.pm Import.pm TagLookup.pm Trailer.pm
+        JPEG.pm JSON.pm CBOR.pm PLIST.pm ICC_Profile.pm IPTC.pm Photoshop.pm
+        MWG.pm Jpeg2000.pm
+        Apple.pm Canon.pm CanonCustom.pm CanonVRD.pm Casio.pm DJI.pm FLIR.pm
+        FujiFilm.pm GoPro.pm Kodak.pm Microsoft.pm Minolta.pm Motorola.pm
+        Nikon.pm NikonCapture.pm NikonCustom.pm Olympus.pm Panasonic.pm
+        Pentax.pm Ricoh.pm Samsung.pm Sigma.pm Sony.pm
+    );
+}
+
 # Restrict only the forked parser. It has no sockets after closing inherited
 # descriptors. Deny creating or connecting sockets, and alternate syscall ABIs.
 sub restrict_parser {
@@ -204,6 +220,7 @@ sub run {
     syscall(&SYS_prctl, 4, 0, 0, 0, 0) == 0 or die "PR_SET_DUMPABLE: $!";
     %ENV = (PATH => '/usr/bin:/bin', HOME => '/nonexistent', LC_ALL => 'C');
     chdir '/';
+    preload();
     for my $path (@warm) {
         die "Cannot preload $path" unless defined jpeg_json($path);
     }

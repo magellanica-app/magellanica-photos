@@ -7,6 +7,7 @@ use JSON::PP qw(decode_json);
 use Test::More;
 
 require "$Bin/warm-exif.pl";
+preload();    # As the service reads: with the modules of camera JPEGs already loaded.
 
 sub cli_json {
     my ($path) = @_;

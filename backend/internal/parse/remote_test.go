@@ -3,8 +3,10 @@ package parse_test
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -400,5 +402,107 @@ func TestRemoteJPEGWithWarmEXIF(t *testing.T) {
 		len(got.Motion) == 0 || !bytes.Equal(got.Motion, want.Motion) ||
 		!bytes.Equal(got.Previews.Viewer.Data, want.Previews.Viewer.Data) {
 		t.Fatalf("warm JPEG changed metadata, motion, or preview: %v", err)
+	}
+}
+
+// warmPeer plays one warm service: it takes the connection and one request with a file.
+func warmPeer(t *testing.T, socket string, length int) (*net.UnixConn, func() (*os.File, error)) {
+	t.Helper()
+	peer, err := net.DialUnix("unix", nil, &net.UnixAddr{Name: socket, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { peer.Close() })
+	peer.SetDeadline(time.Now().Add(5 * time.Second))
+	return peer, func() (*os.File, error) {
+		request := make([]byte, length)
+		control := make([]byte, syscall.CmsgSpace(4))
+		read, n, _, _, err := peer.ReadMsgUnix(request, control)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := io.ReadFull(peer, request[read:]); err != nil {
+			return nil, err
+		}
+		messages, err := syscall.ParseSocketControlMessage(control[:n])
+		if err != nil || len(messages) != 1 {
+			return nil, fmt.Errorf("invalid warm request: %v", err)
+		}
+		fds, err := syscall.ParseUnixRights(&messages[0])
+		if err != nil || len(fds) != 1 {
+			return nil, fmt.Errorf("invalid warm descriptor: %v", err)
+		}
+		return os.NewFile(uintptr(fds[0]), "jpeg"), nil
+	}
+}
+
+// With parallel rendering the renderer is asked before the metadata is there. A Motion Photo,
+// which only its metadata tells, still takes the ordinary path.
+func TestRemoteJPEGRendersWhileReadingMetadata(t *testing.T) {
+	t.Setenv("MEDIA_DEFER_EXIFTOOL", "1")
+	dir := t.TempDir()
+	exifSocket, jpegSocket := filepath.Join(dir, "exif"), filepath.Join(dir, "jpeg")
+	s := start(t, 1, parse.RemoteOptions{WarmEXIFSocket: exifSocket, WarmJPEGSocket: jpegSocket, WarmJPEGParallel: true})
+	exif, takeExif := warmPeer(t, exifSocket, 1)
+	renderer, takeJPEG := warmPeer(t, jpegSocket, 25)
+
+	for deadline := time.Now().Add(5 * time.Second); !s.remote.WarmReady(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the warm services were not taken")
+		}
+	}
+
+	// What the native renderer would answer; no picture of the fixture looks like this.
+	webp := []byte("RIFF\x04\x00\x00\x00WEBP")
+	frame := []byte{}
+	for _, value := range []uint32{30, 20, 30, 20, 30, 20, 0, 7, uint32(len(webp)), uint32(len(webp))} {
+		frame = binary.BigEndian.AppendUint32(frame, value)
+	}
+	frame = append(append(frame, webp...), webp...)
+
+	for _, c := range []struct {
+		file   string
+		motion bool
+	}{{"rotated.jpg", false}, {"motion.jpg", true}} {
+		played := make(chan error, 1)
+		go func() {
+			played <- func() error {
+				original, err := takeExif()
+				if err != nil {
+					return err
+				}
+				defer original.Close()
+				// Answering the renderer first only works if it was asked without the tags.
+				picture, err := takeJPEG()
+				if err != nil {
+					return err
+				}
+				picture.Close()
+				if _, err := fmt.Fprintf(renderer, "START\nOK %d\n%s", len(frame), frame); err != nil {
+					return err
+				}
+				tool := exec.Command("exiftool", "-config", "", "-n", "-j", "-")
+				tool.Stdin = original
+				body, err := tool.Output()
+				if err != nil {
+					return err
+				}
+				_, err = fmt.Fprintf(exif, "START\nOK %d\n%s", len(body), body)
+				return err
+			}()
+		}()
+		task := parse.Task{Path: filepath.Join(s.library, c.file), Mime: "image/jpeg", Settings: media.DefaultSettings()}
+		task.Settings.Format = media.WebP
+		got, err := s.remote.Original(context.Background(), task)
+		if err := <-played; err != nil {
+			t.Fatal(err)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		native := bytes.Equal(got.Previews.Viewer.Data, webp)
+		if native == c.motion || (c.motion && len(got.Motion) == 0) || len(got.Metadata.Tags) == 0 {
+			t.Errorf("%s: native renderer used = %t, motion %d bytes", c.file, native, len(got.Motion))
+		}
 	}
 }
