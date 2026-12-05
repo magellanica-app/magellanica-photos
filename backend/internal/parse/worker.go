@@ -30,7 +30,17 @@ type Replica struct {
 	// Command starts a process that calls ServeTask.
 	Command func() *exec.Cmd
 	// Clean ends what a task has left behind, after its process: see Sandbox.
-	Clean func()
+	Clean func(Kept)
+}
+
+// Kept is what the cleanup after a task leaves behind it.
+type Kept struct {
+	// Processes are those the replica started that go on to later tasks. Whatever they start
+	// ends with the task.
+	Processes []int
+	// Folder is the folder of temporary files of a process that waits for the next task. It is
+	// emptied like the rest.
+	Folder string
 }
 
 // child is the process of the next task.
@@ -187,7 +197,7 @@ func (r *Replica) end(c *child) string {
 	}
 	c.conn.Close()
 	if r.Clean != nil {
-		r.Clean()
+		r.Clean(Kept{})
 	}
 	if err := os.RemoveAll(c.scratch); err != nil {
 		slog.Warn("remove the temporary files of a task", "error", err)

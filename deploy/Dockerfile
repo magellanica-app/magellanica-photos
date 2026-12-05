@@ -140,7 +140,8 @@ COPY --from=ffmpeg-intel /opt/ffmpeg/lib /opt/ffmpeg-intel/lib
 COPY --from=ffmpeg-intel /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg-intel/bin/ffmpeg
 RUN printf '#!/bin/sh\nLD_LIBRARY_PATH=/opt/ffmpeg-intel/lib exec /opt/ffmpeg-intel/bin/ffmpeg "$@"\n' > /usr/local/bin/ffmpeg-intel \
     && chmod +x /usr/local/bin/ffmpeg-intel
-CMD ["sh", "-c", "go vet ./... && go test ./..."]
+# The cleanup of the media service is tested as the first process of the container, as it runs.
+CMD ["sh", "-c", "go vet ./... && go test ./... && go test -c -o /tmp/parse.test ./internal/parse && cd internal/parse && exec /tmp/parse.test -test.run '^TestSandbox' -test.v -test.timeout 60s"]
 
 # Regenerates the fixtures of internal/media. Making the sample videos needs
 # Debian's full ffmpeg, with lavfi and libx264, and the DNG files python3.
