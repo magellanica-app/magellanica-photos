@@ -26,3 +26,11 @@ SELECT * FROM video_settings;
 UPDATE video_settings
 SET transcode = @transcode
 RETURNING *;
+
+-- name: GetMediaSettings :one
+SELECT * FROM media_settings;
+
+-- name: UpdateMediaSettings :one
+UPDATE media_settings
+SET warm = @warm
+RETURNING *;

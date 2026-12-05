@@ -768,6 +768,10 @@ const de: typeof en = {
     videoHardware: 'Die Grafik von {device} erstellt H.264-Kopien',
     videoLowPower: 'stromsparender Encoder',
     videoNoHardware: 'Keine Grafik für H.264-Kopien',
+    media: 'Mediendienst',
+    warm: 'Beschleunigte Verarbeitung',
+    warmHint: 'Dateien werden schneller verarbeitet, und jede Replik des Mediendienstes belegt beim Warten etwa 55 MiB mehr Speicher. Die zwischen Dateien weiterlaufenden Prozesse schwächen die Isolation des Dienstes etwas.',
+    warmUnavailable: 'Es gibt keinen Mediendienst: Die Anwendung liest die Dateien selbst.',
     faces: 'Personen',
     retryMinScore: 'Mindestsicherheit für Gesichter auf kontrastarmen Fotos',
     retryMinScoreHint:

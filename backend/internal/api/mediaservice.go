@@ -1,0 +1,51 @@
+package api
+
+import (
+	"net/http"
+
+	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
+)
+
+// WarmSwitch turns the warm processes of the media service on and off while it runs.
+type WarmSwitch interface{ SetWarm(on bool) }
+
+type mediaSettingsJSON struct {
+	Warm bool `json:"warm"`
+	// Available is false where the application reads files itself, without the media service.
+	Available bool `json:"available"`
+}
+
+func (s *server) mediaSettingsJSON(settings store.MediaSetting) mediaSettingsJSON {
+	return mediaSettingsJSON{Warm: settings.Warm, Available: s.Warm != nil}
+}
+
+func (s *server) getMediaSettings(w http.ResponseWriter, r *http.Request) {
+	settings, err := s.Queries.GetMediaSettings(r.Context())
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.mediaSettingsJSON(settings))
+}
+
+func (s *server) updateMediaSettings(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Warm *bool `json:"warm"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.Warm == nil {
+		writeError(w, http.StatusBadRequest, "warm must be true or false")
+		return
+	}
+	settings, err := s.Queries.UpdateMediaSettings(r.Context(), *req.Warm)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	if s.Warm != nil {
+		s.Warm.SetWarm(settings.Warm)
+	}
+	writeJSON(w, http.StatusOK, s.mediaSettingsJSON(settings))
+}

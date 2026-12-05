@@ -49,6 +49,15 @@ func (w warmProcesses) ensure(ctx context.Context, tmp string) {
 	}
 }
 
+// retry forgets the failed starts, so that processes asked for anew are tried at once.
+func (w warmProcesses) retry() {
+	for _, z := range w.all() {
+		if z != nil {
+			z.failed = time.Time{}
+		}
+	}
+}
+
 func (w warmProcesses) running() []int {
 	var pids []int
 	for _, z := range w.all() {

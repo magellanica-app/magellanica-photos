@@ -769,6 +769,10 @@ export default {
     videoHardware: 'Graphics on {device} make H.264 copies',
     videoLowPower: 'low-power encoder',
     videoNoHardware: 'No graphics for H.264 copies',
+    media: 'Media service',
+    warm: 'Accelerated processing',
+    warmHint: 'Files are processed faster, and each replica of the media service takes about 55 MiB more memory while it waits. The processes kept between files weaken the isolation of the service a little.',
+    warmUnavailable: 'There is no media service: the application reads files itself.',
     faces: 'People',
     retryMinScore: 'Least confidence for faces on low-contrast photos',
     retryMinScoreHint:

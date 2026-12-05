@@ -768,6 +768,10 @@ const es: typeof en = {
     videoHardware: 'La gráfica {device} crea las copias H.264',
     videoLowPower: 'codificador de bajo consumo',
     videoNoHardware: 'No hay gráfica para las copias H.264',
+    media: 'Servicio multimedia',
+    warm: 'Procesamiento acelerado',
+    warmHint: 'Los archivos se procesan más rápido, y cada réplica del servicio multimedia ocupa unos 55 MiB más de memoria mientras espera. Los procesos que se conservan entre archivos debilitan un poco el aislamiento del servicio.',
+    warmUnavailable: 'No hay servicio multimedia: la aplicación lee los archivos ella misma.',
     faces: 'Personas',
     retryMinScore: 'Confianza mínima para caras en fotos de bajo contraste',
     retryMinScoreHint:

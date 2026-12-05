@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
-import { api, type FaceSettings, type MetadataSettings, type PreviewSettings, type SignInOptions, type SignInSettings, type VideoSettings } from '../api/client'
+import { api, type FaceSettings, type MediaSettings, type MetadataSettings, type PreviewSettings, type SignInOptions, type SignInSettings, type VideoSettings } from '../api/client'
 import { apiError } from '../i18n/apiErrors'
 import AppFormGroup from '../components/AppFormGroup.vue'
 import AppPageHeader from '../components/AppPageHeader.vue'
@@ -21,6 +21,7 @@ const notices = useNoticesStore()
 const settings = ref<PreviewSettings | null>(null)
 const metadata = ref<MetadataSettings | null>(null)
 const video = ref<VideoSettings | null>(null)
+const media = ref<MediaSettings | null>(null)
 const faces = ref<FaceSettings | null>(null)
 // Saving the face setting regroups every owner's faces, so it is sent only when it changed.
 const savedRetryMinScore = ref(0)
@@ -75,6 +76,7 @@ const sections = computed<Section[]>(() => [
         { id: 'admin-previews', title: t('admin.previews') },
         { id: 'admin-details', title: t('profile.details') },
         { id: 'admin-video', title: t('admin.video') },
+        { id: 'admin-media', title: t('admin.media') },
         { id: 'admin-faces', title: t('admin.faces') },
         { id: 'admin-sign-in', title: t('admin.signIn') },
       ]
@@ -84,15 +86,16 @@ const sections = computed<Section[]>(() => [
 ])
 
 onMounted(async () => {
-  const [previews, meta, videos, signing, options, face] = await Promise.all([
+  const [previews, meta, videos, signing, options, face, service] = await Promise.all([
     api.GET('/settings/previews'),
     api.GET('/settings/metadata'),
     api.GET('/settings/video'),
     api.GET('/settings/sign-in'),
     api.GET('/auth/options'),
     api.GET('/settings/faces'),
+    api.GET('/settings/media'),
   ])
-  const failure = previews.error ?? meta.error ?? videos.error ?? signing.error ?? options.error ?? face.error
+  const failure = previews.error ?? meta.error ?? videos.error ?? signing.error ?? options.error ?? face.error ?? service.error
   if (failure) {
     error.value = apiError(failure)
     return
@@ -102,6 +105,7 @@ onMounted(async () => {
   video.value = videos.data!
   signIn.value = signing.data!
   signInOptions.value = options.data!
+  media.value = service.data!
   faces.value = face.data!
   savedRetryMinScore.value = face.data!.retryMinScore
 })
@@ -109,7 +113,7 @@ onMounted(async () => {
 async function save() {
   saving.value = true
   const retryMinScore = Number(faces.value!.retryMinScore)
-  const [previews, meta, videos, signing, face] = await Promise.all([
+  const [previews, meta, videos, signing, face, service] = await Promise.all([
     api.PUT('/settings/previews', { body: settings.value! }),
     api.PUT('/settings/metadata', { body: metadata.value! }),
     api.PUT('/settings/video', { body: { transcode: video.value!.transcode } }),
@@ -117,9 +121,10 @@ async function save() {
     retryMinScore === savedRetryMinScore.value
       ? Promise.resolve({ data: faces.value!, error: undefined })
       : api.PUT('/settings/faces', { body: { retryMinScore } }),
+    api.PUT('/settings/media', { body: { warm: media.value!.warm } }),
   ])
   saving.value = false
-  const failure = previews.error ?? meta.error ?? videos.error ?? signing.error ?? face.error
+  const failure = previews.error ?? meta.error ?? videos.error ?? signing.error ?? face.error ?? service.error
   error.value = failure ? apiError(failure) : ''
   if (previews.data) {
     settings.value = previews.data
@@ -133,11 +138,14 @@ async function save() {
   if (signing.data) {
     signIn.value = signing.data
   }
+  if (service.data) {
+    media.value = service.data
+  }
   if (face.data) {
     faces.value = face.data
     savedRetryMinScore.value = face.data.retryMinScore
   }
-  if (previews.data && meta.data && videos.data && signing.data && face.data) {
+  if (previews.data && meta.data && videos.data && signing.data && face.data && service.data) {
     notices.notify(t('admin.saved'))
   }
 }
@@ -150,7 +158,7 @@ async function save() {
       <PageSections :sections="sections" class="admin">
       <v-alert v-if="error" type="error" density="compact" class="mb-4" :title="error" />
 
-      <v-form v-if="settings && metadata && video && faces && signIn && signInOptions" class="settings" @submit.prevent="save">
+      <v-form v-if="settings && metadata && video && media && faces && signIn && signInOptions" class="settings" @submit.prevent="save">
         <h2 id="admin-previews" class="mb-2">{{ t('admin.previews') }}</h2>
         <v-alert
           type="info"
@@ -264,6 +272,19 @@ async function save() {
             data-testid="transcode"
           />
         </AppFormGroup>
+
+        <h2 id="admin-media" class="mb-2">{{ t('admin.media') }}</h2>
+        <v-switch
+          v-model="media.warm"
+          data-testid="warm-media"
+          :label="t('admin.warm')"
+          :hint="media.available ? t('admin.warmHint') : t('admin.warmUnavailable')"
+          :disabled="!media.available"
+          persistent-hint
+          color="primary"
+          density="compact"
+          class="mb-4"
+        />
 
         <h2 id="admin-faces" class="mb-2">{{ t('admin.faces') }}</h2>
         <AppFormGroup v-slot="field" :label="t('admin.retryMinScore')" required>

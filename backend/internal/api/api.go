@@ -50,6 +50,8 @@ type Deps struct {
 	Layout  storage.Layout
 	// Parser reads pictures and videos.
 	Parser parse.Parser
+	// Warm switches the warm processes of the media service; nil without that service.
+	Warm WarmSwitch
 	// ML embeds search texts. Its monitor tells whether the service is up.
 	ML *ml.Service
 	// Transcode makes H.264 copies of videos, where the graphics allow.
@@ -247,6 +249,8 @@ func NewHandler(deps Deps) http.Handler {
 	mux.HandleFunc("PUT /api/v1/settings/metadata", s.admin(s.updateMetadataSettings))
 	mux.HandleFunc("GET /api/v1/settings/sign-in", s.admin(s.getSignInSettings))
 	mux.HandleFunc("PUT /api/v1/settings/sign-in", s.admin(s.updateSignInSettings))
+	mux.HandleFunc("GET /api/v1/settings/media", s.admin(s.getMediaSettings))
+	mux.HandleFunc("PUT /api/v1/settings/media", s.admin(s.updateMediaSettings))
 	mux.HandleFunc("GET /api/v1/settings/video", s.admin(s.getVideoSettings))
 	mux.HandleFunc("PUT /api/v1/settings/video", s.admin(s.updateVideoSettings))
 	mux.HandleFunc("GET /api/v1/settings/faces", s.admin(s.getFaceSettings))

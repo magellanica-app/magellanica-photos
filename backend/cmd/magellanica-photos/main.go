@@ -157,7 +157,11 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 		return err
 	}
 
-	parser, closeParser, err := newParser(cfg, layout)
+	mediaSettings, err := store.New(pool).GetMediaSettings(ctx)
+	if err != nil {
+		return fmt.Errorf("read the media settings: %w", err)
+	}
+	parser, closeParser, err := newParser(cfg, layout, mediaSettings.Warm)
 	if err != nil {
 		return err
 	}
@@ -255,6 +259,8 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 	if err := api.DisableUnreadableTwoFactor(ctx, store.New(pool), totpKey); err != nil {
 		return err
 	}
+	// Only the media service has warm processes to switch.
+	warmSwitch, _ := parser.(api.WarmSwitch)
 	handler := api.NewHandler(api.Deps{
 		ActivityLog:              cfg.ActivityLog,
 		ActivityMaintenanceToken: cfg.ActivityMaintenanceToken,
@@ -266,6 +272,7 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 		Library:                  libraries,
 		Layout:                   layout,
 		Parser:                   parser,
+		Warm:                     warmSwitch,
 		ML:                       embedder,
 		Transcode:                copies,
 		CookieSecure:             cfg.CookieSecure,
@@ -282,7 +289,7 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 
 // newParser returns what reads pictures and videos: the replicas of the media service where it is
 // set up, and this process otherwise.
-func newParser(cfg config.Config, layout storage.Layout) (parse.Parser, func(), error) {
+func newParser(cfg config.Config, layout storage.Layout, warm bool) (parse.Parser, func(), error) {
 	if cfg.MediaSocket == "" {
 		local, err := parse.NewLocal(parse.Options{ScratchDir: layout.ScratchDir(), MaxMegapixels: cfg.MaxMegapixels})
 		if err != nil {
@@ -302,7 +309,7 @@ func newParser(cfg config.Config, layout storage.Layout) (parse.Parser, func(), 
 	remote, err := parse.Listen(parse.RemoteOptions{
 		Socket: cfg.MediaSocket,
 		Token:  cfg.MediaToken,
-		Warm:   warmMedia(),
+		Warm:   warm,
 		Mounts: []parse.Mount{
 			{Dir: layout.Library, ReadOnly: cfg.LibraryReadOnlyDir},
 			{Dir: layout.Cache, ReadOnly: cfg.CacheReadOnlyDir},
@@ -317,10 +324,6 @@ func newParser(cfg config.Config, layout storage.Layout) (parse.Parser, func(), 
 	slog.Info("pictures and videos are read by the media service", "socket", cfg.MediaSocket)
 	return remote, remote.Close, nil
 }
-
-// warmMedia tells whether the warm processes of the media service are on, which the
-// application and the replicas are each told.
-func warmMedia() bool { return os.Getenv("MEDIA_WARM") == "1" }
 
 // serveMedia runs one replica of the media service.
 func serveMedia() error {
@@ -346,12 +349,11 @@ func serveMedia() error {
 		Socket: socket, Token: token, Scratch: scratch, Clean: clean,
 		Command: func() *exec.Cmd { return exec.Command(self, "media-task") },
 	}
-	if warmMedia() {
-		const share = "/usr/local/share/magellanica-photos/"
-		replica.Warm = &parse.Warm{
-			EXIF: []string{"perl", share + "warm-exif.pl", share + "warm.jpg"},
-			JPEG: []string{"magellanica-warm-jpeg"},
-		}
+	// Started only while the application asks for them.
+	const share = "/usr/local/share/magellanica-photos/"
+	replica.Warm = &parse.Warm{
+		EXIF: []string{"perl", share + "warm-exif.pl", share + "warm.jpg"},
+		JPEG: []string{"magellanica-warm-jpeg"},
 	}
 	slog.Info("media service ready", "socket", socket)
 	return replica.Run(ctx)

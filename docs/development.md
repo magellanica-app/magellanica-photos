@@ -79,7 +79,6 @@ The server reads its settings from environment variables:
 | `MEDIA_SOCKET` | empty | Socket on which replicas of `magellanica-photos media` connect to read the pictures and videos. Empty: the application reads them itself, as `make dev-backend` does |
 | `MEDIA_TOKEN` | empty | At least 16 characters, shared with the media service |
 | `LIBRARY_RO_DIR`, `CACHE_RO_DIR` | empty | Read-only mounts of the library and the cache, required with `MEDIA_SOCKET` |
-| `MEDIA_WARM` | empty | `1`, set for the application and the media service alike, keeps warm processes in each replica |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. `debug` logs every request |
 | `LOG_FORMAT` | `text` | `text` or `json` |
 | `COOKIE_INSECURE` | unset | Set to `true` to allow the session cookie over plain HTTP. For local development and the e2e stack |
@@ -244,7 +243,7 @@ The transcoder's images, the `transcoder-intel` and `transcoder-amd` targets of 
 
 Only the publishing jobs can write packages, and only the release job can write to the repository. The actions are pinned to commits, with the version in a comment. Dependabot (`.github/dependabot.yml`) proposes updates of them and of the dependencies once a month; its pull requests only build the image, so run the tests before merging one.
 
-`make e2e` runs the browser test with the media service and its warm processes; `E2E_MEDIA_WARM= make e2e` runs it without the warm processes, and `E2E_MEDIA_SOCKET= make e2e` with the application reading the files itself.
+`make e2e` runs the browser test with the media service, whose warm processes the test turns on in its first steps; `E2E_MEDIA_WARM= make e2e` leaves them off, and `E2E_MEDIA_SOCKET= make e2e` runs it with the application reading the files itself.
 
 The publishing jobs build the stages of the running images without the cache (`no-cache-filters`), so that their Debian packages are current.
 

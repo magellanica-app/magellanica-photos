@@ -769,6 +769,10 @@ const pt: typeof en = {
     videoHardware: 'A placa de vídeo {device} cria as cópias H.264',
     videoLowPower: 'codificador de baixo consumo',
     videoNoHardware: 'Nenhuma placa de vídeo para as cópias H.264',
+    media: 'Serviço de mídia',
+    warm: 'Processamento acelerado',
+    warmHint: 'Os arquivos são processados mais rápido, e cada réplica do serviço de mídia ocupa cerca de 55 MiB a mais de memória enquanto espera. Os processos mantidos entre arquivos enfraquecem um pouco o isolamento do serviço.',
+    warmUnavailable: 'Não há serviço de mídia: o próprio aplicativo lê os arquivos.',
     faces: 'Pessoas',
     retryMinScore: 'Confiança mínima para rostos em fotos de baixo contraste',
     retryMinScoreHint:

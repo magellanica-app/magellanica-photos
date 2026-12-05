@@ -768,6 +768,10 @@ const ja: typeof en = {
     videoHardware: '{device} のグラフィックスで H.264 コピーを作成',
     videoLowPower: '省電力エンコーダー',
     videoNoHardware: 'H.264 コピー用のグラフィックスがありません',
+    media: 'メディアサービス',
+    warm: '高速処理',
+    warmHint: 'ファイルの処理が速くなりますが、メディアサービスの各レプリカは待機中のメモリが約 55 MiB 増えます。ファイル間で残るプロセスは、サービスの分離をやや弱めます。',
+    warmUnavailable: 'メディアサービスがありません。アプリケーションが自分でファイルを読み込みます。',
     faces: '人物',
     retryMinScore: '低コントラストの写真の顔に必要な最小信頼度',
     retryMinScoreHint:

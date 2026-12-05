@@ -137,6 +137,25 @@ const steps = {
     await button('Upload').waitFor()
     loggedIn = true
   },
+  'an administrator keeps the media processes warm': async () => {
+    await page.goto(`${BASE}/admin`)
+    const warm = page.getByTestId('warm-media').getByRole('checkbox')
+    await warm.waitFor()
+    // Off by default. Without the media service there is nothing to switch.
+    if (await warm.isChecked()) {
+      throw new Error('the warm processes are on before an administrator asks for them')
+    }
+    // E2E_MEDIA_WARM= leaves them off.
+    if (process.env.E2E_MEDIA_WARM !== '' && (await warm.isEnabled())) {
+      await warm.check()
+      await expectRequest('/settings/media', () => button('Save').click())
+      await page.reload()
+      await waitFor('the saved switch', () => document.querySelector('[data-testid=warm-media] input')?.checked)
+    }
+    // The rest of the test then reads its files with them.
+    await page.goto(BASE)
+    await button('Upload').waitFor()
+  },
   'upload photos and get previews': async () => {
     await button('Upload').click()
     await chooseFiles(PHOTOS)

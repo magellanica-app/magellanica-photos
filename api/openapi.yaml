@@ -2928,6 +2928,43 @@ paths:
           $ref: "#/components/responses/Error"
         "403":
           $ref: "#/components/responses/Error"
+  /settings/media:
+    get:
+      operationId: getMediaSettings
+      summary: How the media service reads files (administrators only)
+      responses:
+        "200":
+          description: The current settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaSettings"
+        "403":
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: updateMediaSettings
+      summary: Turn the warm processes of the media service on or off, at once (administrators only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [warm]
+              properties:
+                warm:
+                  type: boolean
+      responses:
+        "200":
+          description: The saved settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaSettings"
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
   /settings/video:
     get:
       operationId: getVideoSettings
@@ -3266,6 +3303,16 @@ components:
         retryFloor:
           description: The least score the ML service reports for faces of its contrast retry. Null when the service has not answered or its retry is off
           type: [number, "null"]
+    MediaSettings:
+      type: object
+      required: [warm, available]
+      properties:
+        warm:
+          description: Whether each replica of the media service keeps processes loaded, which read files faster and take more memory
+          type: boolean
+        available:
+          description: False where the application reads files itself, without the media service, so the setting has no effect
+          type: boolean
     VideoSettings:
       type: object
       required: [transcode, hardware]

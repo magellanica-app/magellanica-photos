@@ -31,7 +31,8 @@ type Replica struct {
 	Command func() *exec.Cmd
 	// Clean ends what a task has left behind, after its process: see Sandbox.
 	Clean func(Kept)
-	// Warm are the processes kept to read files faster; none if nil.
+	// Warm are the processes kept to read files faster while the application asks for them;
+	// none if nil.
 	Warm *Warm
 
 	warm warmProcesses
@@ -58,6 +59,8 @@ type child struct {
 func (r *Replica) Run(ctx context.Context) error {
 	r.warm = newWarmProcesses(r.Warm)
 	var spare *child
+	// warming is what the application said last.
+	warming := false
 	defer func() {
 		if spare != nil {
 			r.end(spare)
@@ -71,7 +74,9 @@ func (r *Replica) Run(ctx context.Context) error {
 		}
 	}
 	for ctx.Err() == nil {
-		r.warm.ensure(ctx, r.Scratch)
+		if warming {
+			r.warm.ensure(ctx, r.Scratch)
+		}
 		if spare == nil {
 			started, err := r.start(ctx)
 			if ctx.Err() != nil && err != nil {
@@ -85,16 +90,26 @@ func (r *Replica) Run(ctx context.Context) error {
 			}
 			spare = started
 		}
-		conn, err := r.connect(ctx)
+		conn, warm, err := r.connect(ctx)
 		if err != nil {
 			slog.Debug("connect to the application", "error", err)
 			pause()
 			continue
 		}
+		if warm != warming {
+			warming = warm
+			if warm {
+				r.warm.retry()
+				r.warm.ensure(ctx, r.Scratch)
+			} else {
+				r.warm.stop()
+			}
+		}
 		stop := context.AfterFunc(ctx, func() { conn.Close() })
 		task, err := receive(conn, true)
 		if err != nil {
-			// The application stopped while this replica waited; the process has read nothing.
+			// The application stopped while this replica waited, or has something new to say to
+			// it; the process has read nothing.
 			stop()
 			conn.Close()
 			pause()
@@ -230,11 +245,12 @@ func (r *Replica) serve(conn *net.UnixConn, c *child, task message) {
 	}
 }
 
-func (r *Replica) connect(ctx context.Context) (*net.UnixConn, error) {
+// connect reaches the application and returns whether it wants the warm processes.
+func (r *Replica) connect(ctx context.Context) (*net.UnixConn, bool, error) {
 	var dialer net.Dialer
 	dialed, err := dialer.DialContext(ctx, "unix", r.Socket)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	conn := dialed.(*net.UnixConn)
 	conn.SetDeadline(time.Now().Add(handshakeTimeout))
@@ -242,12 +258,16 @@ func (r *Replica) connect(ctx context.Context) (*net.UnixConn, error) {
 	if _, err = io.ReadFull(conn, nonce); err == nil {
 		_, err = conn.Write(prove(r.Token, nonce))
 	}
+	var mode [1]byte
+	if err == nil {
+		_, err = io.ReadFull(conn, mode[:])
+	}
 	if err != nil {
 		conn.Close()
-		return nil, err
+		return nil, false, err
 	}
 	conn.SetDeadline(time.Time{})
-	return conn, nil
+	return conn, mode[0] == 1, nil
 }
 
 // ServeTask is the process of one task: it starts the libraries, says it is ready, reads the one

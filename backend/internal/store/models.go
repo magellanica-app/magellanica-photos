@@ -156,6 +156,11 @@ type LibraryFolder struct {
 	LastError    *string
 }
 
+type MediaSetting struct {
+	ID   int16
+	Warm bool
+}
+
 type MetadataSetting struct {
 	ID           int16
 	ShowLocation bool

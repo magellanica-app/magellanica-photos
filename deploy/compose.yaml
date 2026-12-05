@@ -49,8 +49,6 @@ services:
       # deploy/.env, the application reads them itself, without that isolation. See "Media service" in
       # docs/deployment.md.
       MEDIA_SOCKET: ${MEDIA_SOCKET-/run/media/socket}
-      # 1 keeps warm processes in each replica of the media service, which read files faster.
-      MEDIA_WARM: ${MEDIA_WARM:-}
       MEDIA_TOKEN: ${MEDIA_TOKEN:?set MEDIA_TOKEN in deploy/.env, for example from openssl rand -hex 32}
       LIBRARY_RO_DIR: /data/ro/library
       CACHE_RO_DIR: /data/ro/cache
@@ -116,7 +114,6 @@ services:
       - app
     environment:
       MEDIA_SOCKET: /run/media/socket
-      MEDIA_WARM: ${MEDIA_WARM:-}
       MEDIA_TOKEN: ${MEDIA_TOKEN:?set MEDIA_TOKEN in deploy/.env, for example from openssl rand -hex 32}
     logging:
       driver: json-file

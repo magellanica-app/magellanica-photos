@@ -9,6 +9,17 @@ import (
 	"context"
 )
 
+const getMediaSettings = `-- name: GetMediaSettings :one
+SELECT id, warm FROM media_settings
+`
+
+func (q *Queries) GetMediaSettings(ctx context.Context) (MediaSetting, error) {
+	row := q.db.QueryRow(ctx, getMediaSettings)
+	var i MediaSetting
+	err := row.Scan(&i.ID, &i.Warm)
+	return i, err
+}
+
 const getMetadataSettings = `-- name: GetMetadataSettings :one
 SELECT id, show_location FROM metadata_settings
 `
@@ -47,6 +58,19 @@ func (q *Queries) GetVideoSettings(ctx context.Context) (VideoSetting, error) {
 	row := q.db.QueryRow(ctx, getVideoSettings)
 	var i VideoSetting
 	err := row.Scan(&i.ID, &i.Transcode)
+	return i, err
+}
+
+const updateMediaSettings = `-- name: UpdateMediaSettings :one
+UPDATE media_settings
+SET warm = $1
+RETURNING id, warm
+`
+
+func (q *Queries) UpdateMediaSettings(ctx context.Context, warm bool) (MediaSetting, error) {
+	row := q.db.QueryRow(ctx, updateMediaSettings, warm)
+	var i MediaSetting
+	err := row.Scan(&i.ID, &i.Warm)
 	return i, err
 }
 

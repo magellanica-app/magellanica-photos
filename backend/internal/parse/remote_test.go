@@ -58,6 +58,9 @@ type service struct {
 // start runs a Remote with replicas in this process, whose tasks run in processes of their own.
 func start(t *testing.T, replicas int, options parse.RemoteOptions) service {
 	t.Helper()
+	if !options.Warm {
+		return startWith(t, replicas, options, nil)
+	}
 	return startWith(t, replicas, options, warmCommands)
 }
 
@@ -98,7 +101,7 @@ func startWith(t *testing.T, replicas int, options parse.RemoteOptions, warm fun
 				return cmd
 			},
 		}
-		if options.Warm {
+		if warm != nil {
 			replica.Warm = warm(t)
 		}
 		done.Go(func() { replica.Run(ctx) })
@@ -505,6 +508,51 @@ func kill(t *testing.T, name string) int {
 		}
 	}
 	return killed
+}
+
+// The warm processes start and end as the application says, without a restart of the replicas.
+func TestRemoteSwitchesWarmProcesses(t *testing.T) {
+	s := startWith(t, 1, parse.RemoteOptions{}, warmCommands)
+	settings := media.DefaultSettings()
+	settings.Format = media.WebP
+	read := func(warm bool, native int64) {
+		t.Helper()
+		s.remote.SetWarm(warm)
+		likeLocal(t, s, "landscape.jpg", settings)
+		if got := s.remote.NativeJPEGs(); got != native {
+			t.Errorf("warm %v: %d files from the warm renderer, want %d", warm, got, native)
+		}
+		// The replica ends them when it connects again, which is before it takes a task.
+		if running := renderers(t); (running > 0) != warm {
+			t.Errorf("warm %v: %d renderers run", warm, running)
+		}
+	}
+	read(false, 0)
+	read(true, 1)
+	read(false, 1)
+	read(true, 2)
+}
+
+// renderers counts the warm JPEG renderers the replicas of this process have.
+func renderers(t *testing.T) int {
+	t.Helper()
+	processes, err := filepath.Glob("/proc/[0-9]*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := 0
+	for _, process := range processes {
+		status, err := os.ReadFile(filepath.Join(process, "status"))
+		if err != nil {
+			continue
+		}
+		command, err := os.ReadFile(filepath.Join(process, "cmdline"))
+		if err == nil && strings.Contains(string(command), "magellanica-warm-jpeg") &&
+			strings.Contains(string(status), fmt.Sprintf("\nPPid:\t%d\n", os.Getpid())) {
+			count++
+		}
+	}
+	return count
 }
 
 // Warm processes that cannot start leave the reading to the process of a task.

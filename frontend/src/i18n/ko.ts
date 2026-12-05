@@ -768,6 +768,10 @@ const ko: typeof en = {
     videoHardware: '{device} 그래픽으로 H.264 사본 생성',
     videoLowPower: '저전력 인코더',
     videoNoHardware: 'H.264 사본용 그래픽 없음',
+    media: '미디어 서비스',
+    warm: '가속 처리',
+    warmHint: '파일이 더 빨리 처리되지만, 미디어 서비스의 각 복제본은 대기 중에 메모리를 약 55 MiB 더 사용합니다. 파일 사이에 유지되는 프로세스는 서비스의 격리를 약간 약화합니다.',
+    warmUnavailable: '미디어 서비스가 없습니다. 애플리케이션이 파일을 직접 읽습니다.',
     faces: '인물',
     retryMinScore: '대비가 낮은 사진 속 얼굴의 최소 신뢰도',
     retryMinScoreHint:

@@ -769,6 +769,10 @@ const fr: typeof en = {
     videoHardware: 'La carte graphique {device} crée les copies H.264',
     videoLowPower: 'encodeur basse consommation',
     videoNoHardware: 'Pas de carte graphique pour les copies H.264',
+    media: 'Service multimédia',
+    warm: 'Traitement accéléré',
+    warmHint: 'Les fichiers sont traités plus vite, et chaque réplique du service multimédia occupe environ 55 Mio de mémoire en plus pendant qu’elle attend. Les processus conservés d’un fichier à l’autre affaiblissent un peu l’isolation du service.',
+    warmUnavailable: 'Il n’y a pas de service multimédia : l’application lit elle-même les fichiers.',
     faces: 'Personnes',
     retryMinScore: 'Confiance minimale pour les visages sur les photos peu contrastées',
     retryMinScoreHint:

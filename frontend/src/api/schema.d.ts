@@ -1905,6 +1905,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How the media service reads files (administrators only) */
+        get: operations["getMediaSettings"];
+        /** Turn the warm processes of the media service on or off, at once (administrators only) */
+        put: operations["updateMediaSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/video": {
         parameters: {
             query?: never;
@@ -2100,6 +2118,12 @@ export interface components {
             retryMinScore: number;
             /** @description The least score the ML service reports for faces of its contrast retry. Null when the service has not answered or its retry is off */
             retryFloor: number | null;
+        };
+        MediaSettings: {
+            /** @description Whether each replica of the media service keeps processes loaded, which read files faster and take more memory */
+            warm: boolean;
+            /** @description False where the application reads files itself, without the media service, so the setting has no effect */
+            available: boolean;
         };
         VideoSettings: {
             /**
@@ -6099,6 +6123,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MetadataSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getMediaSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The current settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaSettings"];
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    updateMediaSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    warm: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaSettings"];
                 };
             };
             400: components["responses"]["Error"];

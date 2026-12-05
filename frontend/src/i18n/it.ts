@@ -769,6 +769,10 @@ const it: typeof en = {
     videoHardware: 'La grafica {device} crea le copie H.264',
     videoLowPower: 'encoder a basso consumo',
     videoNoHardware: 'Nessuna grafica per le copie H.264',
+    media: 'Servizio multimediale',
+    warm: 'Elaborazione accelerata',
+    warmHint: 'I file vengono elaborati più velocemente e ogni replica del servizio multimediale occupa circa 55 MiB di memoria in più mentre attende. I processi mantenuti tra un file e l’altro indeboliscono un po’ l’isolamento del servizio.',
+    warmUnavailable: 'Non c’è un servizio multimediale: l’applicazione legge i file da sé.',
     faces: 'Persone',
     retryMinScore: 'Affidabilità minima per i volti su foto a basso contrasto',
     retryMinScoreHint:

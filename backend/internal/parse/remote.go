@@ -47,8 +47,8 @@ type RemoteOptions struct {
 	Socket string
 	// Token is what a replica proves it knows.
 	Token string
-	// Warm asks the warm processes of a replica about a file first. The replicas need
-	// them too: see Replica.Warm.
+	// Warm has the replicas keep their warm processes, and asks those about a file first, until
+	// SetWarm changes it. A replica without them leaves the file to the process of a task.
 	Warm bool
 	// Mounts are the folders whose files are read.
 	Mounts []Mount
@@ -76,6 +76,8 @@ type Remote struct {
 	busy, busyBackground    int
 	// most is the largest number of replicas seen at once.
 	most int
+	// warm is what a replica is told when it connects.
+	warm bool
 }
 
 var _ Parser = (*Remote)(nil)
@@ -83,6 +85,8 @@ var _ Parser = (*Remote)(nil)
 // replica is a connection on which one task can be sent.
 type replica struct {
 	conn *net.UnixConn
+	// warm is what it was told when it connected.
+	warm bool
 	// answer receives the reply, or the error of a connection that ended, also while idle.
 	answer chan answer
 }
@@ -124,7 +128,7 @@ func Listen(options RemoteOptions) (*Remote, error) {
 		listener.Close()
 		return nil, err
 	}
-	r := &Remote{options: options, listener: listener}
+	r := &Remote{options: options, listener: listener, warm: options.Warm}
 	go r.accept()
 	return r, nil
 }
@@ -138,6 +142,27 @@ func (r *Remote) Close() {
 		idle.conn.Close()
 	}
 	r.idle = nil
+}
+
+// SetWarm turns the warm processes of the replicas on or off. A replica learns it when it
+// connects, so the idle ones are dropped to connect again, and a busy one does after its task.
+func (r *Remote) SetWarm(on bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.warm == on {
+		return
+	}
+	r.warm = on
+	for _, idle := range r.idle {
+		idle.conn.Close()
+	}
+	r.idle = nil
+}
+
+func (r *Remote) warming() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.warm
 }
 
 func (r *Remote) accept() {
@@ -161,35 +186,46 @@ func (r *Remote) accept() {
 		}
 		go func() {
 			defer func() { <-unproven }()
-			if err := r.prove(conn); err != nil {
+			warm, err := r.prove(conn)
+			if err != nil {
 				slog.Warn("refuse a connection to the media socket", "error", err)
 				conn.Close()
 				return
 			}
-			r.add(&replica{conn: conn, answer: make(chan answer, 1)})
+			r.add(&replica{conn: conn, warm: warm, answer: make(chan answer, 1)})
 		}()
 	}
 }
 
-func (r *Remote) prove(conn *net.UnixConn) error {
+// prove has a new connection show that it knows the token, and then tells it whether to keep
+// warm processes, which it returns.
+func (r *Remote) prove(conn *net.UnixConn) (bool, error) {
 	if err := conn.SetDeadline(time.Now().Add(handshakeTimeout)); err != nil {
-		return err
+		return false, err
 	}
 	nonce := make([]byte, 32)
 	if _, err := rand.Read(nonce); err != nil {
-		return err
+		return false, err
 	}
 	if _, err := conn.Write(nonce); err != nil {
-		return err
+		return false, err
 	}
 	proof := make([]byte, sha256.Size)
 	if _, err := io.ReadFull(conn, proof); err != nil {
-		return err
+		return false, err
 	}
 	if !hmac.Equal(proof, prove(r.options.Token, nonce)) {
-		return errors.New("wrong token")
+		return false, errors.New("wrong token")
 	}
-	return conn.SetDeadline(time.Time{})
+	warm := r.warming()
+	mode := []byte{0}
+	if warm {
+		mode[0] = 1
+	}
+	if _, err := conn.Write(mode); err != nil {
+		return false, err
+	}
+	return warm, conn.SetDeadline(time.Time{})
 }
 
 func prove(token string, nonce []byte) []byte {
@@ -201,6 +237,12 @@ func prove(token string, nonce []byte) []byte {
 // add makes a replica ready, and watches its connection for the answer or its end.
 func (r *Remote) add(ready *replica) {
 	r.mu.Lock()
+	if ready.warm != r.warm {
+		// Changed since it was told: it connects again.
+		r.mu.Unlock()
+		ready.conn.Close()
+		return
+	}
 	r.idle = append(r.idle, ready)
 	r.most = max(r.most, len(r.idle)+r.busy)
 	r.dispatch()
@@ -424,7 +466,7 @@ func (r *Remote) onFile(ctx context.Context, interactive bool, req request, path
 	defer f.Close()
 	req.Name = path
 	var blobs [][]byte
-	if req.Op == opOriginal && r.options.Warm {
+	if req.Op == opOriginal && r.warming() {
 		result, answer, tags, err := r.readWarm(ctx, req, f)
 		if err != nil || result.Kind != "" {
 			return result, answer, err

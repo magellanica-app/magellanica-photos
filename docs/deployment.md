@@ -25,7 +25,6 @@ Edit `deploy/.env`:
 | `MEDIA_TOKEN` | required | At least 16 characters that the media service proves it knows. See [Media service](#media-service) |
 | `MEDIA_REPLICAS` | `4` | Files the media service reads at once; one more than `WORKERS` |
 | `MEDIA_SOCKET` | `/run/media/socket` | Leave it out. Set to nothing, the application reads the files itself. See [Small machines](#small-machines) |
-| `MEDIA_WARM` | empty | `1` keeps warm processes in each replica, which process files faster and take more memory. See [Warm processes](#warm-processes) |
 | `MEDIA_MEMORY_LIMIT` | `1536M` | Memory each replica of the media service may take. See [RAW photos](#raw-photos) |
 | `MEMORY_LIMIT` | `1G` | Memory the application container may take |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. See [Logs](#logs) |
@@ -416,11 +415,11 @@ Without `MEDIA_SOCKET` the application reads the files itself, as before, and sa
 
 ### Warm processes
 
-With `MEDIA_WARM=1`, each replica keeps a warm ExifTool and a warm JPEG renderer, which forks a restricted process of its own for every file. The application asks them first: the warm ExifTool reads the metadata of every format, and the renderer makes the WebP previews of JPEG files. The ordinary process of a task does the rest, such as other formats and motion photos, and takes over whatever the warm processes did not answer. It is off by default.
+With the warm processes on, each replica keeps a warm ExifTool and a warm JPEG renderer, which forks a restricted process of its own for every file. The application asks them first: the warm ExifTool reads the metadata of every format, and the renderer makes the WebP previews of JPEG files. The ordinary process of a task does the rest, such as other formats and motion photos, and takes over whatever the warm processes did not answer. They are off by default.
 
 On 2026-12-05, on the N150 above with `WORKERS` at 3 and four replicas of 1.5 GB, 3551 JPEG were processed in 30 minutes and 34 RAW files in 123 s, with no process over its limit. The earlier runs were on another day, so small differences between them mean little. Peaks of the replicas reached 826 to 1081 MiB, cache included; replicas of 1 GB were not tried this way. While it waits, a replica takes about 85 MiB instead of 30 (arm64).
 
-With a compose file, set `MEDIA_WARM=1` in `.env`. On TrueNAS, add `MEDIA_WARM: '1'` to the `environment` of both `app` and `media`. Run `docker compose up -d` or save the YAML; the library needs no conversion. Keep the limit of `pids` on `media` that [the YAML below](#running-on-truenas) and the compose files have. At `LOG_LEVEL=debug` the log of the application says `fall back from` for each file the warm processes left to the ordinary one.
+An administrator turns them on and off on the administration page, under "Media service" ("Accelerated processing"). It takes effect without a restart: an idle replica at once, a busy one after its file. Keep the limit of `pids` on `media` that [the YAML below](#running-on-truenas) and the compose files have. At `LOG_LEVEL=debug` the log of the application says `fall back from` for each file the warm processes left to the ordinary one.
 
 ### Small machines
 
