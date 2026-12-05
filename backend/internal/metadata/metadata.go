@@ -83,7 +83,41 @@ func (r *Reader) Read(path string, video bool) (Metadata, error) {
 	if file.Err != nil {
 		return Metadata{}, fmt.Errorf("read metadata of %s: %w", path, file.Err)
 	}
-	meta, err := fromFields(file.Fields, video)
+	return readFields(file.Fields, path, video)
+}
+
+// ReadJSON reads the CLI response from the isolated ExifTool service.
+func ReadJSON(data []byte, path string) (Metadata, error) {
+	fields, err := jsonFields(data)
+	if err != nil {
+		return Metadata{}, err
+	}
+	return readFields(fields, path, false)
+}
+
+// ReadJSONTags converts the metadata returned by the JPEG service without reading
+// the original or inspecting its trailer.
+func ReadJSONTags(data []byte) (Metadata, error) {
+	fields, err := jsonFields(data)
+	if err != nil {
+		return Metadata{}, err
+	}
+	return fromFields(fields, false)
+}
+
+func jsonFields(data []byte) (map[string]any, error) {
+	var records []map[string]any
+	if err := json.Unmarshal(data, &records); err != nil {
+		return nil, err
+	}
+	if len(records) != 1 || records[0] == nil || records[0]["Error"] != nil {
+		return nil, errors.New("invalid ExifTool response")
+	}
+	return records[0], nil
+}
+
+func readFields(fields map[string]any, path string, video bool) (Metadata, error) {
+	meta, err := fromFields(fields, video)
 	if err == nil && !video && meta.MotionTag == "" {
 		if _, err := huaweiVideo(path); err == nil {
 			meta.MotionTag = HuaweiLiveTrailer

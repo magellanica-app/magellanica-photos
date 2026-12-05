@@ -801,3 +801,30 @@ sudo midclt call app.image.op.check_update
 On newer TrueNAS releases the method is `app.image.check_update`.
 
 Since stage 7 the database needs the `vector` extension, and the `postgres` service uses `pgvector/pgvector:pg18-trixie` instead of `postgres:18`. Before updating an installation from an older YAML, change that line in **Edit**. Both images are PostgreSQL 18 on the same Debian release, so the existing database starts as it is. Without the change the application stops at start with an error about the `vector` extension. The `backup` service stays on `postgres:18`.
+
+### Experimental ExifTool warm-up
+
+For the JPEG import experiment, build the test revision and use
+`deploy/compose.warm-exif.yaml` alongside `deploy/compose.image.yaml`
+on Linux amd64. Keep the two Compose files in `deploy/` so that the helper
+and its synthetic warm-up JPEG can be mounted from the checkout. The overlay
+adds one metadata slot per `WORKERS`. It also defers the start of ExifTool in
+the disposable media task so JPEGs with supplied metadata avoid a second start.
+The metadata slot preloads the Perl modules and calls `Image::ExifTool` in a
+fresh child for each JPEG. Run `prove deploy/warm-exif.t` from the repository
+root to compare the resulting tags with the ExifTool CLI on the test fixtures.
+
+Use fresh application data for each import. Compare the same image, input,
+worker count and media memory limit, with and without the overlay. Record the
+import duration, errors, and peak memory of the application, media replicas
+and metadata slots. Set `LOG_LEVEL=debug` for a short validation run and
+check for `read JPEG metadata with warm ExifTool` and
+`fall back from warm ExifTool` before timing the full import.
+
+The native JPEG renderer can be tested by also adding
+`deploy/compose.warm-jpeg.yaml`. It keeps libvips initialized in a supervisor
+and renders each JPEG in its own child. Only WebP previews of JPEGs with
+metadata supplied by the experimental ExifTool service use this route.
+Motion Photos and failed native requests use the regular media replica.
+Keep the preview settings fixed and count `render JPEG with warm libvips`
+and `fall back from warm libvips` when comparing full import times.

@@ -92,6 +92,8 @@ func (r *Replica) Run(ctx context.Context) error {
 }
 
 func (r *Replica) start(ctx context.Context) (*child, error) {
+	begin := time.Now()
+	timing := mediaTaskTimings()
 	scratch, err := os.MkdirTemp(r.Scratch, "task-*")
 	if err != nil {
 		return nil, err
@@ -116,15 +118,23 @@ func (r *Replica) start(ctx context.Context) (*child, error) {
 	// settings that an earlier task could have written.
 	cmd.Env = append(cmd.Env, "PATH="+os.Getenv("PATH"), "HOME=/nonexistent", "TMPDIR="+scratch,
 		"MALLOC_ARENA_MAX=2")
+	if os.Getenv("MEDIA_DEFER_EXIFTOOL") == "1" {
+		cmd.Env = append(cmd.Env, "MEDIA_DEFER_EXIFTOOL=1")
+	}
+	if timing {
+		cmd.Env = append(cmd.Env, "MEDIA_TASK_TIMINGS=1")
+	}
 	cmd.ExtraFiles = []*os.File{theirs}
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	started := &child{cmd: cmd, conn: conn.(*net.UnixConn), scratch: scratch}
+	spawn := time.Now()
 	if err := cmd.Start(); err != nil {
 		started.conn.Close()
 		os.RemoveAll(scratch)
 		return nil, err
 	}
+	spawned := time.Now()
 	theirs.Close()
 	stop := context.AfterFunc(ctx, func() { started.conn.Close() })
 	defer stop()
@@ -142,11 +152,37 @@ func (r *Replica) start(ctx context.Context) (*child, error) {
 		return nil, fmt.Errorf("the process did not become ready: %w (%s)", err, how)
 	}
 	started.conn.SetDeadline(time.Time{})
+	if timing {
+		ready := time.Now()
+		slog.Info("media task startup",
+			"prepare_us", spawn.Sub(begin).Microseconds(),
+			"spawn_us", spawned.Sub(spawn).Microseconds(),
+			"wait_ready_us", ready.Sub(spawned).Microseconds(),
+			"startup_us", ready.Sub(begin).Microseconds())
+	}
 	return started, nil
+}
+
+func mediaTaskTimings() bool {
+	return os.Getenv("MEDIA_TASK_TIMINGS") == "1"
+}
+
+type taskCPU struct {
+	user, system int64
+}
+
+func sampleTaskCPU() taskCPU {
+	var usage syscall.Rusage
+	if err := syscall.Getrusage(syscall.RUSAGE_SELF, &usage); err != nil {
+		slog.Warn("read media task CPU time", "error", err)
+		return taskCPU{}
+	}
+	return taskCPU{usage.Utime.Nano() / int64(time.Microsecond), usage.Stime.Nano() / int64(time.Microsecond)}
 }
 
 // end kills the process of a task with all it started and returns how it ended.
 func (r *Replica) end(c *child) string {
+	started := time.Now()
 	syscall.Kill(-c.cmd.Process.Pid, syscall.SIGKILL)
 	how := "it ended"
 	if err := c.cmd.Wait(); err != nil {
@@ -158,6 +194,9 @@ func (r *Replica) end(c *child) string {
 	}
 	if err := os.RemoveAll(c.scratch); err != nil {
 		slog.Warn("remove the temporary files of a task", "error", err)
+	}
+	if mediaTaskTimings() {
+		slog.Info("media task cleanup", "cleanup_us", time.Since(started).Microseconds())
 	}
 	return how
 }
@@ -237,9 +276,15 @@ func ServeTask() error {
 	conn := generic.(*net.UnixConn)
 	scratch := os.Getenv("TMPDIR")
 	// The limit comes with the task.
-	local, err := NewLocal(Options{ScratchDir: scratch, MaxMegapixels: 1})
+	local, err := NewLocal(Options{ScratchDir: scratch, MaxMegapixels: 1, deferMetadata: os.Getenv("MEDIA_DEFER_EXIFTOOL") == "1"})
 	if err != nil {
 		return err
+	}
+	timing := mediaTaskTimings()
+	if timing {
+		cpu := sampleTaskCPU()
+		slog.Info("media task startup CPU", "startup_user_us", cpu.user, "startup_system_us", cpu.system,
+			"startup_cpu_us", cpu.user+cpu.system)
 	}
 	if err := send(conn, reply{Kind: kindReady}, nil, nil); err != nil {
 		return err
@@ -256,7 +301,17 @@ func ServeTask() error {
 		return err
 	}
 	media.SetMaxMegapixels(req.MaxMegapixels)
+	var before taskCPU
+	if timing {
+		before = sampleTaskCPU()
+	}
 	result, blobs := local.perform(context.Background(), req, task, scratch)
+	if timing {
+		after := sampleTaskCPU()
+		user, system := after.user-before.user, after.system-before.system
+		slog.Info("media task processing CPU", "op", req.Op, "processing_user_us", user,
+			"processing_system_us", system, "processing_cpu_us", user+system)
+	}
 	return send(conn, result, blobs, nil)
 }
 
@@ -318,7 +373,7 @@ func (l *Local) read(ctx context.Context, req request, in, out string, pipe *os.
 	switch req.Op {
 	case opOriginal:
 		var read Result
-		read, err = l.Original(ctx, Task{Path: in, Mime: req.Mime, Settings: req.Settings, EmbeddedOnly: req.EmbeddedOnly})
+		read, err = l.original(ctx, Task{Path: in, Mime: req.Mime, Settings: req.Settings, EmbeddedOnly: req.EmbeddedOnly}, viewer)
 		result.Metadata, result.MetadataErr = read.Metadata, text(read.MetadataErr)
 		result.Width, result.Height, result.Video = read.Width, read.Height, read.Video
 		result.MotionErr, result.Hash, result.HashErr = text(read.MotionErr), read.Hash, text(read.HashErr)
