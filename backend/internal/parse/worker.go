@@ -31,6 +31,10 @@ type Replica struct {
 	Command func() *exec.Cmd
 	// Clean ends what a task has left behind, after its process: see Sandbox.
 	Clean func(Kept)
+	// Warm are the processes kept to read JPEG files faster; none if nil.
+	Warm *Warm
+
+	warm warmProcesses
 }
 
 // Kept is what the cleanup after a task leaves behind it.
@@ -52,11 +56,13 @@ type child struct {
 
 // Run serves tasks until ctx ends.
 func (r *Replica) Run(ctx context.Context) error {
+	r.warm = newWarmProcesses(r.Warm)
 	var spare *child
 	defer func() {
 		if spare != nil {
 			r.end(spare)
 		}
+		r.warm.stop()
 	}()
 	pause := func() {
 		select {
@@ -65,6 +71,7 @@ func (r *Replica) Run(ctx context.Context) error {
 		}
 	}
 	for ctx.Err() == nil {
+		r.warm.ensure(ctx, r.Scratch)
 		if spare == nil {
 			started, err := r.start(ctx)
 			if ctx.Err() != nil && err != nil {
@@ -93,8 +100,13 @@ func (r *Replica) Run(ctx context.Context) error {
 			pause()
 			continue
 		}
-		r.serve(conn, spare, task)
-		spare = nil // Ended with its task.
+		var req request
+		if json.Unmarshal(task.header, &req) == nil && req.Op == opWarmJPEG {
+			r.serveWarm(conn, r.warm, spare, req, task)
+		} else {
+			r.serve(conn, spare, task)
+			spare = nil // Ended with its task.
+		}
 		stop()
 		conn.Close()
 	}
@@ -108,21 +120,12 @@ func (r *Replica) start(ctx context.Context) (*child, error) {
 	if err != nil {
 		return nil, err
 	}
-	fds, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
+	conn, theirs, err := socketPair()
 	if err != nil {
 		os.RemoveAll(scratch)
 		return nil, err
 	}
-	syscall.CloseOnExec(fds[0])
-	syscall.CloseOnExec(fds[1])
-	ours, theirs := os.NewFile(uintptr(fds[0]), "replica"), os.NewFile(uintptr(fds[1]), "task")
-	defer ours.Close()
 	defer theirs.Close()
-	conn, err := net.FileConn(ours)
-	if err != nil {
-		os.RemoveAll(scratch)
-		return nil, err
-	}
 	cmd := r.Command()
 	// Nothing of the replica's environment, so not the token. No home, where a tool would read
 	// settings that an earlier task could have written.
@@ -134,7 +137,7 @@ func (r *Replica) start(ctx context.Context) (*child, error) {
 	cmd.ExtraFiles = []*os.File{theirs}
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	started := &child{cmd: cmd, conn: conn.(*net.UnixConn), scratch: scratch}
+	started := &child{cmd: cmd, conn: conn, scratch: scratch}
 	spawn := time.Now()
 	if err := cmd.Start(); err != nil {
 		started.conn.Close()
@@ -187,6 +190,24 @@ func sampleTaskCPU() taskCPU {
 	return taskCPU{usage.Utime.Nano() / int64(time.Microsecond), usage.Stime.Nano() / int64(time.Microsecond)}
 }
 
+// socketPair makes a connection to a process about to be started, which gets the file.
+func socketPair() (*net.UnixConn, *os.File, error) {
+	fds, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
+	if err != nil {
+		return nil, nil, err
+	}
+	syscall.CloseOnExec(fds[0])
+	syscall.CloseOnExec(fds[1])
+	ours, theirs := os.NewFile(uintptr(fds[0]), "ours"), os.NewFile(uintptr(fds[1]), "theirs")
+	defer ours.Close()
+	conn, err := net.FileConn(ours)
+	if err != nil {
+		theirs.Close()
+		return nil, nil, err
+	}
+	return conn.(*net.UnixConn), theirs, nil
+}
+
 // end kills the process of a task with all it started and returns how it ended.
 func (r *Replica) end(c *child) string {
 	started := time.Now()
@@ -197,7 +218,7 @@ func (r *Replica) end(c *child) string {
 	}
 	c.conn.Close()
 	if r.Clean != nil {
-		r.Clean(Kept{})
+		r.Clean(Kept{Processes: r.warm.running()})
 	}
 	if err := os.RemoveAll(c.scratch); err != nil {
 		slog.Warn("remove the temporary files of a task", "error", err)

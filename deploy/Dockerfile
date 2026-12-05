@@ -140,8 +140,12 @@ COPY --from=ffmpeg-intel /opt/ffmpeg/lib /opt/ffmpeg-intel/lib
 COPY --from=ffmpeg-intel /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg-intel/bin/ffmpeg
 RUN printf '#!/bin/sh\nLD_LIBRARY_PATH=/opt/ffmpeg-intel/lib exec /opt/ffmpeg-intel/bin/ffmpeg "$@"\n' > /usr/local/bin/ffmpeg-intel \
     && chmod +x /usr/local/bin/ffmpeg-intel
+# The warm processes of the media service, which its tests start.
+COPY deploy/warm-exif.pl deploy/warm-exif.t /src/deploy/
+COPY deploy/warm-jpeg.c /tmp/warm-jpeg.c
+RUN cc -O2 -Wall -Wextra -Werror /tmp/warm-jpeg.c -o /usr/local/bin/magellanica-warm-jpeg $(pkg-config --cflags --libs vips)
 # The cleanup of the media service is tested as the first process of the container, as it runs.
-CMD ["sh", "-c", "go vet ./... && go test ./... && go test -c -o /tmp/parse.test ./internal/parse && cd internal/parse && exec /tmp/parse.test -test.run '^TestSandbox' -test.v -test.timeout 60s"]
+CMD ["sh", "-c", "magellanica-warm-jpeg --check && perl /src/deploy/warm-exif.t && go vet ./... && go test ./... && go test -c -o /tmp/parse.test ./internal/parse && cd internal/parse && exec /tmp/parse.test -test.run '^TestSandbox' -test.v -test.timeout 60s"]
 
 # Regenerates the fixtures of internal/media. Making the sample videos needs
 # Debian's full ffmpeg, with lavfi and libx264, and the DNG files python3.
@@ -156,11 +160,8 @@ CMD ["sh", "generate.sh"]
 FROM backend AS build
 COPY --from=frontend /src/frontend/dist/ internal/web/dist/
 RUN mkdir /out && go build -trimpath -ldflags='-s -w' -o /out/ ./cmd/magellanica-photos ./cmd/imgbench
-ARG TARGETARCH
 COPY deploy/warm-jpeg.c /tmp/warm-jpeg.c
-RUN if [ "$TARGETARCH" = amd64 ]; then \
-      cc -O2 -Wall -Wextra -Werror /tmp/warm-jpeg.c -o /out/magellanica-warm-jpeg $(pkg-config --cflags --libs vips); \
-    fi
+RUN cc -O2 -Wall -Wextra -Werror /tmp/warm-jpeg.c -o /out/magellanica-warm-jpeg $(pkg-config --cflags --libs vips)
 
 # The transcoder needs no cgo, and so neither libvips nor the frontend.
 FROM golang:1.27-trixie AS transcoder-build
@@ -178,6 +179,9 @@ RUN --mount=type=bind,from=libraw,source=/out,target=/tmp/libraw \
         /tmp/libraw/libraw25_*.deb \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/ /usr/local/bin/
+# The experimental warm ExifTool of the media service, and the picture it starts with.
+COPY deploy/warm-exif.pl /usr/local/share/magellanica-photos/warm-exif.pl
+COPY backend/internal/media/testdata/rotated.jpg /usr/local/share/magellanica-photos/warm.jpg
 COPY LICENSE NOTICE.md /usr/share/doc/magellanica-photos/
 # libvips allocates from several threads, and glibc gives each thread an arena
 # of its own that keeps freed memory. On the NAS on 2026-11-28 the process
@@ -250,5 +254,5 @@ COPY --from=ffmpeg /opt/ffmpeg/lib /opt/ffmpeg/lib
 COPY --from=ffmpeg /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg/bin/ffprobe /usr/local/bin/
 # A new volume takes the owner and the mode of the folder it is first mounted on. The
 # application, whatever user it runs as, makes the socket of the media service in /run/media.
-RUN install -d -o 1000 -g 1000 /data /data/library /data/cache && install -d -m 1777 /run/media /run/warm-exif /run/warm-jpeg
+RUN install -d -o 1000 -g 1000 /data /data/library /data/cache && install -d -m 1777 /run/media
 USER 1000:1000

@@ -41,6 +41,8 @@ const (
 	opRotate        operation = "rotate"
 	opFace          operation = "face"
 	opHash          operation = "hash"
+	// opWarmJPEG asks the replica's warm processes about a JPEG file.
+	opWarmJPEG operation = "warm-jpeg"
 )
 
 // request is the header of a task. The file read, if any, is the first file of the message, and
@@ -52,6 +54,8 @@ type request struct {
 	Mime         string         `json:"mime,omitempty"`
 	Settings     media.Settings `json:"settings"`
 	EmbeddedOnly bool           `json:"embeddedOnly,omitempty"`
+	// Render asks opWarmJPEG for previews besides the metadata.
+	Render bool `json:"render,omitempty"`
 	// MaxMegapixels is the application's limit, so that it is set in one place.
 	MaxMegapixels int       `json:"maxMegapixels"`
 	Tag           string    `json:"tag,omitempty"`

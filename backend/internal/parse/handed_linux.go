@@ -17,6 +17,12 @@ func hide() error {
 	return nil
 }
 
+// processLimits returns the resource limits of a process, or nothing if it is gone.
+func processLimits(pid int) string {
+	limits, _ := os.ReadFile(fmt.Sprintf("/proc/%d/limits", pid))
+	return string(limits)
+}
+
 // handOn gives the open file the descriptor at, which every program started from here keeps. A
 // program cannot open the files of a hidden process, so it reads the descriptor it was given.
 func handOn(f *os.File, at int) error {

@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -46,13 +47,9 @@ type RemoteOptions struct {
 	Socket string
 	// Token is what a replica proves it knows.
 	Token string
-	// WarmEXIFSocket enables the experimental JPEG metadata service.
-	WarmEXIFSocket string
-	// WarmJPEGSocket enables the optional native JPEG renderer.
-	WarmJPEGSocket string
-	// WarmJPEGParallel renders a JPEG while its metadata is still being read. A Motion Photo,
-	// known only from its metadata, is then rendered once for nothing.
-	WarmJPEGParallel bool
+	// Warm asks the warm processes of a replica about a JPEG file first. The replicas need
+	// them too: see Replica.Warm.
+	Warm bool
 	// Mounts are the folders whose files are read.
 	Mounts []Mount
 	// MaxMegapixels is the largest picture that is decoded; zero means 250.
@@ -69,8 +66,8 @@ type RemoteOptions struct {
 type Remote struct {
 	options  RemoteOptions
 	listener *net.UnixListener
-	warm     *warmPool
-	jpeg     *warmPool
+	// native counts the JPEG files whose previews came from a warm renderer.
+	native atomic.Int64
 
 	mu   sync.Mutex
 	idle []*replica
@@ -128,24 +125,6 @@ func Listen(options RemoteOptions) (*Remote, error) {
 		return nil, err
 	}
 	r := &Remote{options: options, listener: listener}
-	if options.WarmEXIFSocket != "" {
-		r.warm, err = listenWarmPool(options.WarmEXIFSocket)
-		if err != nil {
-			listener.Close()
-			return nil, fmt.Errorf("listen for warm ExifTool: %w", err)
-		}
-	}
-	if options.WarmJPEGSocket != "" {
-		if r.warm == nil {
-			r.Close()
-			return nil, errors.New("the warm JPEG renderer needs the warm ExifTool service")
-		}
-		r.jpeg, err = listenWarmPool(options.WarmJPEGSocket)
-		if err != nil {
-			r.Close()
-			return nil, fmt.Errorf("listen for warm JPEG renderer: %w", err)
-		}
-	}
 	go r.accept()
 	return r, nil
 }
@@ -153,12 +132,6 @@ func Listen(options RemoteOptions) (*Remote, error) {
 // Close stops taking replicas and drops the idle ones.
 func (r *Remote) Close() {
 	r.listener.Close()
-	if r.warm != nil {
-		r.warm.close()
-	}
-	if r.jpeg != nil {
-		r.jpeg.close()
-	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, idle := range r.idle {
@@ -462,45 +435,58 @@ func (r *Remote) onFile(ctx context.Context, interactive bool, req request, path
 		defer stages.Done()
 	}
 	var blobs [][]byte
-	if req.Op == opOriginal && req.Mime == "image/jpeg" && r.warm != nil {
-		var render func([]byte) (reply, [][]byte, error)
-		if r.jpeg != nil && req.Settings.Format == media.WebP {
-			render = func(tags []byte) (reply, [][]byte, error) {
-				return r.renderWarmJPEG(ctx, f, req.Settings, tags)
-			}
-			if r.options.WarmJPEGParallel {
-				started := r.startWarmJPEG(ctx, f, req.Settings)
-				// The file stays open and the renderer's slot taken until it has answered.
-				defer started.wait()
-				render = started.result
-			}
+	if req.Op == opOriginal && req.Mime == "image/jpeg" && r.options.Warm {
+		result, answer, tags, err := r.readWarm(ctx, req, f)
+		stages.Mark("warm")
+		if err != nil || result.Kind != "" {
+			return result, answer, err
 		}
-		data, err := r.warm.read(ctx, f)
-		stages.Mark("exif")
-		if err == nil {
-			blobs = [][]byte{data}
-			slog.Debug("read JPEG metadata with warm ExifTool")
-			if render != nil {
-				result, previews, err := render(data)
-				stages.Mark("jpeg")
-				if err == nil {
-					slog.Debug("render JPEG with warm libvips")
-					return result, previews, nil
-				}
-				if ctx.Err() != nil {
-					return reply{}, nil, ctx.Err()
-				}
-				slog.Debug("fall back from warm libvips", "error", err)
-			}
-		} else if ctx.Err() != nil {
-			return reply{}, nil, ctx.Err()
-		} else {
-			slog.Debug("fall back from warm ExifTool", "error", err)
+		// The process of a task does the rest, with the metadata already read if there is any.
+		if len(tags) > 0 {
+			blobs = [][]byte{tags}
 		}
 	}
 	result, answer, err := r.do(ctx, interactive, req, blobs, append([]*os.File{f}, also...), nil)
 	stages.Mark("task")
 	return result, answer, err
+}
+
+// readWarm asks the warm processes of a replica about a JPEG file. It returns a whole result, or
+// one with no kind and what metadata there is, or the error of a task that cannot go on.
+func (r *Remote) readWarm(ctx context.Context, req request, f *os.File) (reply, [][]byte, []byte, error) {
+	trailer, err := huaweiTrailer(f)
+	if err != nil {
+		return reply{}, nil, nil, err
+	}
+	warm := req
+	warm.Op = opWarmJPEG
+	warm.Render = req.Settings.Format == media.WebP && !trailer
+	answered, blobs, err := r.do(ctx, false, warm, nil, []*os.File{f}, nil)
+	if ctx.Err() != nil {
+		return reply{}, nil, nil, ctx.Err()
+	}
+	if errors.Is(err, ErrNoReplica) {
+		return reply{}, nil, nil, err
+	}
+	if err == nil {
+		err = answered.err()
+	}
+	if err != nil {
+		slog.Debug("fall back from the warm processes", "error", err)
+		return reply{}, nil, nil, nil
+	}
+	tags := blob(blobs, 0)
+	if !warm.Render || len(tags) == 0 || len(blob(blobs, 1)) == 0 {
+		return reply{}, nil, tags, nil
+	}
+	result, previews, err := warmJPEG(tags, blob(blobs, 1), req.Settings, r.options.MaxMegapixels)
+	if err != nil {
+		slog.Debug("fall back from the warm renderer", "error", err)
+		return reply{}, nil, tags, nil
+	}
+	r.native.Add(1)
+	slog.Debug("render JPEG with warm libvips")
+	return result, previews, nil, nil
 }
 
 func blob(blobs [][]byte, i int) []byte {

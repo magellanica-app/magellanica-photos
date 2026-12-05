@@ -4,6 +4,8 @@
 #include <linux/audit.h>
 #include <linux/filter.h>
 #include <linux/seccomp.h>
+#include <pthread.h>
+#include <sched.h>
 #include <poll.h>
 #include <signal.h>
 #include <stddef.h>
@@ -17,14 +19,14 @@
 #include <sys/prctl.h>
 #include <sys/socket.h>
 #include <sys/syscall.h>
-#include <sys/un.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 #include <vips/vips.h>
 
-/* One disposable child per JPEG, in a private Linux PID namespace. */
+/* Started by a replica of the media service, whose connection is file 3: one
+ * disposable child per JPEG. */
 enum { SETTINGS_COUNT = 6, MAX_BODY = 16 << 20, HEADER_SIZE = 40, TASK_MS = 20000 };
 struct settings {
     int viewer, grid, quality, effort, rotation, max_megapixels;
@@ -195,17 +197,90 @@ static long now_ms(void) {
     return time.tv_sec * 1000L + time.tv_nsec / 1000000;
 }
 
-/* The supervisor is PID 1 and never performs image operations on task input. */
-static int sweep(void) {
-    kill(-1, SIGKILL);
-    long deadline = now_ms() + 2000;
-    for (;;) {
-        pid_t pid = waitpid(-1, NULL, WNOHANG);
-        if (pid < 0 && errno == ECHILD) return 0;
-        if (pid < 0 && errno != EINTR) return -1;
-        if (now_ms() >= deadline) return -1;
-        if (!pid) usleep(1000);
-    }
+/* End the child of a file, which can start no other process, and wait for it. */
+static int finish(pid_t pid) {
+    kill(pid, SIGKILL);
+    pid_t ended;
+    do { ended = waitpid(pid, NULL, 0); } while (ended < 0 && errno == EINTR);
+    return ended == pid ? 0 : -1;
+}
+
+#if defined(__x86_64__)
+#define ARCHITECTURE AUDIT_ARCH_X86_64
+#elif defined(__aarch64__)
+#define ARCHITECTURE AUDIT_ARCH_AARCH64
+#else
+#error "unsupported architecture"
+#endif
+
+/* The child may start threads, which libvips does, but no process. It reaches no
+ * other process: signals, limits and scheduling would outlast its file. */
+static int restrict_calls(void) {
+    uint32_t self = (uint32_t)getpid();
+#define LOAD(offset) BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offset)
+#define RETURN(action) BPF_STMT(BPF_RET | BPF_K, action)
+#define IF_EQUAL(value, yes, no) BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, value, yes, no)
+#define FAIL(nr, error) IF_EQUAL(nr, 0, 1), RETURN(SECCOMP_RET_ERRNO | (error))
+#define DENY(nr) FAIL(nr, EPERM)
+    struct sock_filter filter[] = {
+        LOAD(offsetof(struct seccomp_data, arch)),
+        IF_EQUAL(ARCHITECTURE, 1, 0),
+        RETURN(SECCOMP_RET_KILL_PROCESS),
+        LOAD(offsetof(struct seccomp_data, nr)),
+#ifdef __x86_64__
+        /* The x32 calls. */
+        BPF_JUMP(BPF_JMP | BPF_JSET | BPF_K, 0x40000000, 0, 1),
+        RETURN(SECCOMP_RET_KILL_PROCESS),
+        DENY(SYS_fork),
+        DENY(SYS_vfork),
+#endif
+        /* clone3 hides its flags: as if the kernel lacked it, and glibc uses clone. */
+        FAIL(SYS_clone3, ENOSYS),
+        DENY(SYS_socket),
+        DENY(SYS_socketpair),
+        DENY(SYS_connect),
+        DENY(SYS_io_uring_setup),
+        DENY(SYS_pidfd_getfd),
+        DENY(SYS_execve),
+        DENY(SYS_execveat),
+        DENY(SYS_kill),
+        DENY(SYS_tkill),
+        DENY(SYS_rt_sigqueueinfo),
+        DENY(SYS_rt_tgsigqueueinfo),
+        DENY(SYS_pidfd_send_signal),
+        DENY(SYS_setpriority),
+        DENY(SYS_ioprio_set),
+        DENY(SYS_sched_setaffinity),
+        DENY(SYS_sched_setparam),
+        DENY(SYS_sched_setscheduler),
+        DENY(SYS_sched_setattr),
+        /* Signals to its own threads, and its own limits. */
+        IF_EQUAL(SYS_tgkill, 0, 4),
+        LOAD(offsetof(struct seccomp_data, args[0])),
+        IF_EQUAL(self, 1, 0),
+        RETURN(SECCOMP_RET_ERRNO | EPERM),
+        RETURN(SECCOMP_RET_ALLOW),
+        IF_EQUAL(SYS_prlimit64, 0, 5),
+        LOAD(offsetof(struct seccomp_data, args[0])),
+        IF_EQUAL(0, 2, 0),
+        IF_EQUAL(self, 1, 0),
+        RETURN(SECCOMP_RET_ERRNO | EPERM),
+        RETURN(SECCOMP_RET_ALLOW),
+        IF_EQUAL(SYS_clone, 0, 4),
+        LOAD(offsetof(struct seccomp_data, args[0])),
+        BPF_JUMP(BPF_JMP | BPF_JSET | BPF_K, CLONE_THREAD, 1, 0),
+        RETURN(SECCOMP_RET_ERRNO | EPERM),
+        RETURN(SECCOMP_RET_ALLOW),
+        RETURN(SECCOMP_RET_ALLOW),
+    };
+    struct sock_fprog program = {sizeof(filter) / sizeof(*filter), filter};
+    return prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) ||
+        prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &program);
+#undef LOAD
+#undef RETURN
+#undef IF_EQUAL
+#undef FAIL
+#undef DENY
 }
 
 static int restrict_child(int input, int output) {
@@ -220,27 +295,49 @@ static int restrict_child(int input, int output) {
             close((int)fd);
     }
     closedir(dir);
+    return restrict_calls();
+}
 
-    struct sock_filter filter[] = {
-        BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch)),
-        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_X86_64, 1, 0),
-        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
-        BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),
-        BPF_JUMP(BPF_JMP | BPF_JSET | BPF_K, 0x40000000, 0, 1),
-        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
-#define DENY(nr) BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, nr, 0, 1), \
-        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EPERM)
-        DENY(SYS_socket),
-        DENY(SYS_socketpair),
-        DENY(SYS_connect),
-        DENY(SYS_io_uring_setup),
-        DENY(SYS_pidfd_getfd),
-#undef DENY
-        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
-    };
-    struct sock_fprog program = {sizeof(filter) / sizeof(*filter), filter};
-    return prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) ||
-        prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &program);
+static void *nothing(void *argument) { return argument; }
+
+/* Reports whether a call of the check was refused with the error. */
+static int refused(const char *name, long result, int error) {
+    if (result == -1 && errno == error) return 1;
+    fprintf(stderr, "%s was not refused: %ld, %s\n", name, result, strerror(errno));
+    return 0;
+}
+
+/* Tries in a restricted child what it must not do, and what it must. */
+static int check(void) {
+    pid_t parent = getpid(), pid = fork();
+    if (pid < 0) return 1;
+    if (!pid) {
+        pthread_t thread;
+        char *arguments[] = {"true", NULL};
+        if (restrict_calls()) _exit(1);
+        if (pthread_create(&thread, NULL, nothing, NULL) || pthread_join(thread, NULL)) {
+            fprintf(stderr, "no thread could start\n");
+            _exit(1);
+        }
+        pid_t other = fork();
+        if (!other) _exit(0);
+        int ok = refused("fork", other, EPERM);
+        ok &= refused("execve", execve("/bin/true", arguments, arguments + 1), EPERM);
+        ok &= refused("socket", socket(AF_UNIX, SOCK_STREAM, 0), EPERM);
+        ok &= refused("kill", kill(parent, 0), EPERM);
+        ok &= refused("tgkill", syscall(SYS_tgkill, parent, parent, 0), EPERM);
+        ok &= refused("prlimit", syscall(SYS_prlimit64, parent, 7, NULL, NULL), EPERM);
+        ok &= refused("clone3", syscall(SYS_clone3, NULL, 0), ENOSYS);
+        if (syscall(SYS_tgkill, getpid(), syscall(SYS_gettid), 0) ||
+            syscall(SYS_prlimit64, 0, 7, NULL, NULL)) {
+            fprintf(stderr, "its own process was refused\n");
+            ok = 0;
+        }
+        _exit(ok ? 0 : 1);
+    }
+    int status;
+    if (waitpid(pid, &status, 0) != pid) return 1;
+    return !(WIFEXITED(status) && !WEXITSTATUS(status));
 }
 
 static int serve_task(int socket, int input, const struct settings *settings) {
@@ -263,6 +360,7 @@ static int serve_task(int socket, int input, const struct settings *settings) {
         return -1;
     }
     const char *status = "FAILED";
+    int reaped = 0;
     int disconnected = write_all(socket, "START\n", 6);
     GByteArray *body = g_byte_array_new();
     long deadline = now_ms() + TASK_MS;
@@ -290,7 +388,8 @@ static int serve_task(int socket, int input, const struct settings *settings) {
                     ended = waitpid(pid, &child_status, WNOHANG);
                     if (ended == 0) usleep(1000);
                 } while ((ended == 0 || (ended < 0 && errno == EINTR)) && now_ms() < deadline);
-                if (ended == pid && WIFEXITED(child_status) && !WEXITSTATUS(child_status))
+                reaped = ended == pid;
+                if (reaped && WIFEXITED(child_status) && !WEXITSTATUS(child_status))
                     status = "OK";
                 break;
             }
@@ -298,7 +397,7 @@ static int serve_task(int socket, int input, const struct settings *settings) {
         }
     }
     close(result[0]);
-    if (sweep() || disconnected) {
+    if ((!reaped && finish(pid)) || disconnected) {
         g_byte_array_unref(body);
         return -1;
     }
@@ -311,19 +410,29 @@ static int serve_task(int socket, int input, const struct settings *settings) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 2 || getpid() != 1 || prctl(PR_SET_DUMPABLE, 0, 0, 0, 0)) return 1;
-    struct sockaddr_un address = {.sun_family = AF_UNIX};
-    if (strlen(argv[1]) >= sizeof(address.sun_path)) return 1;
-    strcpy(address.sun_path, argv[1]);
-    if (clearenv() || setenv("HOME", "/nonexistent", 1) || chdir("/") ||
-        signal(SIGPIPE, SIG_IGN) == SIG_ERR || VIPS_INIT("warm-jpeg")) return 1;
+    if (argc == 2 && !strcmp(argv[1], "--check")) return check();
+    if (argc != 1) return 1;
+    /* When memory runs out, this process and its children go before the replica.
+     * Written while the process is not yet hidden, which it could not be after. */
+    int score = open("/proc/self/oom_score_adj", O_WRONLY | O_CLOEXEC);
+    if (score >= 0) {
+        if (write(score, "1000", 4) != 4) perror("oom_score_adj");
+        close(score);
+    }
+    if (prctl(PR_SET_DUMPABLE, 0, 0, 0, 0)) return 1;
+    const char *given = getenv("TMPDIR");
+    char temporary[PATH_MAX];
+    snprintf(temporary, sizeof(temporary), "%s", given ? given : "/var/tmp");
+    int peer = 3;
+    struct timeval send_timeout = {.tv_sec = 2};
+    if (clearenv() || setenv("HOME", "/nonexistent", 1) || setenv("TMPDIR", temporary, 1) ||
+        chdir("/") || signal(SIGPIPE, SIG_IGN) == SIG_ERR || VIPS_INIT("warm-jpeg")) return 1;
     vips_block_untrusted_set(TRUE);
     vips_concurrency_set(1);
     vips_cache_set_max(0);
-    int peer = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    struct timeval send_timeout = {.tv_sec = 2};
-    if (peer < 0 || setsockopt(peer, SOL_SOCKET, SO_SNDTIMEO, &send_timeout, sizeof(send_timeout)) ||
-        connect(peer, (struct sockaddr *)&address, sizeof(address))) return 1;
+    if (fcntl(peer, F_SETFD, FD_CLOEXEC) ||
+        setsockopt(peer, SOL_SOCKET, SO_SNDTIMEO, &send_timeout, sizeof(send_timeout)) ||
+        write_all(peer, "READY\n", 6)) return 1;
     for (;;) {
         struct settings settings;
         int input;

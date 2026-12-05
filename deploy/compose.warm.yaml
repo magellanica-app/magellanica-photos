@@ -1,0 +1,10 @@
+# Experimental opt-in overlay for compose.yaml or compose.image.yaml: each replica
+# of the media service keeps a warm ExifTool and a warm JPEG renderer.
+services:
+  app:
+    environment:
+      MEDIA_WARM: "1"
+
+  media:
+    environment:
+      MEDIA_WARM: "1"

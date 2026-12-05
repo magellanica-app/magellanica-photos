@@ -41,6 +41,8 @@ services:
       # E2E_MEDIA_SOCKET= runs the test with the application reading the files itself.
       MEDIA_SOCKET: ${E2E_MEDIA_SOCKET-/run/media/socket}
       MEDIA_TOKEN: e2e-media-token-of-the-test
+      # The experimental warm processes of the media service; E2E_MEDIA_WARM= leaves them out.
+      MEDIA_WARM: ${E2E_MEDIA_WARM-1}
       LIBRARY_RO_DIR: /data/ro/library
       CACHE_RO_DIR: /data/ro/cache
     tmpfs:
@@ -71,6 +73,7 @@ services:
     environment:
       MEDIA_SOCKET: /run/media/socket
       MEDIA_TOKEN: e2e-media-token-of-the-test
+      MEDIA_WARM: ${E2E_MEDIA_WARM-1}
     volumes:
       - media-socket:/run/media:ro
       # Temporary files, a volume of each replica's own.

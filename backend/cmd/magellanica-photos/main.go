@@ -300,12 +300,9 @@ func newParser(cfg config.Config, layout storage.Layout) (parse.Parser, func(), 
 		}
 	}
 	remote, err := parse.Listen(parse.RemoteOptions{
-		Socket:         cfg.MediaSocket,
-		Token:          cfg.MediaToken,
-		WarmEXIFSocket: os.Getenv("MEDIA_WARM_EXIF_SOCKET"),
-		WarmJPEGSocket: os.Getenv("MEDIA_WARM_JPEG_SOCKET"),
-		// Experimental, for measuring: render a JPEG while its metadata is read.
-		WarmJPEGParallel: os.Getenv("MEDIA_WARM_JPEG_PARALLEL") == "1",
+		Socket: cfg.MediaSocket,
+		Token:  cfg.MediaToken,
+		Warm:   warmMedia(),
 		Mounts: []parse.Mount{
 			{Dir: layout.Library, ReadOnly: cfg.LibraryReadOnlyDir},
 			{Dir: layout.Cache, ReadOnly: cfg.CacheReadOnlyDir},
@@ -320,6 +317,10 @@ func newParser(cfg config.Config, layout storage.Layout) (parse.Parser, func(), 
 	slog.Info("pictures and videos are read by the media service", "socket", cfg.MediaSocket)
 	return remote, remote.Close, nil
 }
+
+// warmMedia tells whether the experimental warm processes of the media service are on, which the
+// application and the replicas are each told.
+func warmMedia() bool { return os.Getenv("MEDIA_WARM") == "1" }
 
 // serveMedia runs one replica of the media service.
 func serveMedia() error {
@@ -344,6 +345,13 @@ func serveMedia() error {
 	replica := &parse.Replica{
 		Socket: socket, Token: token, Scratch: scratch, Clean: clean,
 		Command: func() *exec.Cmd { return exec.Command(self, "media-task") },
+	}
+	if warmMedia() {
+		const share = "/usr/local/share/magellanica-photos/"
+		replica.Warm = &parse.Warm{
+			EXIF: []string{"perl", share + "warm-exif.pl", share + "warm.jpg"},
+			JPEG: []string{"magellanica-warm-jpeg"},
+		}
 	}
 	slog.Info("media service ready", "socket", socket)
 	return replica.Run(ctx)

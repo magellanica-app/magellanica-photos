@@ -2,98 +2,29 @@ package parse
 
 import (
 	"bytes"
-	"context"
 	"encoding/binary"
 	"errors"
-	"os"
-	"time"
 
 	"github.com/magellanica-app/magellanica-photos/backend/internal/media"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/metadata"
 )
 
-const (
-	warmJPEGHeader = 40
-	maxWarmJPEG    = 16 << 20
-)
+const warmJPEGHeader = 40
 
-func (r *Remote) renderWarmJPEG(ctx context.Context, input *os.File, settings media.Settings, tags []byte) (reply, [][]byte, error) {
-	meta, err := warmJPEGMetadata(tags)
-	if err != nil {
-		return reply{}, nil, err
-	}
-	result, blobs, err := r.drawWarmJPEG(ctx, input, settings)
-	result.Metadata = meta
-	return result, blobs, err
-}
-
-// warmJPEGMetadata reads the tags, and refuses a picture the native renderer does not take.
-func warmJPEGMetadata(tags []byte) (metadata.Metadata, error) {
+// warmJPEG judges what a replica says its warm processes answered: the tags as exiftool gives
+// them and the rendering. It takes a picture only with both, and refuses one with a video, which
+// the renderer does not take out.
+func warmJPEG(tags, rendered []byte, settings media.Settings, maxMegapixels int) (reply, [][]byte, error) {
 	meta, err := metadata.ReadJSONTags(tags)
 	if err == nil && meta.MotionTag != "" {
 		err = errors.New("JPEG has an embedded video")
 	}
-	return meta, err
-}
-
-// startedJPEG is a rendering that runs while the metadata is read.
-type startedJPEG struct {
-	done   chan struct{}
-	result func(tags []byte) (reply, [][]byte, error)
-}
-
-func (s startedJPEG) wait() { <-s.done }
-
-// startWarmJPEG begins to render. Whether the picture may be taken this way is decided
-// when its tags are there; what was rendered for a refused one is dropped.
-func (r *Remote) startWarmJPEG(ctx context.Context, input *os.File, settings media.Settings) startedJPEG {
-	var (
-		drawn reply
-		blobs [][]byte
-		err   error
-	)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		drawn, blobs, err = r.drawWarmJPEG(ctx, input, settings)
-	}()
-	return startedJPEG{done: done, result: func(tags []byte) (reply, [][]byte, error) {
-		meta, refused := warmJPEGMetadata(tags)
-		if refused != nil {
-			return reply{}, nil, refused
-		}
-		<-done
-		drawn.Metadata = meta
-		return drawn, blobs, err
-	}}
-}
-
-// drawWarmJPEG has the native service make the previews and the hash.
-func (r *Remote) drawWarmJPEG(ctx context.Context, input *os.File, settings media.Settings) (reply, [][]byte, error) {
-	info, err := input.Stat()
 	if err != nil {
 		return reply{}, nil, err
 	}
-	// The Go path checks this trailer to discover Huawei Motion Photos without an EXIF tag.
-	if info.Size() > 40 {
-		var trailer [5]byte
-		if _, err := input.ReadAt(trailer[:], info.Size()-20); err != nil {
-			return reply{}, nil, err
-		}
-		if trailer == [5]byte{'L', 'I', 'V', 'E', '_'} {
-			return reply{}, nil, errors.New("JPEG may have a Huawei motion trailer")
-		}
-	}
-	req := []byte{'J'}
-	for _, value := range []int{settings.ViewerEdge, settings.GridEdge, settings.WebPQuality,
-		settings.WebPEffort, settings.Rotation, r.options.MaxMegapixels} {
-		req = binary.BigEndian.AppendUint32(req, uint32(value))
-	}
-	body, err := r.jpeg.exchange(ctx, input, req, maxWarmJPEG, 22*time.Second)
-	if err != nil {
-		return reply{}, nil, err
-	}
-	return warmJPEGResponse(body, settings, r.options.MaxMegapixels)
+	result, blobs, err := warmJPEGResponse(rendered, settings, maxMegapixels)
+	result.Metadata = meta
+	return result, blobs, err
 }
 
 func warmJPEGResponse(body []byte, settings media.Settings, maxMegapixels int) (reply, [][]byte, error) {

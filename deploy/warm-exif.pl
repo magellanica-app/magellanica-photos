@@ -2,12 +2,11 @@ use strict;
 use warnings;
 use Config qw(%Config);
 use Encode qw(decode);
-use Errno qw(ECHILD);
 use IO::Select;
 use IO::Socket::UNIX;
 use JSON::PP ();
-use POSIX qw(_exit SIGKILL WNOHANG);
-use Socket qw(SCM_RIGHTS SOL_SOCKET MSG_CTRUNC MSG_TRUNC SOCK_STREAM);
+use POSIX qw(_exit WNOHANG);
+use Socket qw(SCM_RIGHTS SOL_SOCKET MSG_CTRUNC MSG_TRUNC);
 use Time::HiRes qw(clock_gettime CLOCK_MONOTONIC sleep);
 BEGIN { $Image::ExifTool::configFile = ''; }
 use Image::ExifTool;
@@ -84,17 +83,12 @@ sub receive {
     return ($data, $input);
 }
 
-sub sweep {
-    syscall(&SYS_kill, -1, SIGKILL);
-    my $deadline = clock_gettime(CLOCK_MONOTONIC) + 2;
-    while (1) {
-        my $pid = waitpid(-1, WNOHANG);
-        return if $pid == -1 && $!{ECHILD};
-        die "Reap: $!" if $pid == -1;
-        die 'Task descendants remained after cleanup'
-            if clock_gettime(CLOCK_MONOTONIC) >= $deadline;
-        sleep(0.001) unless $pid;
-    }
+# End the child of a file, which can start no other process, and wait for it,
+# unless that was done.
+sub finish {
+    my ($pid) = @_;
+    kill 'KILL', $pid;
+    waitpid($pid, 0) == $pid or die "Reap: $!";
 }
 
 # ExifTool loads the code for a kind of metadata when a file first needs it. A
@@ -113,9 +107,36 @@ sub preload {
     );
 }
 
+# The system calls of this architecture that a forked parser has no use for, with
+# their errors. A number syscall.ph does not name is the same on both.
+sub denied_calls {
+    my $arch = shift;
+    my %denied = map { $_ => 1 } (&SYS_socket, &SYS_socketpair, &SYS_connect,
+        &SYS_io_uring_setup, &SYS_execve, &SYS_clone,
+        # Other processes: signals, limits and scheduling would reach past this file.
+        &SYS_kill, &SYS_tkill, &SYS_rt_sigqueueinfo, &SYS_rt_tgsigqueueinfo,
+        &SYS_setpriority, &SYS_ioprio_set, &SYS_sched_setaffinity,
+        &SYS_sched_setparam, &SYS_sched_setscheduler);
+    $denied{424} = 1;                                          # pidfd_send_signal
+    $denied{438} = 1;                                          # pidfd_getfd
+    if ($arch eq 'x86_64') {
+        $denied{$_} = 1 for 57, 58, 314, 322;                  # fork, vfork, sched_setattr, execveat
+    } else {
+        $denied{$_} = 1 for 274, 281;                          # sched_setattr, execveat
+    }
+    return sort { $a <=> $b } keys %denied;
+}
+
+sub architecture {
+    my ($arch) = $Config{archname} =~ /^(x86_64|aarch64)-linux/;
+    return $arch;
+}
+
 # Restrict only the forked parser. It has no sockets after closing inherited
-# descriptors. Deny creating or connecting sockets, and alternate syscall ABIs.
+# descriptors. Deny creating or connecting sockets, starting processes, reaching
+# other processes, and alternate syscall ABIs.
 sub restrict_parser {
+    my $arch = architecture() or die 'Unsupported architecture';
     my $load = 0x20;
     my $jump_equal = 0x15;
     my $jump_set = 0x45;
@@ -125,14 +146,24 @@ sub restrict_parser {
     my $allow = 0x7fff0000;
     my @filter = (
         [$load,       0, 0, 4],           # seccomp_data.arch
-        [$jump_equal, 1, 0, 0xc000003e],  # AUDIT_ARCH_X86_64
+        # AUDIT_ARCH_X86_64 or AUDIT_ARCH_AARCH64
+        [$jump_equal, 1, 0, $arch eq 'x86_64' ? 0xc000003e : 0xc00000b7],
         [$return,     0, 0, $kill],
         [$load,       0, 0, 0],           # seccomp_data.nr
-        [$jump_set,   0, 1, 0x40000000],  # x32 syscall bit
-        [$return,     0, 0, $kill],
     );
-    for my $nr (&SYS_socket, &SYS_socketpair, &SYS_connect, &SYS_io_uring_setup) {
+    push @filter, [$jump_set, 0, 1, 0x40000000], [$return, 0, 0, $kill]    # x32 syscall bit
+        if $arch eq 'x86_64';
+    # clone3 hides its flags: as if the kernel lacked it.
+    push @filter, [$jump_equal, 0, 1, 435], [$return, 0, 0, 0x00050000 | 38];
+    for my $nr (denied_calls($arch)) {
         push @filter, [$jump_equal, 0, 1, $nr], [$return, 0, 0, $deny];
+    }
+    # tgkill and prlimit64 only on this process itself.
+    for my $call ([&SYS_tgkill, $$], [&SYS_prlimit64, 0, $$]) {
+        my ($nr, @own) = @$call;
+        push @filter, [$jump_equal, 0, @own + 3, $nr], [$load, 0, 0, 16];    # args[0]
+        push @filter, [$jump_equal, @own - $_, 0, $own[$_]] for 0 .. $#own;
+        push @filter, [$return, 0, 0, $deny], [$return, 0, 0, $allow];
     }
     push @filter, [$return, 0, 0, $allow];
     my $instructions = join '', map { pack('S C C L', @$_) } @filter;
@@ -194,6 +225,7 @@ sub task {
     }
     close $result;
     my $status;
+    my $ended = 0;
     if ($outcome eq 'OK') {
         while (waitpid($pid, WNOHANG) == 0) {
             if (clock_gettime(CLOCK_MONOTONIC) >= $deadline) {
@@ -202,9 +234,9 @@ sub task {
             }
             sleep(0.001);
         }
-        $status = $? if $outcome eq 'OK';
+        ($status, $ended) = ($?, 1) if $outcome eq 'OK';
     }
-    sweep();
+    finish($pid) unless $ended;
     return 0 if $outcome eq 'EOF' || $outcome eq 'PROTOCOL';
     $outcome = 'FAILED' if $outcome eq 'OK' && $status != 0;
     $body = '' if $outcome ne 'OK';
@@ -212,21 +244,30 @@ sub task {
     return 1;
 }
 
+# Serves the replica of the media service that started it, whose connection is
+# file 3.
 sub run {
-    die "Requires private Linux process namespace and LP64 ABI\n"
-        unless $^O eq 'linux' && $$ == 1 && $Config{archname} =~ /^x86_64-linux/;
-    my ($socket, @warm) = @_;
-    die "Usage: perl warm-exif.pl SOCKET TRUSTED_WARM_FILE ...\n" unless defined($socket) && @warm;
+    die "Requires Linux on x86_64 or aarch64\n" unless $^O eq 'linux' && architecture();
+    my @warm = @_;
+    die "Usage: perl warm-exif.pl TRUSTED_WARM_FILE ...\n" unless @warm;
+    # When memory runs out, this process and its children go before the replica.
+    # Written while the process is not yet hidden, which it could not be after.
+    if (open my $score, '>', '/proc/self/oom_score_adj') {
+        print {$score} "1000\n";
+        close $score;
+    }
     syscall(&SYS_prctl, 4, 0, 0, 0, 0) == 0 or die "PR_SET_DUMPABLE: $!";
-    %ENV = (PATH => '/usr/bin:/bin', HOME => '/nonexistent', LC_ALL => 'C');
+    $SIG{PIPE} = 'IGNORE';
+    %ENV = (PATH => '/usr/bin:/bin', HOME => '/nonexistent', LC_ALL => 'C',
+        TMPDIR => $ENV{TMPDIR} // '/var/tmp');
     chdir '/';
     preload();
     for my $path (@warm) {
         die "Cannot preload $path" unless defined jpeg_json($path);
     }
-    $control = IO::Socket::UNIX->new(Type => SOCK_STREAM, Peer => $socket)
-        or die "Connect: $!";
+    $control = IO::Socket::UNIX->new_from_fd(3, 'r+') or die "Connection: $!";
     $control->autoflush(1);
+    print {$control} "READY\n" or die "Send ready: $!";
     while (my ($command, $input) = receive()) {
         last unless task($command, $input);
     }

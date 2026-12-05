@@ -53,4 +53,26 @@ check_jpeg($tagged, 'JPEG with Unicode, XMP list and capture date');
 open my $invalid, '<:raw', "$Bin/warm-exif.pl" or die "Open invalid fixture: $!";
 ok(!defined jpeg_json($invalid), 'a non-JPEG is rejected for fallback');
 
+# What a restricted parser must not do. Run in a child, as the filter stays.
+require 'syscall.ph';
+my $parent = $$;
+my $child = fork() // die "Fork: $!";
+if (!$child) {
+    restrict_parser();
+    my $refused = sub { my ($result) = @_; $result == -1 && $!{EPERM} };
+    my @failed;
+    push @failed, 'fork' unless !defined(fork()) && $!{EPERM};
+    push @failed, 'exec' if system('/bin/true') == 0;
+    push @failed, 'socket' unless $refused->(syscall(&SYS_socket, 1, 1, 0));
+    push @failed, 'kill' unless $refused->(syscall(&SYS_kill, $parent, 0));
+    push @failed, 'tgkill' unless $refused->(syscall(&SYS_tgkill, $parent, $parent, 0));
+    push @failed, 'prlimit' unless $refused->(syscall(&SYS_prlimit64, $parent, 7, 0, 0));
+    push @failed, 'own prlimit' unless syscall(&SYS_prlimit64, 0, 7, 0, 0) == 0;
+    push @failed, 'own tgkill' unless syscall(&SYS_tgkill, $$, $$, 0) == 0;
+    print STDERR "restriction: @failed\n" if @failed;
+    POSIX::_exit(@failed ? 1 : 0);
+}
+waitpid($child, 0);
+is($?, 0, 'a restricted parser starts no process and reaches no other one');
+
 done_testing;
