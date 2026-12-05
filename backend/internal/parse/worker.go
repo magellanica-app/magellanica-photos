@@ -118,9 +118,6 @@ func (r *Replica) start(ctx context.Context) (*child, error) {
 	// settings that an earlier task could have written.
 	cmd.Env = append(cmd.Env, "PATH="+os.Getenv("PATH"), "HOME=/nonexistent", "TMPDIR="+scratch,
 		"MALLOC_ARENA_MAX=2")
-	if os.Getenv("MEDIA_DEFER_EXIFTOOL") == "1" {
-		cmd.Env = append(cmd.Env, "MEDIA_DEFER_EXIFTOOL=1")
-	}
 	if timing {
 		cmd.Env = append(cmd.Env, "MEDIA_TASK_TIMINGS=1")
 	}
@@ -265,6 +262,10 @@ func ServeTask() error {
 	if err := os.WriteFile("/proc/self/oom_score_adj", []byte("1000"), 0o644); err != nil {
 		slog.Debug("raise the score of the process for the memory killer", "error", err)
 	}
+	// After the line above, as a hidden process cannot write its own score.
+	if err := hide(); err != nil {
+		return err
+	}
 	// The tools started from here must not have the socket.
 	syscall.CloseOnExec(3)
 	file := os.NewFile(3, "replica")
@@ -276,7 +277,8 @@ func ServeTask() error {
 	conn := generic.(*net.UnixConn)
 	scratch := os.Getenv("TMPDIR")
 	// The limit comes with the task.
-	local, err := NewLocal(Options{ScratchDir: scratch, MaxMegapixels: 1, deferMetadata: os.Getenv("MEDIA_DEFER_EXIFTOOL") == "1"})
+	// An exiftool started now would not get the files of the task, which come later.
+	local, err := NewLocal(Options{ScratchDir: scratch, MaxMegapixels: 1, deferMetadata: true})
 	if err != nil {
 		return err
 	}
@@ -315,29 +317,46 @@ func ServeTask() error {
 	return send(conn, result, blobs, nil)
 }
 
-// link gives the open file a path in dir with the extension of its name, which some tools go by.
-// The path leads through this process, so that the tools it started before the file came, such
-// as exiftool, can open it too.
-func link(dir, role, name string, f *os.File) (string, error) {
+// The descriptors the files of a task are handed on to the tools with: far above those a process
+// opens by itself.
+const (
+	originalFD = 100
+	copyFD     = 101
+)
+
+// link hands the open file on to the tools as descriptor at, and gives it a path in dir with the
+// extension of its name, which some tools go by. In whichever process follows the path, it leads
+// to that process's own descriptor.
+func link(dir, role, name string, f *os.File, at int) (string, error) {
+	if err := handOn(f, at); err != nil {
+		return "", err
+	}
 	path := filepath.Join(dir, role+filepath.Ext(name))
-	return path, os.Symlink(fmt.Sprintf("/proc/%d/fd/%d", os.Getpid(), f.Fd()), path)
+	if err := os.Symlink(fmt.Sprintf("/proc/self/fd/%d", at), path); err != nil {
+		syscall.Close(at)
+		return "", err
+	}
+	return path, nil
 }
 
 // reading is where tests collect garbage: the paths are made and nothing is read yet.
 var reading = func() {}
 
-// perform reads what req asks for from the files and blobs of task, which it closes. It holds
-// the files until then: their paths lead through their descriptors, and the garbage collector
-// closes a file that nothing refers to.
+// perform reads what req asks for from the files and blobs of task, which it closes. The tools
+// get the files as descriptors that stay open until it returns.
 func (l *Local) perform(ctx context.Context, req request, task message, dir string) (reply, [][]byte) {
 	defer task.closeFiles()
 	var in, out string
 	var err error
 	if len(task.files) > 0 {
-		in, err = link(dir, "original", req.Name, task.files[0])
+		if in, err = link(dir, "original", req.Name, task.files[0], originalFD); err == nil {
+			defer syscall.Close(originalFD)
+		}
 	}
 	if err == nil && len(task.files) > 1 && req.Op == opRemux {
-		out, err = link(dir, "copy", ".mov", task.files[1])
+		if out, err = link(dir, "copy", ".mov", task.files[1], copyFD); err == nil {
+			defer syscall.Close(copyFD)
+		}
 	}
 	var pipe *os.File
 	if req.Op == opRemuxTo && len(task.files) > 1 {

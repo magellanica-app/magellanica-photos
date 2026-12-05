@@ -347,7 +347,6 @@ func TestRemoteLimitsPictures(t *testing.T) {
 }
 
 func TestRemoteJPEGWithWarmEXIF(t *testing.T) {
-	t.Setenv("MEDIA_DEFER_EXIFTOOL", "1")
 	socket := filepath.Join(t.TempDir(), "exif")
 	s := start(t, 1, parse.RemoteOptions{WarmEXIFSocket: socket})
 	peer, err := net.DialUnix("unix", nil, &net.UnixAddr{Name: socket, Net: "unix"})
@@ -439,7 +438,6 @@ func warmPeer(t *testing.T, socket string, length int) (*net.UnixConn, func() (*
 // With parallel rendering the renderer is asked before the metadata is there. A Motion Photo,
 // which only its metadata tells, still takes the ordinary path.
 func TestRemoteJPEGRendersWhileReadingMetadata(t *testing.T) {
-	t.Setenv("MEDIA_DEFER_EXIFTOOL", "1")
 	dir := t.TempDir()
 	exifSocket, jpegSocket := filepath.Join(dir, "exif"), filepath.Join(dir, "jpeg")
 	s := start(t, 1, parse.RemoteOptions{WarmEXIFSocket: exifSocket, WarmJPEGSocket: jpegSocket, WarmJPEGParallel: true})

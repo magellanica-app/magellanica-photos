@@ -8,7 +8,6 @@ services:
 
   media:
     environment:
-      MEDIA_DEFER_EXIFTOOL: "1"
 
   warm-exif:
     image: ghcr.io/magellanica-app/magellanica-photos:${IMAGE_TAG:-latest}
