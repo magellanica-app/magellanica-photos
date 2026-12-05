@@ -81,11 +81,6 @@ func (r *Replica) serveWarm(conn *net.UnixConn, warm warmProcesses, spare *child
 		conn.Read(make([]byte, 1))
 		cancel()
 	}()
-	var stages *Stages
-	if mediaTaskTimings() {
-		stages = StartStages("warm stages")
-	}
-
 	blobs := make([][]byte, 2)
 	healthy := [2]bool{true, true}
 	var reading sync.WaitGroup
@@ -111,7 +106,6 @@ func (r *Replica) serveWarm(conn *net.UnixConn, warm warmProcesses, spare *child
 		}
 	}
 	reading.Wait()
-	stages.Mark("read")
 	for i, z := range warm.all() {
 		if !healthy[i] {
 			z.stop()
@@ -126,8 +120,6 @@ func (r *Replica) serveWarm(conn *net.UnixConn, warm warmProcesses, spare *child
 		}
 		r.Clean(kept)
 	}
-	stages.Mark("cleanup")
-	stages.Done()
 	if ctx.Err() != nil {
 		return
 	}

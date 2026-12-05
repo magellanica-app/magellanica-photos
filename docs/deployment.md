@@ -25,6 +25,7 @@ Edit `deploy/.env`:
 | `MEDIA_TOKEN` | required | At least 16 characters that the media service proves it knows. See [Media service](#media-service) |
 | `MEDIA_REPLICAS` | `4` | Files the media service reads at once; one more than `WORKERS` |
 | `MEDIA_SOCKET` | `/run/media/socket` | Leave it out. Set to nothing, the application reads the files itself. See [Small machines](#small-machines) |
+| `MEDIA_WARM` | empty | `1` keeps warm processes in each replica, which process files faster and take more memory. See [Warm processes](#warm-processes) |
 | `MEDIA_MEMORY_LIMIT` | `1536M` | Memory each replica of the media service may take. See [RAW photos](#raw-photos) |
 | `MEMORY_LIMIT` | `1G` | Memory the application container may take |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. See [Logs](#logs) |
@@ -409,13 +410,21 @@ Starting a process for each file costs time. On 2026-12-04, on an Intel N150 wit
 
 With replicas of 1 GB (`MEDIA_MEMORY_LIMIT=1024M`) the same files were processed too, with no process over its limit: the JPEG in 48 minutes, with sampling of the memory running for part of it, and the RAW files in 139 s. Peaks reached 650 MiB after the JPEG and 899 MiB after the RAW files, which leaves little room for a larger sensor, so the default stays 1.5 GB. During the JPEG a processing replica held about 100 MiB of its own and up to 550 MiB of cache; one RAW file took 650 MiB of its own.
 
-A replica ends every other process in its container after each file, a `docker exec` into it included. To watch its memory, read its control group on the host: `/sys/fs/cgroup` followed by the path in `/proc/<pid>/cgroup`, with the pid from `docker inspect -f '{{.State.Pid}}' <container>`.
+A replica ends every other process in its container after each file, apart from the [warm processes](#warm-processes) it keeps, and so a `docker exec` into it too. To watch its memory, read its control group on the host: `/sys/fs/cgroup` followed by the path in `/proc/<pid>/cgroup`, with the pid from `docker inspect -f '{{.State.Pid}}' <container>`.
 
 Without `MEDIA_SOCKET` the application reads the files itself, as before, and says so in a warning when it starts.
 
+### Warm processes
+
+With `MEDIA_WARM=1`, each replica keeps a warm ExifTool and a warm JPEG renderer, which forks a restricted process of its own for every file. The application asks them first: the warm ExifTool reads the metadata of every format, and the renderer makes the WebP previews of JPEG files. The ordinary process of a task does the rest, such as other formats and motion photos, and takes over whatever the warm processes did not answer. It is off by default.
+
+On 2026-12-05, on the N150 above with `WORKERS` at 3 and four replicas of 1.5 GB, 3551 JPEG were processed in 30 minutes and 34 RAW files in 123 s, with no process over its limit. The earlier runs were on another day, so small differences between them mean little. Peaks of the replicas reached 826 to 1081 MiB, cache included; replicas of 1 GB were not tried this way. While it waits, a replica takes about 85 MiB instead of 30 (arm64).
+
+With a compose file, set `MEDIA_WARM=1` in `.env`. On TrueNAS, add `MEDIA_WARM: '1'` to the `environment` of both `app` and `media`. Run `docker compose up -d` or save the YAML; the library needs no conversion. Keep the limit of `pids` on `media` that [the YAML below](#running-on-truenas) and the compose files have. At `LOG_LEVEL=debug` the log of the application says `fall back from` for each file the warm processes left to the ordinary one.
+
 ### Small machines
 
-Each replica holds memory while it waits, about 30 MiB on 2026-12-05 (arm64), and needs room for the largest file it reads. Where that is too much, first run fewer of them: `WORKERS=1` and `MEDIA_REPLICAS=2` keep the isolation and one replica for what somebody waits for, such as turning a photo. A single replica works too, with `WORKERS=1`: processing waits for it without failing, but turning a photo, say, answers that the service is busy if the file being processed takes more than a few seconds more. Either imports more slowly.
+Each replica holds memory while it waits, about 30 MiB on 2026-12-05 (arm64) without [warm processes](#warm-processes), which are best left off here, and needs room for the largest file it reads. Where that is too much, first run fewer of them: `WORKERS=1` and `MEDIA_REPLICAS=2` keep the isolation and one replica for what somebody waits for, such as turning a photo. A single replica works too, with `WORKERS=1`: processing waits for it without failing, but turning a photo, say, answers that the service is busy if the file being processed takes more than a few seconds more. Either imports more slowly.
 
 The media service can also be turned off. **This removes the protection it gives.** A file made to exploit a fault in libvips, libheif, LibRaw, ExifTool or FFmpeg then runs with everything the application has: the database and its password, the originals, which it can change or delete, and the network. Such a file need not come from you: other users upload files, so do those who add to a shared album, and imports and library folders hold whatever was put there. Turn it off only if you accept that for all of them.
 
@@ -802,21 +811,3 @@ sudo midclt call app.image.op.check_update
 On newer TrueNAS releases the method is `app.image.check_update`.
 
 Since stage 7 the database needs the `vector` extension, and the `postgres` service uses `pgvector/pgvector:pg18-trixie` instead of `postgres:18`. Before updating an installation from an older YAML, change that line in **Edit**. Both images are PostgreSQL 18 on the same Debian release, so the existing database starts as it is. Without the change the application stops at start with an error about the `vector` extension. The `backup` service stays on `postgres:18`.
-
-### Experimental warm processes
-
-For the import experiment, build the test revision and add
-`deploy/compose.warm.yaml` to `deploy/compose.image.yaml`. It sets
-`MEDIA_WARM=1` for the application and the media service, and adds no
-containers: each replica starts and keeps a warm ExifTool and a warm JPEG
-renderer, each of which forks a process of its own for every file. The
-application asks them about every original first: the warm ExifTool reads the
-metadata of every format. The renderer takes only JPEG and makes only WebP
-previews, and the process of a task renders Motion Photos and other formats,
-and reads whatever the warm processes did not answer. Both count against the memory limit
-of the replica.
-
-Use fresh application data for each import. Compare the same image, input,
-worker count and media memory limit, with and without the overlay. Record the
-import duration, errors and peak memory. Set `LOG_LEVEL=debug` for a short
-validation run and check for `fall back from` before timing the full import.

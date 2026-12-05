@@ -6,7 +6,6 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"time"
 
 	"github.com/magellanica-app/magellanica-photos/backend/internal/media"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/metadata"
@@ -39,21 +38,8 @@ func NewLocal(options Options) (*Local, error) {
 		}
 	}
 	media.SetMaxMegapixels(options.MaxMegapixels)
-	timing := mediaTaskTimings()
-	var before taskCPU
-	if timing {
-		before = sampleTaskCPU()
-	}
-	started := time.Now()
 	if err := media.Startup(); err != nil {
 		return nil, fmt.Errorf("start libvips: %w", err)
-	}
-	if timing {
-		elapsed := time.Since(started)
-		after := sampleTaskCPU()
-		user, system := after.user-before.user, after.system-before.system
-		slog.Info("media task libraries", "libvips_us", elapsed.Microseconds(), "libvips_user_us", user,
-			"libvips_system_us", system, "libvips_cpu_us", user+system)
 	}
 	if err := media.CheckVideoTools(); err != nil {
 		slog.Warn("videos cannot be processed until ffmpeg is installed", "error", err)
@@ -103,14 +89,7 @@ func (l *Local) readMetadata(task Task, supplied []byte) (metadata.Metadata, err
 func (l *Local) original(ctx context.Context, task Task, supplied []byte) (Result, error) {
 	var result Result
 	video := storage.IsVideo(task.Mime)
-	var stages *Stages
-	if !video {
-		stages = StartStages("original stages")
-		defer stages.Done()
-	}
-
 	meta, err := l.readMetadata(task, supplied)
-	stages.Mark("exif")
 	if err != nil {
 		result.MetadataErr = err
 	} else {
@@ -130,16 +109,13 @@ func (l *Local) original(ctx context.Context, task Task, supplied []byte) (Resul
 		render = media.RenderEmbeddedRAW
 	}
 	result.Previews, result.Width, result.Height, err = render(ctx, task.Path, task.Mime, task.Settings)
-	stages.Mark("render")
 	if err != nil {
 		return result, err
 	}
 	if tag := result.Metadata.MotionTag; tag != "" && !storage.IsRAW(task.Mime) {
 		result.Motion, result.MotionErr = metadata.ExtractMotion(ctx, task.Path, tag)
 	}
-	stages.Mark("motion")
 	result.Hash, result.HashErr = media.Hash(result.Previews.Viewer.Data)
-	stages.Mark("hash")
 	return result, nil
 }
 

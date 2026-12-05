@@ -179,7 +179,7 @@ RUN --mount=type=bind,from=libraw,source=/out,target=/tmp/libraw \
         /tmp/libraw/libraw25_*.deb \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/ /usr/local/bin/
-# The experimental warm ExifTool of the media service, and the picture it starts with.
+# The warm ExifTool of the media service, and the picture it starts with.
 COPY deploy/warm-exif.pl /usr/local/share/magellanica-photos/warm-exif.pl
 COPY backend/internal/media/testdata/rotated.jpg /usr/local/share/magellanica-photos/warm.jpg
 COPY LICENSE NOTICE.md /usr/share/doc/magellanica-photos/

@@ -115,11 +115,6 @@ func (w *processPhotoWorker) process(ctx context.Context, photo store.Photo, rep
 		return errOriginalUnavailable
 	}
 	video := storage.IsVideo(photo.Mime)
-	var stages *parse.Stages
-	if !video {
-		stages = parse.StartStages("photo stages")
-		defer stages.Done()
-	}
 
 	stored, err := w.queries.GetPreviewSettings(ctx)
 	if err != nil {
@@ -138,9 +133,7 @@ func (w *processPhotoWorker) process(ctx context.Context, photo store.Photo, rep
 		settings.Rotation = int(photo.Rotation)
 	}
 
-	stages.Mark("settings")
 	read, err := w.parser.Original(ctx, parse.Task{Path: path, Mime: photo.Mime, Settings: settings})
-	stages.Mark("parse")
 	if read.MetadataErr != nil {
 		// The photo is still usable without its tags.
 		slog.Warn("read metadata", "photo", photo.ID, "error", read.MetadataErr)
@@ -223,7 +216,6 @@ func (w *processPhotoWorker) process(ctx context.Context, photo store.Photo, rep
 		_, err = tx.Exec(ctx, "UPDATE photos SET preview_rotation=$2 WHERE id=$1", photo.ID, settings.Rotation)
 		return err
 	})
-	stages.Mark("save")
 	if err != nil {
 		return err
 	}
@@ -259,7 +251,6 @@ func (w *processPhotoWorker) process(ctx context.Context, photo store.Photo, rep
 	if w.processed != nil {
 		w.processed(ctx, photo.ID, video, hasMotion || meta.ContentIdentifier != "")
 	}
-	stages.Mark("after")
 	return nil
 }
 

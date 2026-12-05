@@ -4,6 +4,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- Warm processes in the media service, off by default: with `MEDIA_WARM=1` each replica keeps ExifTool and a JPEG renderer loaded and forks a restricted process for each file. On an Intel N150, 3551 JPEG took 30 minutes instead of the 44 of the media service without them, and each waiting replica takes about 55 MiB more. The compose files also limit each replica to 512 processes. See "Warm processes" in docs/deployment.md.
 - The media service can be turned off on a machine too small for it, at the cost of its protection: `MEDIA_SOCKET=` and `MEDIA_REPLICAS=0` in `.env`. The application then reads pictures and videos itself and warns about it when it starts. See "Small machines" in docs/deployment.md.
 - Pictures and videos are read by a service of its own, `media`, from the same image: no network, no database, no secrets and no library, one open file at a time in a process that ends with it. The compose files and the TrueNAS YAML run four replicas with 1.5 GB each and give the application 1 GB. A new compose file needs `MEDIA_TOKEN`; an installation keeps working as it was until its compose file changes. Processing takes longer, as every file starts a process: on an Intel N150, 3551 JPEG took 44 minutes instead of 30. See "Media service" in docs/deployment.md.
 - A download of a video without its metadata that is not taken for two minutes ends, rather than keeping ffmpeg waiting.

@@ -303,14 +303,8 @@ func (e errExited) Error() string {
 // do sends one task to a replica and returns its answer.
 func (r *Remote) do(ctx context.Context, interactive bool, req request, blobs [][]byte, files []*os.File, sent func()) (reply, [][]byte, error) {
 	req.MaxMegapixels = r.options.MaxMegapixels
-	timing := mediaTaskTimings()
 	for attempt := 1; ; attempt++ {
-		started := time.Now()
 		ready, release, err := r.acquire(ctx, interactive)
-		if timing {
-			slog.Info("media replica acquisition", "op", req.Op, "interactive", interactive,
-				"acquired", err == nil, "wait_us", time.Since(started).Microseconds())
-		}
 		if err != nil {
 			if sent != nil {
 				sent()
@@ -429,15 +423,9 @@ func (r *Remote) onFile(ctx context.Context, interactive bool, req request, path
 	}
 	defer f.Close()
 	req.Name = path
-	var stages *Stages
-	if req.Op == opOriginal && req.Mime == "image/jpeg" {
-		stages = StartStages("remote stages")
-		defer stages.Done()
-	}
 	var blobs [][]byte
 	if req.Op == opOriginal && r.options.Warm {
 		result, answer, tags, err := r.readWarm(ctx, req, f)
-		stages.Mark("warm")
 		if err != nil || result.Kind != "" {
 			return result, answer, err
 		}
@@ -447,7 +435,6 @@ func (r *Remote) onFile(ctx context.Context, interactive bool, req request, path
 		}
 	}
 	result, answer, err := r.do(ctx, interactive, req, blobs, append([]*os.File{f}, also...), nil)
-	stages.Mark("task")
 	return result, answer, err
 }
 

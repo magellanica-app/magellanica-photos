@@ -318,7 +318,7 @@ func newParser(cfg config.Config, layout storage.Layout) (parse.Parser, func(), 
 	return remote, remote.Close, nil
 }
 
-// warmMedia tells whether the experimental warm processes of the media service are on, which the
+// warmMedia tells whether the warm processes of the media service are on, which the
 // application and the replicas are each told.
 func warmMedia() bool { return os.Getenv("MEDIA_WARM") == "1" }
 
