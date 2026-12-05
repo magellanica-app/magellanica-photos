@@ -48,8 +48,10 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       LOG_FORMAT: ${LOG_FORMAT:-text}
       # Pictures and videos are read by the media service below, which gets the files opened
-      # from the read-only mounts. See "Media service" in docs/deployment.md.
-      MEDIA_SOCKET: /run/media/socket
+      # from the read-only mounts. With MEDIA_SOCKET set to nothing and MEDIA_REPLICAS to 0 in
+      # .env, the application reads them itself, without that isolation. See "Media service" in
+      # docs/deployment.md.
+      MEDIA_SOCKET: ${MEDIA_SOCKET-/run/media/socket}
       MEDIA_TOKEN: ${MEDIA_TOKEN:?set MEDIA_TOKEN in .env, for example from openssl rand -hex 32}
       LIBRARY_RO_DIR: /data/ro/library
       CACHE_RO_DIR: /data/ro/cache

@@ -24,6 +24,7 @@ Edit `deploy/.env`:
 | `WORKERS` | `3` | Photos processed at once. Keep at least one core free for the UI |
 | `MEDIA_TOKEN` | required | At least 16 characters that the media service proves it knows. See [Media service](#media-service) |
 | `MEDIA_REPLICAS` | `4` | Files the media service reads at once; one more than `WORKERS` |
+| `MEDIA_SOCKET` | `/run/media/socket` | Leave it out. Set to nothing, the application reads the files itself. See [Small machines](#small-machines) |
 | `MEDIA_MEMORY_LIMIT` | `1536M` | Memory each replica of the media service may take. See [RAW photos](#raw-photos) |
 | `MEMORY_LIMIT` | `1G` | Memory the application container may take |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. See [Logs](#logs) |
@@ -410,7 +411,18 @@ With replicas of 1 GB (`MEDIA_MEMORY_LIMIT=1024M`) the same files were processed
 
 A replica ends every other process in its container after each file, a `docker exec` into it included. To watch its memory, read its control group on the host: `/sys/fs/cgroup` followed by the path in `/proc/<pid>/cgroup`, with the pid from `docker inspect -f '{{.State.Pid}}' <container>`.
 
-Without `MEDIA_SOCKET` the application reads the files itself, as before.
+Without `MEDIA_SOCKET` the application reads the files itself, as before, and says so in a warning when it starts.
+
+### Small machines
+
+Each replica holds memory while it waits, about 30 MiB on 2026-12-05 (arm64), and needs room for the largest file it reads. Where that is too much, first run fewer of them: `WORKERS=1` and `MEDIA_REPLICAS=2` keep the isolation and one replica for what somebody waits for, such as turning a photo. A single replica works too, with `WORKERS=1`: processing waits for it without failing, but turning a photo, say, answers that the service is busy if the file being processed takes more than a few seconds more. Either imports more slowly.
+
+The media service can also be turned off. **This removes the protection it gives.** A file made to exploit a fault in libvips, libheif, LibRaw, ExifTool or FFmpeg then runs with everything the application has: the database and its password, the originals, which it can change or delete, and the network. Such a file need not come from you: other users upload files, so do those who add to a shared album, and imports and library folders hold whatever was put there. Turn it off only if you accept that for all of them.
+
+- With a compose file, set `MEDIA_SOCKET=` (nothing after the sign) and `MEDIA_REPLICAS=0` in `.env`, and run `docker compose up -d`. Keep `MEDIA_TOKEN` there: the compose file asks for it either way.
+- On TrueNAS, remove `MEDIA_SOCKET`, `MEDIA_TOKEN`, `LIBRARY_RO_DIR` and `CACHE_RO_DIR` from `app`, its two volumes under `/data/ro` and the `media_socket` volume, and the `media` service with the top-level `media_socket`.
+
+The application then does the decoding under its own limit, `MEMORY_LIMIT`. Allow 4 GB for large sensors (see [RAW photos](#raw-photos)); with less, lower `MAX_MEGAPIXELS` too. To turn the service on again, undo the change; the library needs no conversion.
 
 ### Moving an existing installation to the media service
 

@@ -288,6 +288,9 @@ func newParser(cfg config.Config, layout storage.Layout) (parse.Parser, func(), 
 		if err != nil {
 			return nil, nil, err
 		}
+		slog.Warn("pictures and videos are read by the application itself, without isolation: a file made to " +
+			"exploit a media library could reach the database, the originals and the network. See \"Media service\" " +
+			"in docs/deployment.md")
 		return local, local.Close, nil
 	}
 	// Large temporary files, as of an upload, go to the disk of the cache.
