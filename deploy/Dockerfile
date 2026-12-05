@@ -155,6 +155,11 @@ CMD ["sh", "generate.sh"]
 FROM backend AS build
 COPY --from=frontend /src/frontend/dist/ internal/web/dist/
 RUN mkdir /out && go build -trimpath -ldflags='-s -w' -o /out/ ./cmd/magellanica-photos ./cmd/imgbench
+ARG TARGETARCH
+COPY deploy/warm-jpeg.c /tmp/warm-jpeg.c
+RUN if [ "$TARGETARCH" = amd64 ]; then \
+      cc -O2 -Wall -Wextra -Werror /tmp/warm-jpeg.c -o /out/magellanica-warm-jpeg $(pkg-config --cflags --libs vips); \
+    fi
 
 # The transcoder needs no cgo, and so neither libvips nor the frontend.
 FROM golang:1.27-trixie AS transcoder-build
@@ -244,5 +249,5 @@ COPY --from=ffmpeg /opt/ffmpeg/lib /opt/ffmpeg/lib
 COPY --from=ffmpeg /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg/bin/ffprobe /usr/local/bin/
 # A new volume takes the owner and the mode of the folder it is first mounted on. The
 # application, whatever user it runs as, makes the socket of the media service in /run/media.
-RUN install -d -o 1000 -g 1000 /data /data/library /data/cache && install -d -m 1777 /run/media
+RUN install -d -o 1000 -g 1000 /data /data/library /data/cache && install -d -m 1777 /run/media /run/warm-exif /run/warm-jpeg
 USER 1000:1000

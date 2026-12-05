@@ -297,8 +297,10 @@ func newParser(cfg config.Config, layout storage.Layout) (parse.Parser, func(), 
 		}
 	}
 	remote, err := parse.Listen(parse.RemoteOptions{
-		Socket: cfg.MediaSocket,
-		Token:  cfg.MediaToken,
+		Socket:         cfg.MediaSocket,
+		Token:          cfg.MediaToken,
+		WarmEXIFSocket: os.Getenv("MEDIA_WARM_EXIF_SOCKET"),
+		WarmJPEGSocket: os.Getenv("MEDIA_WARM_JPEG_SOCKET"),
 		Mounts: []parse.Mount{
 			{Dir: layout.Library, ReadOnly: cfg.LibraryReadOnlyDir},
 			{Dir: layout.Cache, ReadOnly: cfg.CacheReadOnlyDir},

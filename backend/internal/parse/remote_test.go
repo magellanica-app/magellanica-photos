@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -340,5 +341,64 @@ func TestRemoteLimitsPictures(t *testing.T) {
 	_, err := s.remote.Original(context.Background(), parse.Task{Path: path, Mime: "image/jpeg", Settings: media.DefaultSettings()})
 	if err == nil || parse.Unavailable(err) || !strings.Contains(err.Error(), "megapixel") {
 		t.Errorf("a large picture: %v", err)
+	}
+}
+
+func TestRemoteJPEGWithWarmEXIF(t *testing.T) {
+	t.Setenv("MEDIA_DEFER_EXIFTOOL", "1")
+	socket := filepath.Join(t.TempDir(), "exif")
+	s := start(t, 1, parse.RemoteOptions{WarmEXIFSocket: socket})
+	peer, err := net.DialUnix("unix", nil, &net.UnixAddr{Name: socket, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer peer.Close()
+	peer.SetDeadline(time.Now().Add(5 * time.Second))
+	answered := make(chan error, 1)
+	go func() {
+		var command [1]byte
+		control := make([]byte, syscall.CmsgSpace(4))
+		_, n, _, _, err := peer.ReadMsgUnix(command[:], control)
+		if err != nil {
+			answered <- err
+			return
+		}
+		messages, err := syscall.ParseSocketControlMessage(control[:n])
+		if err != nil || len(messages) != 1 || command[0] != 'F' {
+			answered <- fmt.Errorf("invalid warm request: %q, %v", command, err)
+			return
+		}
+		fds, err := syscall.ParseUnixRights(&messages[0])
+		if err != nil || len(fds) != 1 {
+			answered <- fmt.Errorf("invalid warm descriptor: %v", err)
+			return
+		}
+		input := os.NewFile(uintptr(fds[0]), "jpeg")
+		defer input.Close()
+		tool := exec.Command("exiftool", "-config", "", "-n", "-j", "-")
+		tool.Stdin = input
+		body, err := tool.Output()
+		if err == nil {
+			_, err = fmt.Fprintf(peer, "START\nOK %d\n%s", len(body), body)
+		}
+		answered <- err
+	}()
+	task := parse.Task{
+		Path: filepath.Join(s.library, "huawei.jpg"),
+		Mime: "image/jpeg", Settings: media.DefaultSettings(),
+	}
+	ctx := context.Background()
+	want, err := local().Original(ctx, task)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.remote.Original(ctx, task)
+	if err := <-answered; err != nil {
+		t.Fatal(err)
+	}
+	if err != nil || !bytes.Equal(got.Metadata.Tags, want.Metadata.Tags) ||
+		len(got.Motion) == 0 || !bytes.Equal(got.Motion, want.Motion) ||
+		!bytes.Equal(got.Previews.Viewer.Data, want.Previews.Viewer.Data) {
+		t.Fatalf("warm JPEG changed metadata, motion, or preview: %v", err)
 	}
 }

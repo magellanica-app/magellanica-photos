@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"time"
 
 	"github.com/magellanica-app/magellanica-photos/backend/internal/media"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/metadata"
@@ -22,6 +23,7 @@ var _ Parser = (*Local)(nil)
 
 // Options sets up the libraries a Local reads with.
 type Options struct {
+	deferMetadata bool
 	// ScratchDir takes the temporary files of libraries, unless TMPDIR is set.
 	ScratchDir string
 	// MaxMegapixels is the largest picture that is decoded.
@@ -37,11 +39,27 @@ func NewLocal(options Options) (*Local, error) {
 		}
 	}
 	media.SetMaxMegapixels(options.MaxMegapixels)
+	timing := mediaTaskTimings()
+	var before taskCPU
+	if timing {
+		before = sampleTaskCPU()
+	}
+	started := time.Now()
 	if err := media.Startup(); err != nil {
 		return nil, fmt.Errorf("start libvips: %w", err)
 	}
+	if timing {
+		elapsed := time.Since(started)
+		after := sampleTaskCPU()
+		user, system := after.user-before.user, after.system-before.system
+		slog.Info("media task libraries", "libvips_us", elapsed.Microseconds(), "libvips_user_us", user,
+			"libvips_system_us", system, "libvips_cpu_us", user+system)
+	}
 	if err := media.CheckVideoTools(); err != nil {
 		slog.Warn("videos cannot be processed until ffmpeg is installed", "error", err)
+	}
+	if options.deferMetadata {
+		return &Local{}, nil
 	}
 	reader, err := metadata.NewReader()
 	if err != nil {
@@ -53,18 +71,40 @@ func NewLocal(options Options) (*Local, error) {
 
 // Close stops what NewLocal started.
 func (l *Local) Close() {
-	if err := l.Metadata.Close(); err != nil {
-		slog.Warn("stop exiftool", "error", err)
+	if l.Metadata != nil {
+		if err := l.Metadata.Close(); err != nil {
+			slog.Warn("stop exiftool", "error", err)
+		}
 	}
 	media.Shutdown()
 }
 
 // Original implements Parser.
 func (l *Local) Original(ctx context.Context, task Task) (Result, error) {
+	return l.original(ctx, task, nil)
+}
+
+func (l *Local) readMetadata(task Task, supplied []byte) (metadata.Metadata, error) {
+	if len(supplied) > 0 {
+		if result, err := metadata.ReadJSON(supplied, task.Path); err == nil {
+			return result, nil
+		}
+	}
+	if l.Metadata == nil {
+		reader, err := metadata.NewReader()
+		if err != nil {
+			return metadata.Metadata{}, err
+		}
+		l.Metadata = reader
+	}
+	return l.Metadata.Read(task.Path, storage.IsVideo(task.Mime))
+}
+
+func (l *Local) original(ctx context.Context, task Task, supplied []byte) (Result, error) {
 	var result Result
 	video := storage.IsVideo(task.Mime)
 
-	meta, err := l.Metadata.Read(task.Path, video)
+	meta, err := l.readMetadata(task, supplied)
 	if err != nil {
 		result.MetadataErr = err
 	} else {

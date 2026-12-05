@@ -46,6 +46,10 @@ type RemoteOptions struct {
 	Socket string
 	// Token is what a replica proves it knows.
 	Token string
+	// WarmEXIFSocket enables the experimental JPEG metadata service.
+	WarmEXIFSocket string
+	// WarmJPEGSocket enables the optional native JPEG renderer.
+	WarmJPEGSocket string
 	// Mounts are the folders whose files are read.
 	Mounts []Mount
 	// MaxMegapixels is the largest picture that is decoded; zero means 250.
@@ -62,6 +66,8 @@ type RemoteOptions struct {
 type Remote struct {
 	options  RemoteOptions
 	listener *net.UnixListener
+	warm     *warmPool
+	jpeg     *warmPool
 
 	mu   sync.Mutex
 	idle []*replica
@@ -119,6 +125,24 @@ func Listen(options RemoteOptions) (*Remote, error) {
 		return nil, err
 	}
 	r := &Remote{options: options, listener: listener}
+	if options.WarmEXIFSocket != "" {
+		r.warm, err = listenWarmPool(options.WarmEXIFSocket)
+		if err != nil {
+			listener.Close()
+			return nil, fmt.Errorf("listen for warm ExifTool: %w", err)
+		}
+	}
+	if options.WarmJPEGSocket != "" {
+		if r.warm == nil {
+			r.Close()
+			return nil, errors.New("the warm JPEG renderer needs the warm ExifTool service")
+		}
+		r.jpeg, err = listenWarmPool(options.WarmJPEGSocket)
+		if err != nil {
+			r.Close()
+			return nil, fmt.Errorf("listen for warm JPEG renderer: %w", err)
+		}
+	}
 	go r.accept()
 	return r, nil
 }
@@ -126,6 +150,12 @@ func Listen(options RemoteOptions) (*Remote, error) {
 // Close stops taking replicas and drops the idle ones.
 func (r *Remote) Close() {
 	r.listener.Close()
+	if r.warm != nil {
+		r.warm.close()
+	}
+	if r.jpeg != nil {
+		r.jpeg.close()
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, idle := range r.idle {
@@ -297,8 +327,14 @@ func (e errExited) Error() string {
 // do sends one task to a replica and returns its answer.
 func (r *Remote) do(ctx context.Context, interactive bool, req request, blobs [][]byte, files []*os.File, sent func()) (reply, [][]byte, error) {
 	req.MaxMegapixels = r.options.MaxMegapixels
+	timing := mediaTaskTimings()
 	for attempt := 1; ; attempt++ {
+		started := time.Now()
 		ready, release, err := r.acquire(ctx, interactive)
+		if timing {
+			slog.Info("media replica acquisition", "op", req.Op, "interactive", interactive,
+				"acquired", err == nil, "wait_us", time.Since(started).Microseconds())
+		}
 		if err != nil {
 			if sent != nil {
 				sent()
@@ -417,7 +453,29 @@ func (r *Remote) onFile(ctx context.Context, interactive bool, req request, path
 	}
 	defer f.Close()
 	req.Name = path
-	return r.do(ctx, interactive, req, nil, append([]*os.File{f}, also...), nil)
+	var blobs [][]byte
+	if req.Op == opOriginal && req.Mime == "image/jpeg" && r.warm != nil {
+		if data, err := r.warm.read(ctx, f); err == nil {
+			blobs = [][]byte{data}
+			slog.Debug("read JPEG metadata with warm ExifTool")
+			if r.jpeg != nil && req.Settings.Format == media.WebP {
+				result, previews, err := r.renderWarmJPEG(ctx, f, req.Settings, data)
+				if err == nil {
+					slog.Debug("render JPEG with warm libvips")
+					return result, previews, nil
+				}
+				if ctx.Err() != nil {
+					return reply{}, nil, ctx.Err()
+				}
+				slog.Debug("fall back from warm libvips", "error", err)
+			}
+		} else if ctx.Err() != nil {
+			return reply{}, nil, ctx.Err()
+		} else {
+			slog.Debug("fall back from warm ExifTool", "error", err)
+		}
+	}
+	return r.do(ctx, interactive, req, blobs, append([]*os.File{f}, also...), nil)
 }
 
 func blob(blobs [][]byte, i int) []byte {

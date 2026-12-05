@@ -1,0 +1,29 @@
+# Experimental opt-in overlay for compose.image.yaml and compose.warm-exif.yaml.
+services:
+  app:
+    environment:
+      MEDIA_WARM_JPEG_SOCKET: /run/warm-jpeg/socket
+    volumes:
+      - warm_jpeg_socket:/run/warm-jpeg
+
+  warm-jpeg:
+    image: ghcr.io/magellanica-app/magellanica-photos:${IMAGE_TAG:-latest}
+    platform: linux/amd64
+    command: [magellanica-warm-jpeg, /run/warm-jpeg/socket]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    network_mode: none
+    ipc: none
+    depends_on: [app]
+    deploy:
+      replicas: ${WORKERS:-3}
+      resources:
+        limits:
+          memory: ${MEDIA_MEMORY_LIMIT:-1536M}
+    volumes:
+      - warm_jpeg_socket:/run/warm-jpeg:ro
+
+volumes:
+  warm_jpeg_socket:
