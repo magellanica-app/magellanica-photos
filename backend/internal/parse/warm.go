@@ -7,11 +7,13 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
 
-// Warm are the commands of the processes a replica keeps to read JPEG files faster: each gets
+// Warm are the commands of the processes a replica keeps to read files faster: each gets
 // its connection to the replica as file 3.
 type Warm struct {
 	// EXIF reads the metadata as exiftool does.
@@ -65,7 +67,7 @@ func (w warmProcesses) stop() {
 	}
 }
 
-// serveWarm answers a task of opWarmJPEG with what the warm processes say about the file: the
+// serveWarm answers a task of opWarm with what the warm processes say about the file: the
 // metadata as the first blob and, if asked for, the rendering as the second. A blob is empty
 // where there is no answer. The replica looks into neither; the application judges them. The
 // process of the next task has no part in this and stays.
@@ -101,7 +103,9 @@ func (r *Replica) serveWarm(conn *net.UnixConn, warm warmProcesses, spare *child
 	case len(task.files) != 1 || !warm.exif.running():
 		failure = errors.New("the replica has no warm process")
 	default:
-		ask(0, warm.exif, []byte{'F'}, maxWarmEXIF, 5*time.Second)
+		if request, ok := exifRequest(req.Name); ok {
+			ask(0, warm.exif, request, maxWarmEXIF, 5*time.Second)
+		}
 		if req.Render && warm.jpeg.running() {
 			ask(1, warm.jpeg, renderRequest(req), maxWarmJPEG, 22*time.Second)
 		}
@@ -135,6 +139,25 @@ func (r *Replica) serveWarm(conn *net.UnixConn, warm warmProcesses, spare *child
 		slog.Debug("answer the application", "error", err)
 	}
 }
+
+// exifRequest is what the warm ExifTool reads with the file called name: the extension, which
+// exiftool goes by for some formats, as the process of a task gives it in the name of its link.
+// A file whose extension cannot be passed on as it is has to be left to that process.
+func exifRequest(name string) ([]byte, bool) {
+	extension := strings.TrimPrefix(filepath.Ext(name), ".")
+	if len(extension) > exifExtension || strings.ContainsFunc(extension, func(r rune) bool {
+		return !('a' <= r && r <= 'z' || 'A' <= r && r <= 'Z' || '0' <= r && r <= '9')
+	}) {
+		return nil, false
+	}
+	data := make([]byte, 1+exifExtension)
+	data[0] = 'F'
+	copy(data[1:], extension)
+	return data, true
+}
+
+// exifExtension is the length of the field of an extension in an exifRequest.
+const exifExtension = 8
 
 // renderRequest is what the JPEG renderer reads with a file.
 func renderRequest(req request) []byte {

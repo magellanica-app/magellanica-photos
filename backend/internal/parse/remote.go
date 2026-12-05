@@ -47,7 +47,7 @@ type RemoteOptions struct {
 	Socket string
 	// Token is what a replica proves it knows.
 	Token string
-	// Warm asks the warm processes of a replica about a JPEG file first. The replicas need
+	// Warm asks the warm processes of a replica about a file first. The replicas need
 	// them too: see Replica.Warm.
 	Warm bool
 	// Mounts are the folders whose files are read.
@@ -435,7 +435,7 @@ func (r *Remote) onFile(ctx context.Context, interactive bool, req request, path
 		defer stages.Done()
 	}
 	var blobs [][]byte
-	if req.Op == opOriginal && req.Mime == "image/jpeg" && r.options.Warm {
+	if req.Op == opOriginal && r.options.Warm {
 		result, answer, tags, err := r.readWarm(ctx, req, f)
 		stages.Mark("warm")
 		if err != nil || result.Kind != "" {
@@ -451,16 +451,18 @@ func (r *Remote) onFile(ctx context.Context, interactive bool, req request, path
 	return result, answer, err
 }
 
-// readWarm asks the warm processes of a replica about a JPEG file. It returns a whole result, or
+// readWarm asks the warm processes of a replica about a file. It returns a whole result, or
 // one with no kind and what metadata there is, or the error of a task that cannot go on.
 func (r *Remote) readWarm(ctx context.Context, req request, f *os.File) (reply, [][]byte, []byte, error) {
-	trailer, err := huaweiTrailer(f)
-	if err != nil {
-		return reply{}, nil, nil, err
-	}
 	warm := req
-	warm.Op = opWarmJPEG
-	warm.Render = req.Settings.Format == media.WebP && !trailer
+	warm.Op = opWarm
+	if req.Mime == "image/jpeg" && req.Settings.Format == media.WebP {
+		trailer, err := huaweiTrailer(f)
+		if err != nil {
+			return reply{}, nil, nil, err
+		}
+		warm.Render = !trailer
+	}
 	answered, blobs, err := r.do(ctx, false, warm, nil, []*os.File{f}, nil)
 	if ctx.Err() != nil {
 		return reply{}, nil, nil, ctx.Err()

@@ -805,14 +805,15 @@ Since stage 7 the database needs the `vector` extension, and the `postgres` serv
 
 ### Experimental warm processes
 
-For the JPEG import experiment, build the test revision and add
+For the import experiment, build the test revision and add
 `deploy/compose.warm.yaml` to `deploy/compose.image.yaml`. It sets
 `MEDIA_WARM=1` for the application and the media service, and adds no
 containers: each replica starts and keeps a warm ExifTool and a warm JPEG
 renderer, each of which forks a process of its own for every file. The
-application asks them about a JPEG first. The renderer makes only WebP
-previews, and the process of a task takes Motion Photos, other formats and
-whatever the warm processes did not answer. Both count against the memory limit
+application asks them about every original first: the warm ExifTool reads the
+metadata of every format. The renderer takes only JPEG and makes only WebP
+previews, and the process of a task renders Motion Photos and other formats,
+and reads whatever the warm processes did not answer. Both count against the memory limit
 of the replica.
 
 Use fresh application data for each import. Compare the same image, input,

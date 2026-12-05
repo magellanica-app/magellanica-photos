@@ -86,13 +86,14 @@ func (r *Reader) Read(path string, video bool) (Metadata, error) {
 	return readFields(file.Fields, path, video)
 }
 
-// ReadJSON reads the CLI response from the isolated ExifTool service.
-func ReadJSON(data []byte, path string) (Metadata, error) {
+// ReadJSON reads what the warm ExifTool of the media service said about the photo or the video at
+// path, as Read does.
+func ReadJSON(data []byte, path string, video bool) (Metadata, error) {
 	fields, err := jsonFields(data)
 	if err != nil {
 		return Metadata{}, err
 	}
-	return readFields(fields, path, false)
+	return readFields(fields, path, video)
 }
 
 // ReadJSONTags converts the metadata returned by the JPEG service without reading

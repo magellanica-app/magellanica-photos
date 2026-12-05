@@ -47,12 +47,24 @@ sub json_value {
     return json_string($value);
 }
 
-sub jpeg_json {
-    my ($input) = @_;
-    my $info = Image::ExifTool->new->ImageInfo($input, {
-        Charset => 'UTF8', Duplicates => 0, List => 1, PrintConv => 0,
-    });
-    return unless ($info->{FileType} // '') eq 'JPEG' && !exists $info->{Error};
+# The extension of a file's name, as the replica sends it: eight bytes, padded
+# with NUL. Letters and digits only, as ExifTool reads some other names as more
+# than a name.
+use constant EXTENSION_LENGTH => 8;
+
+# What exiftool -n -j says about the open file, whose name ends in $extension.
+# ExifTool tells some formats built on TIFF, as the RAW files of some cameras,
+# only by that. A descriptor has no name, so the object is given one, as
+# ImageInfo would take from a path, and no file is opened by it.
+sub file_json {
+    my ($input, $extension) = @_;
+    my $tool = Image::ExifTool->new;
+    $tool->Options(Charset => 'UTF8', Duplicates => 0, List => 1, PrintConv => 0);
+    $tool->{FILENAME} = length $extension ? "original.$extension" : '';
+    $tool->{RAF} = File::RandomAccess->new($input);
+    $tool->ExtractInfo();
+    my $info = $tool->GetInfo();
+    return unless defined $info->{FileType} && !exists $info->{Error};
     $info->{SourceFile} = '-';
     return '[' . json_value($info) . "]\n";
 }
@@ -172,9 +184,21 @@ sub restrict_parser {
     syscall(&SYS_prctl, 22, 2, $program, 0, 0) == 0 or die "PR_SET_SECCOMP: $!";
 }
 
+# The extension that follows the command.
+sub extension {
+    my $field = '';
+    while (length $field < EXTENSION_LENGTH) {
+        sysread($control, $field, EXTENSION_LENGTH - length $field, length $field)
+            or die 'Short task';
+    }
+    my ($extension) = $field =~ /\A([A-Za-z0-9]*)\0*\z/ or die 'Invalid extension';
+    return $extension;
+}
+
 sub task {
     my ($command, $input) = @_;
     die 'Invalid task command' unless $command eq 'F';
+    my $extension = extension();
     pipe(my $result, my $output) or die "Pipe: $!";
     my $pid = fork();
     die "Fork: $!" unless defined $pid;
@@ -191,7 +215,7 @@ sub task {
         closedir $fds;
         POSIX::close($_) for @fds;
         restrict_parser();
-        my $body = jpeg_json(\*STDIN);
+        my $body = file_json(\*STDIN, $extension);
         _exit(125) unless defined $body && print(STDOUT $body) && STDOUT->flush;
         _exit(0);
     }
@@ -263,7 +287,8 @@ sub run {
     chdir '/';
     preload();
     for my $path (@warm) {
-        die "Cannot preload $path" unless defined jpeg_json($path);
+        open my $input, '<:raw', $path or die "Cannot preload $path: $!";
+        die "Cannot preload $path" unless defined file_json($input, 'jpg');
     }
     $control = IO::Socket::UNIX->new_from_fd(3, 'r+') or die "Connection: $!";
     $control->autoflush(1);

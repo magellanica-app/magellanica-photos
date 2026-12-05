@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -124,8 +125,6 @@ func message(err error) string {
 func TestRemoteReadsLikeLocal(t *testing.T) {
 	s := start(t, 2, parse.RemoteOptions{})
 	ctx := context.Background()
-	mimes := map[string]string{".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".heic": "image/heic",
-		".dng": "image/x-adobe-dng", ".mp4": "video/mp4", ".mov": "video/quicktime", ".py": "image/jpeg"}
 	files, err := os.ReadDir(s.library)
 	if err != nil {
 		t.Fatal(err)
@@ -354,6 +353,10 @@ func TestRemoteLimitsPictures(t *testing.T) {
 	}
 }
 
+// mimes are the types of the files of the test data, and of one that is no picture.
+var mimes = map[string]string{".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".heic": "image/heic",
+	".dng": "image/x-adobe-dng", ".mp4": "video/mp4", ".mov": "video/quicktime", ".py": "image/jpeg"}
+
 // warmCommands are the warm processes as a replica starts them. The test stage of
 // deploy/Dockerfile builds the renderer.
 func warmCommands(t *testing.T) *parse.Warm {
@@ -373,10 +376,10 @@ func warmCommands(t *testing.T) *parse.Warm {
 	return &parse.Warm{EXIF: []string{"perl", script, picture}, JPEG: []string{renderer}}
 }
 
-// likeLocal reads a JPEG of the test data through s and in this process, and compares.
+// likeLocal reads a file of the test data through s and in this process, and compares.
 func likeLocal(t *testing.T, s service, name string, settings media.Settings) {
 	t.Helper()
-	task := parse.Task{Path: filepath.Join(s.library, name), Mime: "image/jpeg", Settings: settings}
+	task := parse.Task{Path: filepath.Join(s.library, name), Mime: mimes[filepath.Ext(name)], Settings: settings}
 	want, wantErr := local().Original(context.Background(), task)
 	got, gotErr := s.remote.Original(context.Background(), task)
 	if message(wantErr) != message(gotErr) {
@@ -384,6 +387,13 @@ func likeLocal(t *testing.T, s service, name string, settings media.Settings) {
 	}
 	if !bytes.Equal(got.Metadata.Tags, want.Metadata.Tags) || got.Metadata.MotionTag != want.Metadata.MotionTag {
 		t.Errorf("%s: tags %s, want %s", name, got.Metadata.Tags, want.Metadata.Tags)
+	}
+	if got.Metadata.ContentIdentifier != want.Metadata.ContentIdentifier ||
+		fmt.Sprint(got.Metadata.TakenAt) != fmt.Sprint(want.Metadata.TakenAt) {
+		t.Errorf("%s: metadata %+v, want %+v", name, got.Metadata, want.Metadata)
+	}
+	if !reflect.DeepEqual(got.Video, want.Video) {
+		t.Errorf("%s: video %+v, want %+v", name, got.Video, want.Video)
 	}
 	if got.Width != want.Width || got.Height != want.Height || got.Hash != want.Hash {
 		t.Errorf("%s: %dx%d %x, want %dx%d %x", name, got.Width, got.Height, got.Hash, want.Width, want.Height, want.Hash)
@@ -429,6 +439,31 @@ func TestRemoteWarmReadsLikeLocal(t *testing.T) {
 	likeLocal(t, s, "landscape.jpg", settings)
 	if native := s.remote.NativeJPEGs(); native != 7 {
 		t.Errorf("the warm renderer was not used again: %d", native)
+	}
+}
+
+// The warm ExifTool reads the metadata of every format as the process of a task does.
+func TestRemoteWarmReadsEveryFormat(t *testing.T) {
+	s := start(t, 1, parse.RemoteOptions{Warm: true})
+	files, err := os.ReadDir(s.library)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var log bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { slog.SetDefault(before) })
+	for _, file := range files {
+		if _, ok := mimes[filepath.Ext(file.Name())]; ok && filepath.Ext(file.Name()) != ".py" {
+			likeLocal(t, s, file.Name(), media.DefaultSettings())
+		}
+	}
+	// What the process of a task reads by itself looks the same, so the log has to tell.
+	for _, failure := range []string{"read with a warm process", "fall back from the warm processes", "start a warm process"} {
+		if strings.Contains(log.String(), failure) {
+			t.Errorf("the warm ExifTool did not read every file: %s", log.String())
+			break
+		}
 	}
 }
 

@@ -31,7 +31,7 @@ type Replica struct {
 	Command func() *exec.Cmd
 	// Clean ends what a task has left behind, after its process: see Sandbox.
 	Clean func(Kept)
-	// Warm are the processes kept to read JPEG files faster; none if nil.
+	// Warm are the processes kept to read files faster; none if nil.
 	Warm *Warm
 
 	warm warmProcesses
@@ -101,7 +101,7 @@ func (r *Replica) Run(ctx context.Context) error {
 			continue
 		}
 		var req request
-		if json.Unmarshal(task.header, &req) == nil && req.Op == opWarmJPEG {
+		if json.Unmarshal(task.header, &req) == nil && req.Op == opWarm {
 			r.serveWarm(conn, r.warm, spare, req, task)
 		} else {
 			r.serve(conn, spare, task)

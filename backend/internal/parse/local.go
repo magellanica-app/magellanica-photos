@@ -86,7 +86,7 @@ func (l *Local) Original(ctx context.Context, task Task) (Result, error) {
 
 func (l *Local) readMetadata(task Task, supplied []byte) (metadata.Metadata, error) {
 	if len(supplied) > 0 {
-		if result, err := metadata.ReadJSON(supplied, task.Path); err == nil {
+		if result, err := metadata.ReadJSON(supplied, task.Path, storage.IsVideo(task.Mime)); err == nil {
 			return result, nil
 		}
 	}

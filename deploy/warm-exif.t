@@ -19,10 +19,30 @@ sub cli_json {
     return decode_json($body)->[0];
 }
 
-sub check_jpeg {
-    my ($path, $name) = @_;
+# What a forked parser answers about the file, restricted as the service has it:
+# the code for some formats is only loaded then.
+sub parsed {
+    my ($path, $extension) = @_;
     open my $input, '<:raw', $path or die "Open $path: $!";
-    my $body = jpeg_json($input);
+    pipe(my $result, my $output) or die "Pipe: $!";
+    my $pid = fork() // die "Fork: $!";
+    if (!$pid) {
+        close $result;
+        restrict_parser();
+        my $body = file_json($input, $extension);
+        POSIX::_exit(defined $body && print($output $body) && close($output) ? 0 : 1);
+    }
+    close $output;
+    local $/;
+    my $body = <$result>;
+    waitpid($pid, 0);
+    return $? == 0 ? $body : undef;
+}
+
+sub check_file {
+    my ($path, $name) = @_;
+    my ($extension) = $path =~ /\.([^.\/]+)$/;
+    my $body = parsed($path, $extension);
     ok(defined $body, "$name was read") or return;
     my $actual = decode_json($body)->[0];
     my $expected = cli_json($path);
@@ -36,9 +56,10 @@ sub check_jpeg {
 }
 
 my $fixtures = "$Bin/../backend/internal/media/testdata";
-for my $path (sort glob "$fixtures/*.jpg") {
+my @files = sort glob "$fixtures/*.{jpg,png,webp,heic,dng,mp4,mov}";
+for my $path (@files) {
     my ($name) = $path =~ m{([^/]+)$};
-    check_jpeg($path, $name);
+    check_file($path, $name);
 }
 
 my $temp = tempdir(CLEANUP => 1);
@@ -48,10 +69,27 @@ system('exiftool', '-config', '', '-q', '-overwrite_original',
     '-XMP-dc:Title=Grüße 東京', '-XMP-dc:Subject=first', '-XMP-dc:Subject+=second',
     '-EXIF:DateTimeOriginal=2026:12:05 12:34:56', $tagged) == 0
     or die "Write fixture tags: $?";
-check_jpeg($tagged, 'JPEG with Unicode, XMP list and capture date');
+check_file($tagged, 'JPEG with Unicode, XMP list and capture date');
 
-open my $invalid, '<:raw', "$Bin/warm-exif.pl" or die "Open invalid fixture: $!";
-ok(!defined jpeg_json($invalid), 'a non-JPEG is rejected for fallback');
+# A bare TIFF, which the RAW files of some cameras look like: only the extension
+# tells which of them it is.
+my $tiff = pack('a2 v V v', 'II', 42, 8, 2)
+    . pack('v v V V', 0x100, 4, 1, 64) . pack('v v V V', 0x101, 4, 1, 48) . pack('V', 0);
+for my $extension (qw(ARW NEF srw tif)) {
+    my $path = "$temp/bare.$extension";
+    open my $out, '>:raw', $path or die "Write $path: $!";
+    print {$out} $tiff;
+    close $out or die "Close $path: $!";
+    check_file($path, "a TIFF called .$extension");
+}
+isnt(decode_json(parsed("$temp/bare.ARW", ''))->[0]{FileType},
+    cli_json("$temp/bare.ARW")->{FileType}, 'the type of a bare TIFF depends on the extension');
+
+my $unknown = "$temp/unknown.bin";
+open my $out, '>:raw', $unknown or die "Write $unknown: $!";
+print {$out} "\x00\x01\x02\x03" x 64;
+close $out or die "Close $unknown: $!";
+ok(!defined parsed($unknown, 'bin'), 'a file ExifTool cannot read is left to the fallback');
 
 # What a restricted parser must not do. Run in a child, as the filter stays.
 require 'syscall.ph';
