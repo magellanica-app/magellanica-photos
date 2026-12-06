@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"regexp"
@@ -107,8 +108,8 @@ type Source struct {
 // TranscodeArgs returns the ffmpeg arguments that make the H.264 copy of the
 // video at in, written to out as MP4. Decoding, scaling and encoding all run
 // on the graphics, and HDR is tone mapped as the vendor of the graphics does
-// it. The video is not rotated: its display matrix goes into the copy,
-// which plays upright as the original does. The copy carries no metadata
+// it. The video is not rotated: its display matrix is meant to go into the copy,
+// which then plays upright as the original does; Transcode checks that it did. The copy carries no metadata
 // tags, so that no location goes with it.
 func TranscodeArgs(in, out string, video Source, hw Hardware) ([]string, error) {
 	v, ok := vendorByName(hw.Vendor)
@@ -152,7 +153,64 @@ func Transcode(ctx context.Context, in, out string, video Source, hw Hardware) e
 	if _, err := run(exec.CommandContext(ctx, "ffmpeg", args...)); err != nil {
 		return fmt.Errorf("transcode %s: %w", in, err)
 	}
-	return nil
+	return restoreRotation(ctx, in, out)
+}
+
+// rotationOf returns the display rotation of the first video stream of path in degrees, as
+// ffprobe prints it, or zero when there is none or ffprobe cannot tell.
+func rotationOf(ctx context.Context, path string) float64 {
+	out, err := run(exec.CommandContext(ctx, "ffprobe", "-v", "error", "-select_streams", "v:0",
+		"-show_entries", "stream_side_data=rotation", "-of", "csv=p=0", path))
+	if err != nil {
+		return 0
+	}
+	for _, field := range strings.Fields(strings.ReplaceAll(string(out), ",", " ")) {
+		if degrees, err := strconv.ParseFloat(field, 64); err == nil {
+			return degrees
+		}
+	}
+	return 0
+}
+
+// restoreRotation gives the copy at out the rotation of the original at in when ffmpeg dropped
+// it on the way through the graphics, which left a video shot upside down or sideways playing
+// that way. It repackages the copy without encoding it again.
+func restoreRotation(ctx context.Context, in, out string) error {
+	want := rotationOf(ctx, in)
+	if want == 0 || rotationOf(ctx, out) == want {
+		return nil
+	}
+	// The temporary file is not beside out: the transcoder may write only into out itself.
+	tmp, err := os.CreateTemp("", "rotated-*.mp4")
+	if err != nil {
+		return fmt.Errorf("restore the rotation of %s: %w", out, err)
+	}
+	tmp.Close()
+	fixed := tmp.Name()
+	defer os.Remove(fixed)
+	args := []string{"-hide_banner", "-nostdin", "-y", "-v", "error",
+		"-display_rotation", strconv.FormatFloat(want, 'f', -1, 64), "-i", out,
+		"-map", "0", "-c", "copy", "-map_metadata", "-1",
+		"-movflags", "+faststart", "-f", "mp4", fixed}
+	if _, err := run(exec.CommandContext(ctx, "ffmpeg", args...)); err != nil {
+		return fmt.Errorf("restore the rotation of %s: %w", out, err)
+	}
+	// out is the file the application made for the transcoder to write into: keep it, and its
+	// owner and mode, and write the repackaged video over it.
+	src, err := os.Open(fixed)
+	if err != nil {
+		return fmt.Errorf("restore the rotation of %s: %w", out, err)
+	}
+	defer src.Close()
+	dst, err := os.OpenFile(out, os.O_WRONLY|os.O_TRUNC, 0)
+	if err != nil {
+		return fmt.Errorf("restore the rotation of %s: %w", out, err)
+	}
+	if _, err := io.Copy(dst, src); err != nil {
+		dst.Close()
+		return fmt.Errorf("restore the rotation of %s: %w", out, err)
+	}
+	return dst.Close()
 }
 
 // run runs a command and returns its output, or an error with the last lines
