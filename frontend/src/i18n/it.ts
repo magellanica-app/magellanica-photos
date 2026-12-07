@@ -354,6 +354,10 @@ const it: typeof en = {
     noAlbums: 'Ancora nessun album. Creane uno nella pagina Album.',
   },
   timeline: {
+    fileName: 'Nome file',
+    order: 'Ordine',
+    byTaken: 'Data di scatto',
+    byAdded: 'Data di aggiunta',
     mine: 'Mie',
     all: 'Tutte',
     anyTag: 'Uno qualsiasi di questi tag',

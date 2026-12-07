@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 
@@ -71,6 +71,30 @@ const tagIds = computed(() => queryList('tag').map(Number).filter((id) => Number
 const cameras = computed(() => queryList('camera'))
 const lenses = computed(() => queryList('lens'))
 const kinds = computed(() => queryList('kind').filter(isKind))
+const nameFilter = computed(() => (typeof route.query.name === 'string' ? route.query.name : ''))
+const added = computed(() => route.query.sort === 'added')
+
+// The name field is applied once typing pauses, rather than at every letter.
+const nameText = ref(nameFilter.value)
+let nameTimer = 0
+// The name last put in the address from the field, whose arrival must not undo later typing.
+let typed = nameFilter.value
+watch(nameFilter, (value) => {
+  if (value !== typed) {
+    clearTimeout(nameTimer)
+    nameText.value = typed = value
+  }
+})
+function typeName(value: string | null) {
+  nameText.value = value ?? ''
+  clearTimeout(nameTimer)
+  nameTimer = window.setTimeout(() => {
+    typed = nameText.value
+    setFilter({ name: typed })
+  }, 400)
+}
+onBeforeUnmount(() => clearTimeout(nameTimer))
+
 const fromDate = computed(() => (typeof route.query.from === 'string' ? route.query.from : ''))
 const toDate = computed(() => (typeof route.query.to === 'string' ? route.query.to : ''))
 const dateFields = computed(() => [
@@ -78,7 +102,7 @@ const dateFields = computed(() => [
   { key: 'to', label: t('timeline.to'), value: toDate.value },
 ])
 // The filters a phone keeps behind the button.
-const moreFiltered = computed(() => kinds.value.length > 0 || cameras.value.length > 0 || lenses.value.length > 0 || Boolean(fromDate.value || toDate.value))
+const moreFiltered = computed(() => Boolean(nameFilter.value) || kinds.value.length > 0 || cameras.value.length > 0 || lenses.value.length > 0 || Boolean(fromDate.value || toDate.value))
 const filtered = computed(() => tagIds.value.length > 0 || moreFiltered.value)
 
 interface FilterChange {
@@ -88,10 +112,12 @@ interface FilterChange {
   kind?: string[]
   from?: string | null
   to?: string | null
+  name?: string
+  sort?: 'taken' | 'added'
 }
 
 function setFilter(change: FilterChange) {
-  const next = { tag: tagIds.value, kind: kinds.value as string[], camera: cameras.value, lens: lenses.value, from: fromDate.value, to: toDate.value, ...change }
+  const next = { tag: tagIds.value, kind: kinds.value as string[], camera: cameras.value, lens: lenses.value, from: fromDate.value, to: toDate.value, name: nameFilter.value, sort: added.value ? 'added' : 'taken', ...change }
   void router.replace({
     query: {
       ...(next.tag.length > 0 ? { tag: next.tag.map(String) } : {}),
@@ -100,6 +126,8 @@ function setFilter(change: FilterChange) {
       ...(next.lens.length > 0 ? { lens: next.lens } : {}),
       ...(next.from ? { from: next.from } : {}),
       ...(next.to ? { to: next.to } : {}),
+      ...(next.name ? { name: next.name } : {}),
+      ...(next.sort === 'added' ? { sort: next.sort } : {}),
     },
   })
 }
@@ -165,7 +193,15 @@ function dayTitle(date: string) {
   return Number.isNaN(day.getTime()) ? date : formatDate(day)
 }
 
+// Clearing the filters keeps the order.
+function clearFilters() {
+  clearTimeout(nameTimer)
+  nameText.value = typed = ''
+  void router.replace({ query: added.value ? { sort: 'added' } : {} })
+}
+
 const filterGroups = computed<FilterGroup[]>(() => [
+  { key: 'name', label: t('timeline.fileName'), chips: nameFilter.value ? [{ value: 'name', title: nameFilter.value }] : [] },
   {
     key: 'tag',
     label: t('browser.tags'),
@@ -185,7 +221,9 @@ const filterGroups = computed<FilterGroup[]>(() => [
 ])
 
 function removeChip(key: string, value: string) {
-  if (key === 'tag') {
+  if (key === 'name') {
+    setFilter({ name: '' })
+  } else if (key === 'tag') {
     setFilter({ tag: tagIds.value.filter((id) => String(id) !== value) })
   } else if (key === 'kind') {
     setFilter({ kind: kinds.value.filter((name) => name !== value) })
@@ -199,7 +237,7 @@ function removeChip(key: string, value: string) {
 }
 
 function clearGroup(key: string) {
-  setFilter(key === 'date' ? { from: null, to: null } : { [key]: [] })
+  setFilter(key === 'date' ? { from: null, to: null } : key === 'name' ? { name: '' } : { [key]: [] })
 }
 
 function photoCount(item: NameCount) {
@@ -243,6 +281,8 @@ function currentQuery(): PhotoQuery {
     cameras: cameras.value,
     lenses: lenses.value,
     kinds: kinds.value,
+    name: nameFilter.value,
+    added: added.value,
     from: fromDate.value ? dayStart(fromDate.value) : undefined,
     to: toDate.value ? dayStart(toDate.value, 1) : undefined,
   }
@@ -277,7 +317,7 @@ function onTagged() {
   <UploadDropZone :hint="t('timeline.drop')" @files="(chosen) => uploads.add(chosen.files, null, chosen.skipped)">
     <PhotoBrowser ref="browser" mode="library" @tagged="onTagged">
       <template #header>
-        <MemoriesStrip v-if="!filtered" />
+        <MemoriesStrip v-if="!filtered && !added" />
       </template>
       <template #toolbar>
         <div class="filters">
@@ -322,6 +362,27 @@ function onTagged() {
               />
             </template>
             <v-card class="filter-menu">
+              <v-btn-toggle
+                :model-value="added ? 'added' : 'taken'"
+                mandatory
+                divided
+                variant="outlined"
+                density="compact"
+                :aria-label="t('timeline.order')"
+                @update:model-value="setFilter({ sort: $event === 'added' ? 'added' : 'taken' })"
+              >
+                <v-btn value="taken" :text="t('timeline.byTaken')" />
+                <v-btn value="added" :text="t('timeline.byAdded')" />
+              </v-btn-toggle>
+              <v-text-field
+                :model-value="nameText"
+                :placeholder="t('timeline.fileName')"
+                :aria-label="t('timeline.fileName')"
+                density="compact"
+                hide-details
+                clearable
+                @update:model-value="typeName"
+              />
               <AppAutocomplete
                 v-for="field in cameraFields"
                 :key="field.key"
@@ -356,6 +417,28 @@ function onTagged() {
             </v-card>
           </v-menu>
           <template v-else>
+            <v-btn-toggle
+              :model-value="added ? 'added' : 'taken'"
+              mandatory
+              divided
+              variant="outlined"
+              density="compact"
+              :aria-label="t('timeline.order')"
+              @update:model-value="setFilter({ sort: $event === 'added' ? 'added' : 'taken' })"
+              >
+              <v-btn value="taken" :text="t('timeline.byTaken')" />
+              <v-btn value="added" :text="t('timeline.byAdded')" />
+            </v-btn-toggle>
+            <v-text-field
+                :model-value="nameText"
+                :placeholder="t('timeline.fileName')"
+                :aria-label="t('timeline.fileName')"
+                density="compact"
+                hide-details
+                clearable
+                class="name-filter"
+                @update:model-value="typeName"
+              />
             <AppAutocomplete
               v-for="field in cameraFields"
               :key="field.key"
@@ -390,12 +473,12 @@ function onTagged() {
             />
           </template>
         </div>
-        <FilterChips :groups="filterGroups" @remove="removeChip" @clear="clearGroup" @clear-all="router.replace({ query: {} })" />
+        <FilterChips :groups="filterGroups" @remove="removeChip" @clear="clearGroup" @clear-all="clearFilters()" />
       </template>
       <template #empty>
         <EmptyState v-if="filtered" icon="fa-magnifying-glass" :title="t('timeline.noMatch')" :text="t('timeline.noMatchText')">
           <template #actions>
-            <v-btn :text="t('filters.clearAll')" variant="text" color="primary" @click="router.replace({ query: {} })" />
+            <v-btn :text="t('filters.clearAll')" variant="text" color="primary" @click="clearFilters()" />
           </template>
         </EmptyState>
         <EmptyState v-else icon="fa-images" :title="t('timeline.none')" :text="t('timeline.noneText')">
@@ -430,6 +513,12 @@ function onTagged() {
 .camera-filter {
   flex: 1 1 200px;
   max-width: 360px;
+}
+
+/* Wide enough for a camera's file name. */
+.name-filter {
+  flex: 1 1 200px;
+  max-width: 280px;
 }
 
 .date-filter {

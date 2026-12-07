@@ -354,6 +354,10 @@ const ru: typeof en = {
     noAlbums: 'Альбомов пока нет. Создайте альбом на странице «Альбомы».',
   },
   timeline: {
+    fileName: 'Имя файла',
+    order: 'Порядок',
+    byTaken: 'По съёмке',
+    byAdded: 'По добавлению',
     mine: 'Мои',
     all: 'Все',
     anyTag: 'Любой из тегов',

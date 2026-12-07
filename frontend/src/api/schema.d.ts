@@ -3879,6 +3879,10 @@ export interface operations {
                 camera?: string[];
                 /** @description Only photos taken with one of these lenses, named as listCameras gives them */
                 lens?: string[];
+                /** @description `taken`, the default, lists by capture date, and `added` by when photos were added, the newest first in both. A cursor holds only for the order it came from */
+                sort?: "taken" | "added";
+                /** @description Only items with this text in a file name, without regard to case. The name of a file hidden under an item, such as the RAW under its JPEG, counts too */
+                name?: string;
                 /** @description Only items of any of these kinds. A still photo is `photo`, a photo that plays motion (an Android motion photo or a Live Photo) is `motion`, and a video is `video`; each item is exactly one of them. A camera RAW, or a photo with a RAW hidden under it, is also `raw` */
                 kind?: components["schemas"]["MediaKind"][];
                 /** @description Only photos taken inside this box of coordinates, as `west,south,east,north`. West may be greater than east, for a box across the date line. Answers 403 where an administrator hides locations */
@@ -4149,6 +4153,8 @@ export interface operations {
                 camera?: string[];
                 /** @description Only photos taken with one of these lenses, named as listCameras gives them */
                 lens?: string[];
+                /** @description Only items with this text in a file name, without regard to case. The name of a file hidden under an item, such as the RAW under its JPEG, counts too */
+                name?: string;
                 /** @description Only items of any of these kinds. A still photo is `photo`, a photo that plays motion (an Android motion photo or a Live Photo) is `motion`, and a video is `video`; each item is exactly one of them. A camera RAW, or a photo with a RAW hidden under it, is also `raw` */
                 kind?: components["schemas"]["MediaKind"][];
                 /** @description Only photos taken inside this box of coordinates, as `west,south,east,north`. West may be greater than east, for a box across the date line. Answers 403 where an administrator hides locations */
@@ -4471,6 +4477,8 @@ export interface operations {
                 camera?: string[];
                 /** @description Only photos taken with one of these lenses, named as listCameras gives them */
                 lens?: string[];
+                /** @description Only items with this text in a file name, without regard to case. The name of a file hidden under an item, such as the RAW under its JPEG, counts too */
+                name?: string;
                 /** @description Only items of any of these kinds. A still photo is `photo`, a photo that plays motion (an Android motion photo or a Live Photo) is `motion`, and a video is `video`; each item is exactly one of them. A camera RAW, or a photo with a RAW hidden under it, is also `raw` */
                 kind?: components["schemas"]["MediaKind"][];
                 /** @description Only photos of this album */

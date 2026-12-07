@@ -353,6 +353,10 @@ export default {
     noAlbums: 'No albums yet. Create one on the Albums page.',
   },
   timeline: {
+    fileName: 'File name',
+    order: 'Order',
+    byTaken: 'Date taken',
+    byAdded: 'Date added',
     mine: 'Mine',
     all: 'All',
     anyTag: 'Any of these tags',

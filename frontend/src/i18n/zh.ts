@@ -353,6 +353,10 @@ const zh: typeof en = {
     noAlbums: '还没有相册。请在“相册”页面创建一个。',
   },
   timeline: {
+    fileName: '文件名',
+    order: '排序',
+    byTaken: '拍摄日期',
+    byAdded: '添加日期',
     mine: '我的',
     all: '全部',
     anyTag: '包含以下任一标签',

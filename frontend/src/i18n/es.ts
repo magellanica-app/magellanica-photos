@@ -353,6 +353,10 @@ const es: typeof en = {
     noAlbums: 'Aún no hay álbumes. Crea uno en la página Álbumes.',
   },
   timeline: {
+    fileName: 'Nombre de archivo',
+    order: 'Orden',
+    byTaken: 'Por captura',
+    byAdded: 'Por incorporación',
     mine: 'Mías',
     all: 'Todas',
     anyTag: 'Cualquiera de estas etiquetas',

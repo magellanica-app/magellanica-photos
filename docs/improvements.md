@@ -11,7 +11,7 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 5 | [PatternFly look](#5-patternfly-look) | Done | |
 | 6 | [Finding the same object or place](#6-finding-the-same-object-or-place-experiment) | Planned | The whole experiment |
 | 7 | [Interface language](#7-interface-language) | Done | |
-| 8 | [Place names in the viewer](#8-place-names-in-the-viewer) | Planned | Everything |
+| 8 | [Place names in the viewer](#8-place-names-in-the-viewer) | Built; checked in backend tests and the browser test | A check by hand on a large library, with its speed, and the look on a phone |
 | 9 | [OPPO motion photos and older Huawei moving pictures](#9-oppo-motion-photos-and-older-huawei-moving-pictures) | Planned | A real OPPO file; a backfill for old Huawei photos |
 | 10 | [Import from Google Takeout and iCloud](#10-import-from-google-takeout-and-icloud) | Takeout done, iCloud plan drafted | iCloud: a real export from the library's owner (step 0), then the build |
 | 11 | [Grid tile size](#11-grid-tile-size) | Done | |
@@ -38,6 +38,7 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 32 | [The viewer's star does not blink](#32-the-viewers-star-does-not-blink) | Planned | Everything |
 | 33 | [Albums others can add to](#33-albums-others-can-add-to) | Built; checked in backend tests, the browser test and on the development stack | A check by hand, with a phone over WebDAV |
 | 34 | [Videos without metadata, and a choice of download](#34-videos-without-metadata-and-a-choice-of-download) | Built; checked in backend tests and the browser test | A check by hand with a real iPhone video, on the development stack and on the public demo |
+| 35 | [Find by file name, and sort by date added](#35-find-by-file-name-and-sort-by-date-added) | Planned | Everything |
 
 ## 1. Administration page
 
@@ -998,3 +999,14 @@ As planned, with these choices: plan step 2's job is queued only by a request, n
 1. **Without the transcoder** (the default, and the public demo): the remux above, which is repackaging, not encoding, so HEVC still does not play in some browsers; or only the transcoder's H.264 copy, with videos left out of public links where there is none; or an H.264 encoding on the CPU (`libx264`, GPL-2.0-or-later, heavy on an N150 and on one vCPU).
 2. **When the public version is made:** by a periodic sweep over videos in albums with a working link, like `QueueMissing`, plus the first public request (recommended, as a hook on every way into an album would miss some); or only on the first request; or for every video at processing, which doubles the space of videos in the cache.
 3. **Who may download the original** of another user's photo: everyone who can see it, as now (recommended); or only its owner, which also turns off the zoom into originals for others, makes `/video` play the clean version, needs the same for WebDAV and device tokens, and changes the notice of section 33.
+
+## 35. Find by file name, and sort by date added
+
+**Status:** built; checked in backend tests and the browser test, not yet by hand.
+
+After a large import the new files are hard to find, as the timeline sorts by capture date. Decided on 2026-12-07: a "date added" order and a file name filter, both in the timeline; a filter by format is left out.
+
+- **Order.** A switch in the timeline between capture date and date added, kept in the address. By date added the list is one piece, newest first, with no months and no scrubber, and without the memories strip. The date filters stay on the capture date. A query of its own, ordered by `created_at` and `id` with indexes like those of the timeline, so that the timeline's order keeps its index.
+- **File name.** A field among the filters, matching a part of the name without regard to case, with `%`, `_` and `\` taken literally, as camera names are full of underscores. A hidden file of a pair, such as the RAW under its JPEG, finds the item it is under. The month, type, camera and lens counts follow the filter. The field waits for a pause in typing.
+- **Not now.** A trigram index (`pg_trgm`): a scan is taken to be fast enough for a home library, to be measured on a large one.
+- **Checks.** Backend tests for the escaping, the case, the order across pages and the counts; a step in the browser test.

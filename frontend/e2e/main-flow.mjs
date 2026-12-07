@@ -174,6 +174,14 @@ const steps = {
       await page.setViewportSize({ width: 1280, height: 800 })
     }
   },
+  'order by date added and find by file name': async () => {
+    await button('Date added').click()
+    await waitFor('one list without months', () => !document.querySelector('[data-testid=month]'))
+    await page.getByRole('textbox', { name: 'File name' }).fill('rotated')
+    await waitFor('only the named photo', () => document.querySelectorAll('[data-testid=tile-check]').length === 1)
+    await page.goto(`${BASE}/`)
+    await previews(5)
+  },
   'select a range': async () => {
     await select(0)
     await page.getByTestId('tile-check').nth(2).click({ modifiers: ['Shift'] })

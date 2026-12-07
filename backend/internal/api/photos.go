@@ -174,12 +174,24 @@ func (s *server) listPhotos(w http.ResponseWriter, r *http.Request) {
 	if params.AfterSortAt, params.AfterID, ok = pageCursor(w, r); !ok {
 		return
 	}
-	photos, err := s.Queries.ListTimeline(r.Context(), params)
+	var photos []store.Photo
+	var err error
+	cursorTime := func(p store.Photo) time.Time { return p.SortAt }
+	switch r.URL.Query().Get("sort") {
+	case "", "taken":
+		photos, err = s.Queries.ListTimeline(r.Context(), params)
+	case "added":
+		photos, err = s.Queries.ListAdded(r.Context(), store.ListAddedParams(params))
+		cursorTime = func(p store.Photo) time.Time { return p.CreatedAt }
+	default:
+		writeError(w, http.StatusBadRequest, "sort must be taken or added")
+		return
+	}
 	if err != nil {
 		internalError(w, r, err)
 		return
 	}
-	s.writePhotoPage(w, r, photos, params.MaxRows)
+	s.writePageBy(w, r, photos, params.MaxRows, cursorTime)
 }
 
 func (s *server) countPhotoMonths(w http.ResponseWriter, r *http.Request) {
@@ -192,23 +204,24 @@ func (s *server) countPhotoMonths(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := s.Queries.CountTimelineMonths(r.Context(), store.CountTimelineMonthsParams{
-		Tz:         tz,
-		OwnerID:    filter.OwnerID,
-		WithShared: filter.WithShared,
-		Favorites:  filter.Favorites,
-		Archived:   filter.Archived,
-		FromTime:   filter.FromTime,
-		ToTime:     filter.ToTime,
-		AlbumID:    filter.AlbumID,
-		PersonID:   filter.PersonID,
-		TagIds:     filter.TagIds,
-		Cameras:    filter.Cameras,
-		Lenses:     filter.Lenses,
-		Kinds:      filter.Kinds,
-		South:      filter.South,
-		West:       filter.West,
-		North:      filter.North,
-		East:       filter.East,
+		Tz:          tz,
+		OwnerID:     filter.OwnerID,
+		WithShared:  filter.WithShared,
+		Favorites:   filter.Favorites,
+		Archived:    filter.Archived,
+		FromTime:    filter.FromTime,
+		NamePattern: filter.NamePattern,
+		ToTime:      filter.ToTime,
+		AlbumID:     filter.AlbumID,
+		PersonID:    filter.PersonID,
+		TagIds:      filter.TagIds,
+		Cameras:     filter.Cameras,
+		Lenses:      filter.Lenses,
+		Kinds:       filter.Kinds,
+		South:       filter.South,
+		West:        filter.West,
+		North:       filter.North,
+		East:        filter.East,
 	})
 	if err != nil {
 		internalError(w, r, err)
@@ -219,6 +232,13 @@ func (s *server) countPhotoMonths(w http.ResponseWriter, r *http.Request) {
 
 // timelineFilter reads the filters of the current user's list of photos, which
 // listPhotos, countPhotoMonths and listCameras share. It leaves out the page.
+// maxNameFilter is the longest part of a file name to look for, in bytes.
+const maxNameFilter = 1024
+
+// likeEscaper keeps a file name literal in a LIKE pattern: camera names are
+// full of underscores, which would match any character.
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
 func (s *server) timelineFilter(w http.ResponseWriter, r *http.Request) (store.ListTimelineParams, bool) {
 	params := store.ListTimelineParams{OwnerID: currentUser(r).ID}
 	query := r.URL.Query()
@@ -228,6 +248,14 @@ func (s *server) timelineFilter(w http.ResponseWriter, r *http.Request) (store.L
 	}
 	if params.ToTime, ok = timeParam(w, r, "to"); !ok {
 		return params, false
+	}
+	if name := query.Get("name"); name != "" {
+		if len(name) > maxNameFilter || !utf8.ValidString(name) || strings.ContainsRune(name, 0) {
+			writeError(w, http.StatusBadRequest, "invalid name")
+			return params, false
+		}
+		pattern := "%" + likeEscaper.Replace(name) + "%"
+		params.NamePattern = &pattern
 	}
 	for _, text := range query["tag"] {
 		id, err := strconv.ParseInt(text, 10, 64)
@@ -353,51 +381,54 @@ func (s *server) listCameras(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cameras, err := s.Queries.ListCameras(r.Context(), store.ListCamerasParams{
-		OwnerID:    filter.OwnerID,
-		WithShared: filter.WithShared,
-		Favorites:  filter.Favorites,
-		Archived:   filter.Archived,
-		FromTime:   filter.FromTime,
-		ToTime:     filter.ToTime,
-		AlbumID:    filter.AlbumID,
-		PersonID:   filter.PersonID,
-		TagIds:     filter.TagIds,
-		Lenses:     filter.Lenses,
-		Kinds:      filter.Kinds,
+		OwnerID:     filter.OwnerID,
+		WithShared:  filter.WithShared,
+		Favorites:   filter.Favorites,
+		Archived:    filter.Archived,
+		FromTime:    filter.FromTime,
+		NamePattern: filter.NamePattern,
+		ToTime:      filter.ToTime,
+		AlbumID:     filter.AlbumID,
+		PersonID:    filter.PersonID,
+		TagIds:      filter.TagIds,
+		Lenses:      filter.Lenses,
+		Kinds:       filter.Kinds,
 	})
 	if err != nil {
 		internalError(w, r, err)
 		return
 	}
 	lenses, err := s.Queries.ListLenses(r.Context(), store.ListLensesParams{
-		OwnerID:    filter.OwnerID,
-		WithShared: filter.WithShared,
-		Favorites:  filter.Favorites,
-		Archived:   filter.Archived,
-		FromTime:   filter.FromTime,
-		ToTime:     filter.ToTime,
-		AlbumID:    filter.AlbumID,
-		PersonID:   filter.PersonID,
-		TagIds:     filter.TagIds,
-		Cameras:    filter.Cameras,
-		Kinds:      filter.Kinds,
+		OwnerID:     filter.OwnerID,
+		WithShared:  filter.WithShared,
+		Favorites:   filter.Favorites,
+		Archived:    filter.Archived,
+		FromTime:    filter.FromTime,
+		NamePattern: filter.NamePattern,
+		ToTime:      filter.ToTime,
+		AlbumID:     filter.AlbumID,
+		PersonID:    filter.PersonID,
+		TagIds:      filter.TagIds,
+		Cameras:     filter.Cameras,
+		Kinds:       filter.Kinds,
 	})
 	if err != nil {
 		internalError(w, r, err)
 		return
 	}
 	kinds, err := s.Queries.ListKinds(r.Context(), store.ListKindsParams{
-		OwnerID:    filter.OwnerID,
-		WithShared: filter.WithShared,
-		Favorites:  filter.Favorites,
-		Archived:   filter.Archived,
-		FromTime:   filter.FromTime,
-		ToTime:     filter.ToTime,
-		AlbumID:    filter.AlbumID,
-		PersonID:   filter.PersonID,
-		TagIds:     filter.TagIds,
-		Cameras:    filter.Cameras,
-		Lenses:     filter.Lenses,
+		OwnerID:     filter.OwnerID,
+		WithShared:  filter.WithShared,
+		Favorites:   filter.Favorites,
+		Archived:    filter.Archived,
+		FromTime:    filter.FromTime,
+		NamePattern: filter.NamePattern,
+		ToTime:      filter.ToTime,
+		AlbumID:     filter.AlbumID,
+		PersonID:    filter.PersonID,
+		TagIds:      filter.TagIds,
+		Cameras:     filter.Cameras,
+		Lenses:      filter.Lenses,
 	})
 	if err != nil {
 		internalError(w, r, err)
@@ -447,6 +478,11 @@ func timeZoneParam(w http.ResponseWriter, r *http.Request) (string, bool) {
 
 // writePhotoPage answers with a page of a list ordered by sort time.
 func (s *server) writePhotoPage(w http.ResponseWriter, r *http.Request, photos []store.Photo, maxRows int32) {
+	s.writePageBy(w, r, photos, maxRows, func(p store.Photo) time.Time { return p.SortAt })
+}
+
+// writePageBy writes a page of photos ordered by the time cursorTime gives.
+func (s *server) writePageBy(w http.ResponseWriter, r *http.Request, photos []store.Photo, maxRows int32, cursorTime func(store.Photo) time.Time) {
 	showLocation, err := s.showLocation(r.Context())
 	if err != nil {
 		internalError(w, r, err)
@@ -455,7 +491,7 @@ func (s *server) writePhotoPage(w http.ResponseWriter, r *http.Request, photos [
 	var next *string
 	if len(photos) == int(maxRows) {
 		last := photos[len(photos)-1]
-		next = cursorFor(last.SortAt, last.ID)
+		next = cursorFor(cursorTime(last), last.ID)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": toPhotosJSON(photos, showLocation), "nextCursor": next})
 }

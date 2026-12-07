@@ -354,6 +354,10 @@ const fr: typeof en = {
     noAlbums: 'Aucun album pour l’instant. Créez-en un sur la page Albums.',
   },
   timeline: {
+    fileName: 'Nom de fichier',
+    order: 'Ordre',
+    byTaken: 'Prise de vue',
+    byAdded: 'Date d’ajout',
     mine: 'Les miennes',
     all: 'Toutes',
     anyTag: 'L’une de ces étiquettes',

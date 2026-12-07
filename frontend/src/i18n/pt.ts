@@ -354,6 +354,10 @@ const pt: typeof en = {
     noAlbums: 'Ainda não há álbuns. Crie um na página Álbuns.',
   },
   timeline: {
+    fileName: 'Nome do arquivo',
+    order: 'Ordem',
+    byTaken: 'Data da foto',
+    byAdded: 'Data de adição',
     mine: 'Minhas',
     all: 'Todas',
     anyTag: 'Qualquer uma destas etiquetas',

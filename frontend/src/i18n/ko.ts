@@ -353,6 +353,10 @@ const ko: typeof en = {
     noAlbums: '아직 앨범이 없습니다. 앨범 페이지에서 만드세요.',
   },
   timeline: {
+    fileName: '파일 이름',
+    order: '정렬',
+    byTaken: '촬영일',
+    byAdded: '추가일',
     mine: '내 사진',
     all: '전체',
     anyTag: '다음 태그 중 하나',

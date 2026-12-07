@@ -28,6 +28,10 @@ export interface PhotoQuery {
   lenses?: string[]
   // Still photos, photos with motion, videos, or RAW photos (any of them).
   kinds?: MediaKind[]
+  // A part of a file name.
+  name?: string
+  // Newest added first, in one piece, rather than by capture date and month.
+  added?: boolean
   from?: string
   to?: string
   // Photos that match a description, best first.
@@ -74,6 +78,10 @@ function memorySection(year: MemoryYear): Section {
 
 function newestFirst(a: Photo, b: Photo) {
   return b.sortAt.localeCompare(a.sortAt) || b.id - a.id
+}
+
+function addedFirst(a: Photo, b: Photo) {
+  return Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id
 }
 
 function deletedFirst(a: Photo, b: Photo) {
@@ -170,7 +178,7 @@ function fetchPage(query: PhotoQuery, section: Section) {
   if (everyone) {
     return api.GET('/photos/all', { params: { query: { cursor, limit, owner, from, to } } })
   }
-  return api.GET('/photos', { params: { query: { cursor, limit, album, person, ...listFilters(query), from, to } } })
+  return api.GET('/photos', { params: { query: { cursor, limit, album, person, ...listFilters(query), from, to, sort: query.added ? 'added' : undefined } } })
 }
 
 function fetchMonths(query: PhotoQuery) {
@@ -183,7 +191,7 @@ function fetchMonths(query: PhotoQuery) {
 }
 
 // The filters of the user's own list, other than the album and the dates. An empty one is left out.
-export function listFilters({ withShared, favorites, archived, tags, cameras, lenses, kinds, bbox }: PhotoQuery) {
+export function listFilters({ withShared, favorites, archived, tags, cameras, lenses, kinds, name, bbox }: PhotoQuery) {
   return {
     bbox: bbox || undefined,
     withShared: withShared || undefined,
@@ -193,6 +201,7 @@ export function listFilters({ withShared, favorites, archived, tags, cameras, le
     camera: cameras?.length ? cameras : undefined,
     lens: lenses?.length ? lenses : undefined,
     kind: kinds?.length ? kinds : undefined,
+    name: name || undefined,
   }
 }
 
@@ -205,9 +214,10 @@ export const usePhotosStore = defineStore('photos', () => {
   const pending = ref(0)
   const failed = ref(0)
 
-  // The trash is ordered by when photos were deleted, and search results by
-  // how well they match, so neither is split into months.
-  const byMonth = computed(() => !query.value.trash && !ranked(query.value) && !query.value.memories)
+  // The trash is ordered by when photos were deleted, search results by how
+  // well they match, and a list by date added by that, so none is split into
+  // months.
+  const byMonth = computed(() => !query.value.trash && !ranked(query.value) && !query.value.memories && !query.value.added)
   // Whether the grid puts a title over each section: months, or years of memories.
   const titled = computed(() => byMonth.value || Boolean(query.value.memories))
   // All loaded photos in order. Months not loaded yet leave gaps.
@@ -215,7 +225,7 @@ export const usePhotosStore = defineStore('photos', () => {
   const empty = computed(() => loadedOnce.value && sections.value.every((s) => s.complete && s.photos.length === 0))
 
   // Search results keep the server's order: sorting is stable.
-  const order = computed(() => (ranked(query.value) ? () => 0 : query.value.trash ? deletedFirst : newestFirst))
+  const order = computed(() => (ranked(query.value) ? () => 0 : query.value.trash ? deletedFirst : query.value.added ? addedFirst : newestFirst))
   // Only the whole library and the trash can tell from a photo alone that it
   // belongs in the list. Other lists learn about new members by loading, except
   // an album an upload has just added the photo to, given as inAlbum.
@@ -225,7 +235,7 @@ export const usePhotosStore = defineStore('photos', () => {
   const uploadedInto = new Map<number, number>()
 
   function withoutFilters(inAlbum?: number) {
-    const { everyone, album, person, favorites, archived, tags, cameras, lenses, kinds, bbox, from, to } = query.value
+    const { everyone, album, person, favorites, archived, tags, cameras, lenses, kinds, name, bbox, from, to } = query.value
     return (
       !ranked(query.value) &&
       !query.value.memories &&
@@ -238,6 +248,7 @@ export const usePhotosStore = defineStore('photos', () => {
       !cameras?.length &&
       !lenses?.length &&
       !kinds?.length &&
+      !name &&
       !bbox &&
       !from &&
       !to

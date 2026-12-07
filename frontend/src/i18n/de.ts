@@ -353,6 +353,10 @@ const de: typeof en = {
     noAlbums: 'Noch keine Alben. Erstelle eines auf der Seite „Alben“.',
   },
   timeline: {
+    fileName: 'Dateiname',
+    order: 'Reihenfolge',
+    byTaken: 'Aufnahmedatum',
+    byAdded: 'Hinzugefügt',
     mine: 'Meine',
     all: 'Alle',
     anyTag: 'Eines dieser Schlagwörter',

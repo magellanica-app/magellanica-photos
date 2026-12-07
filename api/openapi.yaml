@@ -884,6 +884,18 @@ paths:
             type: array
             items:
               type: string
+        - name: sort
+          in: query
+          description: "`taken`, the default, lists by capture date, and `added` by when photos were added, the newest first in both. A cursor holds only for the order it came from"
+          schema:
+            type: string
+            enum: [taken, added]
+        - name: name
+          in: query
+          description: Only items with this text in a file name, without regard to case. The name of a file hidden under an item, such as the RAW under its JPEG, counts too
+          schema:
+            type: string
+            maxLength: 1024
         - name: kind
           in: query
           description: Only items of any of these kinds. A still photo is `photo`, a photo that plays motion (an Android motion photo or a Live Photo) is `motion`, and a video is `video`; each item is exactly one of them. A camera RAW, or a photo with a RAW hidden under it, is also `raw`
@@ -1171,6 +1183,12 @@ paths:
             type: array
             items:
               type: string
+        - name: name
+          in: query
+          description: Only items with this text in a file name, without regard to case. The name of a file hidden under an item, such as the RAW under its JPEG, counts too
+          schema:
+            type: string
+            maxLength: 1024
         - name: kind
           in: query
           description: Only items of any of these kinds. A still photo is `photo`, a photo that plays motion (an Android motion photo or a Live Photo) is `motion`, and a video is `video`; each item is exactly one of them. A camera RAW, or a photo with a RAW hidden under it, is also `raw`
@@ -1506,6 +1524,12 @@ paths:
             type: array
             items:
               type: string
+        - name: name
+          in: query
+          description: Only items with this text in a file name, without regard to case. The name of a file hidden under an item, such as the RAW under its JPEG, counts too
+          schema:
+            type: string
+            maxLength: 1024
         - name: kind
           in: query
           description: Only items of any of these kinds. A still photo is `photo`, a photo that plays motion (an Android motion photo or a Live Photo) is `motion`, and a video is `video`; each item is exactly one of them. A camera RAW, or a photo with a RAW hidden under it, is also `raw`

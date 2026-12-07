@@ -353,6 +353,10 @@ const ja: typeof en = {
     noAlbums: 'アルバムはまだありません。アルバムのページで作成してください。',
   },
   timeline: {
+    fileName: 'ファイル名',
+    order: '並び順',
+    byTaken: '撮影日',
+    byAdded: '追加日',
     mine: '自分',
     all: 'すべて',
     anyTag: 'これらのタグのいずれか',
