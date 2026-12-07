@@ -260,6 +260,8 @@ const ja: typeof en = {
     editDescription: '説明を編集',
     description: '説明',
     moreActions: 'その他の操作',
+    fullscreen: '全画面表示',
+    exitFullscreen: '全画面表示を終了',
     addFavorite: 'お気に入りに追加',
     removeFavorite: 'お気に入りから削除',
     playMotion: '動きを再生',

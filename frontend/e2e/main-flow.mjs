@@ -236,6 +236,21 @@ const steps = {
     await page.getByTestId('applied-filters').getByRole('button', { name: 'Clear all filters' }).click()
     await tiles(5)
   },
+  'the viewer goes full screen and leaves it when closed': async () => {
+    const full = (expected) => page.waitForFunction((value) => (document.fullscreenElement !== null) === value, expected)
+    await page.getByTestId('tile-open').first().click()
+    await page.getByTestId('viewer-fullscreen').click()
+    await full(true)
+    // Escape leaves full screen first and keeps the viewer open.
+    await page.keyboard.press('Escape')
+    await full(false)
+    await page.getByTestId('viewer').waitFor()
+    await page.keyboard.press('f')
+    await full(true)
+    await page.getByTestId('viewer').getByRole('button', { name: 'Close' }).click()
+    await page.getByTestId('viewer').waitFor({ state: 'detached' })
+    await full(false)
+  },
   'without the ML service, search says so and similar photos open from the viewer': async () => {
     await page.goto(`${BASE}/search`)
     await page.getByText('Search by description is unavailable').waitFor()

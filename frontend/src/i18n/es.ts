@@ -260,6 +260,8 @@ const es: typeof en = {
     editDescription: 'Editar la descripción',
     description: 'Descripción',
     moreActions: 'Más acciones',
+    fullscreen: 'Pantalla completa',
+    exitFullscreen: 'Salir de pantalla completa',
     addFavorite: 'Añadir a favoritos',
     removeFavorite: 'Quitar de favoritos',
     playMotion: 'Reproducir el movimiento',

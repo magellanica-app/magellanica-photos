@@ -261,6 +261,8 @@ const ru: typeof en = {
     editDescription: 'Изменить описание',
     description: 'Описание',
     moreActions: 'Ещё действия',
+    fullscreen: 'Во весь экран',
+    exitFullscreen: 'Выйти из полноэкранного режима',
     addFavorite: 'В избранное',
     removeFavorite: 'Убрать из избранного',
     playMotion: 'Воспроизвести движение',

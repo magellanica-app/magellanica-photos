@@ -260,6 +260,8 @@ export default {
     editDescription: 'Edit the description',
     description: 'Description',
     moreActions: 'More actions',
+    fullscreen: 'Full screen',
+    exitFullscreen: 'Exit full screen',
     addFavorite: 'Add to favorites',
     removeFavorite: 'Remove from favorites',
     playMotion: 'Play the motion',

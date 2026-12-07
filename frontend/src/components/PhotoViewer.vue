@@ -970,14 +970,52 @@ function onClick(event: MouseEvent) {
   }
 }
 
+// Full screen takes the whole page, not the viewer alone: menus and dialogs
+// are drawn outside the viewer and would not show over it. Safari on iPhone
+// has no full screen for pages, so there is no button there.
+const canFullscreen = document.fullscreenEnabled
+// The ref draws the button. What a key or the closing does is asked of the
+// browser, as its event comes a frame after the change.
+const fullscreen = ref(false)
+
+function isFullscreen() {
+  return document.fullscreenElement === document.documentElement
+}
+
+function onFullscreenChange() {
+  fullscreen.value = isFullscreen()
+}
+
+// A browser may refuse, such as in a frame; the viewer then stays as it was.
+function toggleFullscreen() {
+  const done = isFullscreen() ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+  done.catch(() => {})
+}
+
+onMounted(() => {
+  onFullscreenChange()
+  document.addEventListener('fullscreenchange', onFullscreenChange)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('fullscreenchange', onFullscreenChange)
+  if (isFullscreen()) {
+    toggleFullscreen()
+  }
+})
+
 function onKey(event: KeyboardEvent) {
   if (props.paused || descriptionOpen.value || moreOpen.value || downloadOpen.value) {
     return
   }
   if (event.key === 'Escape' && zoomed.value) {
     resetView(true)
+  } else if (event.key === 'Escape' && isFullscreen()) {
+    // Most browsers leave full screen themselves and keep the key.
+    toggleFullscreen()
   } else if (event.key === 'Escape') {
     emit('close')
+  } else if (event.code === 'KeyF' && canFullscreen && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat) {
+    toggleFullscreen()
   } else if (videoElement.value && document.activeElement === videoElement.value) {
     // The arrows of a focused video seek it.
   } else if (event.key === 'ArrowLeft' && previous.value) {
@@ -1196,6 +1234,15 @@ onBeforeUnmount(() => {
         data-testid="viewer-download"
         :aria-label="downloads[0].text"
         :title="downloads[0].text"
+      />
+      <v-btn
+        v-if="canFullscreen"
+        :icon="fullscreen ? 'fa-compress' : 'fa-expand'"
+        variant="text"
+        data-testid="viewer-fullscreen"
+        :aria-label="fullscreen ? t('viewer.exitFullscreen') : t('viewer.fullscreen')"
+        :title="fullscreen ? t('viewer.exitFullscreen') : t('viewer.fullscreen')"
+        @click="toggleFullscreen"
       />
       <v-btn icon="fa-xmark" variant="text" :aria-label="t('common.close')" @click="emit('close')" />
     </div>

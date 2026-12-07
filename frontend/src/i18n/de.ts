@@ -260,6 +260,8 @@ const de: typeof en = {
     editDescription: 'Beschreibung bearbeiten',
     description: 'Beschreibung',
     moreActions: 'Weitere Aktionen',
+    fullscreen: 'Vollbild',
+    exitFullscreen: 'Vollbild beenden',
     addFavorite: 'Zu Favoriten hinzufügen',
     removeFavorite: 'Aus Favoriten entfernen',
     playMotion: 'Bewegung abspielen',

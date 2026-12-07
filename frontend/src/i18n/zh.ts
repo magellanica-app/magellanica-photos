@@ -260,6 +260,8 @@ const zh: typeof en = {
     editDescription: '编辑描述',
     description: '描述',
     moreActions: '更多操作',
+    fullscreen: '全屏',
+    exitFullscreen: '退出全屏',
     addFavorite: '添加到收藏',
     removeFavorite: '从收藏中移除',
     playMotion: '播放动态效果',

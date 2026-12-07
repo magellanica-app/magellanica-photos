@@ -260,6 +260,8 @@ const ko: typeof en = {
     editDescription: '설명 편집',
     description: '설명',
     moreActions: '더 보기',
+    fullscreen: '전체 화면',
+    exitFullscreen: '전체 화면 종료',
     addFavorite: '즐겨찾기에 추가',
     removeFavorite: '즐겨찾기에서 제거',
     playMotion: '움직임 재생',

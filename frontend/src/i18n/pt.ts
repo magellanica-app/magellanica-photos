@@ -261,6 +261,8 @@ const pt: typeof en = {
     editDescription: 'Editar a descrição',
     description: 'Descrição',
     moreActions: 'Mais ações',
+    fullscreen: 'Tela cheia',
+    exitFullscreen: 'Sair da tela cheia',
     addFavorite: 'Adicionar aos favoritos',
     removeFavorite: 'Remover dos favoritos',
     playMotion: 'Reproduzir o movimento',
