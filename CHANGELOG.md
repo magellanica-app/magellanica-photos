@@ -4,6 +4,9 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- By date added the timeline has a title for each month the photos were added in.
+- With the interface in English, a browser that prefers another language gets dates with the day first rather than American ones.
+- The timeline's toolbar is one row: tags, types, cameras, lenses and dates are in a panel behind a "Filters" button, with shortcuts for this and last year, and the order is a menu. A range of dates shows as one chip.
 ## 0.6.0 - 2026-12-07
 
 - The viewer shows a photo or video in full screen, by a button or the F key.

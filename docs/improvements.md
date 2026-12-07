@@ -1006,7 +1006,7 @@ As planned, with these choices: plan step 2's job is queued only by a request, n
 
 After a large import the new files are hard to find, as the timeline sorts by capture date. Decided on 2026-12-07: a "date added" order and a file name filter, both in the timeline; a filter by format is left out.
 
-- **Order.** A switch in the timeline between capture date and date added, kept in the address. By date added the list is one piece, newest first, with no months and no scrubber, and without the memories strip. The date filters stay on the capture date. A query of its own, ordered by `created_at` and `id` with indexes like those of the timeline, so that the timeline's order keeps its index.
+- **Order.** A switch in the timeline between capture date and date added, kept in the address. By date added the list is one piece, newest first, with no scrubber and without the memories strip; since 2026-12-07 it has a title for each month photos were added in. The date filters stay on the capture date. A query of its own, ordered by `created_at` and `id` with indexes like those of the timeline, so that the timeline's order keeps its index.
 - **File name.** A field among the filters, matching a part of the name without regard to case, with `%`, `_` and `\` taken literally, as camera names are full of underscores. A hidden file of a pair, such as the RAW under its JPEG, finds the item it is under. The month, type, camera and lens counts follow the filter. The field waits for a pause in typing.
 - **Not now.** A trigram index (`pg_trgm`): a scan is taken to be fast enough for a home library, to be measured on a large one.
 - **Checks.** Backend tests for the escaping, the case, the order across pages and the counts; a step in the browser test.

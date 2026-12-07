@@ -101,10 +101,19 @@ export function t(key: MessageKey, ...rest: Rest): string {
   return (i18n.global.t as (key: string, ...rest: unknown[]) => string)(key, ...rest)
 }
 
-// The locales for Intl and dates. English keeps the browser's region when the browser is set to an
-// English variant, so that en-GB shows days before months; otherwise it is en-US.
+// English dates follow the browser's first language: its region if it is English, and days before
+// months, as in en-GB, if it is another language. A browser set to plain English gets en-US.
+function englishLocale() {
+  const [first = 'en'] = navigator.languages ?? [navigator.language]
+  if (!/^en(-|$)/i.test(first)) {
+    return 'en-GB'
+  }
+  return first.includes('-') ? first : 'en-US'
+}
+
+// The locales for Intl and dates.
 export const intlLocales: Record<Language, string> = {
-  en: navigator.languages?.find((tag) => tag.toLowerCase().startsWith('en-')) ?? 'en-US',
+  en: englishLocale(),
   ru: 'ru-RU',
   zh: 'zh-CN',
   es: 'es-ES',

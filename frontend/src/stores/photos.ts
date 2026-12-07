@@ -140,6 +140,31 @@ function monthSection(key: string, count: number): Section {
 
 const WHOLE_LIST = 'all'
 
+// A list by date added with a part for each month photos were added in. The list
+// still loads as one, page by page, so the oldest part so far stands for it: it
+// keeps the list's key and loading state, and the grid asks for more by it.
+function byMonthAdded(list: Section): Section[] {
+  const months: Section[] = []
+  let current = ''
+  for (const photo of list.photos) {
+    const key = monthKey(photo.createdAt)
+    if (key !== current) {
+      current = key
+      months.push({ ...monthSection(key, 0), key: `added-${key}`, complete: true })
+    }
+    const month = months.at(-1)!
+    month.photos.push(photo)
+    month.count++
+  }
+  const last = months.at(-1)
+  if (!last) {
+    return [list]
+  }
+  const { key, cursor, complete, loading, failed } = list
+  months[months.length - 1] = { ...last, key, cursor, complete, loading, failed }
+  return months
+}
+
 function wholeList(): Section {
   return { key: WHOLE_LIST, month: null, count: 0, photos: [], cursor: null, complete: false, loading: false, failed: false }
 }
@@ -215,11 +240,12 @@ export const usePhotosStore = defineStore('photos', () => {
   const failed = ref(0)
 
   // The trash is ordered by when photos were deleted, search results by how
-  // well they match, and a list by date added by that, so none is split into
-  // months.
+  // well they match, and a list by date added by that, so none loads by month.
   const byMonth = computed(() => !query.value.trash && !ranked(query.value) && !query.value.memories && !query.value.added)
   // Whether the grid puts a title over each section: months, or years of memories.
-  const titled = computed(() => byMonth.value || Boolean(query.value.memories))
+  const titled = computed(() => byMonth.value || Boolean(query.value.memories) || Boolean(query.value.added))
+  // The sections as the grid shows them.
+  const shown = computed(() => (query.value.added && sections.value[0] ? byMonthAdded(sections.value[0]) : sections.value))
   // All loaded photos in order. Months not loaded yet leave gaps.
   const photos = computed(() => sections.value.flatMap((s) => s.photos))
   const empty = computed(() => loadedOnce.value && sections.value.every((s) => s.complete && s.photos.length === 0))
@@ -636,7 +662,7 @@ export const usePhotosStore = defineStore('photos', () => {
   }
 
   return {
-    sections,
+    sections: shown,
     photos,
     query,
     byMonth,

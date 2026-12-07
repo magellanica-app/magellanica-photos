@@ -47,7 +47,8 @@ async function setWithShared(value: boolean) {
   }
 }
 
-// On a phone the types, cameras, lenses and dates hide behind a button, so the filters take one row.
+// The toolbar is one row: all filters but the file name are in a panel behind a button. A phone
+// keeps the order there too.
 const { xs } = useDisplay()
 
 // The types, cameras and lenses of the photos the other filters keep, with how many photos each would add.
@@ -101,9 +102,28 @@ const dateFields = computed(() => [
   { key: 'from', label: t('timeline.from'), value: fromDate.value },
   { key: 'to', label: t('timeline.to'), value: toDate.value },
 ])
-// The filters a phone keeps behind the button.
-const moreFiltered = computed(() => Boolean(nameFilter.value) || kinds.value.length > 0 || cameras.value.length > 0 || lenses.value.length > 0 || Boolean(fromDate.value || toDate.value))
-const filtered = computed(() => tagIds.value.length > 0 || moreFiltered.value)
+// How many choices the panel holds, for its button. A range of dates is one.
+const panelCount = computed(
+  () => tagIds.value.length + kinds.value.length + cameras.value.length + lenses.value.length + (fromDate.value || toDate.value ? 1 : 0),
+)
+const filtered = computed(() => panelCount.value > 0 || Boolean(nameFilter.value))
+
+const years = computed(() => {
+  const year = new Date().getFullYear()
+  return [
+    { year, label: t('timeline.thisYear') },
+    { year: year - 1, label: t('timeline.lastYear') },
+  ]
+})
+
+function setYear(year: number) {
+  setFilter({ from: `${year}-01-01`, to: `${year}-12-31` })
+}
+
+const orders = computed(() => [
+  { value: 'taken' as const, title: t('timeline.byTaken') },
+  { value: 'added' as const, title: t('timeline.byAdded') },
+])
 
 interface FilterChange {
   tag?: number[]
@@ -172,7 +192,6 @@ const cameraFields = computed(() => [
   },
 ])
 
-// The filters in use, as chip groups under the toolbar.
 // The address keeps a day as YYYY-MM-DD; the date fields work with Date.
 function asDate(day: string) {
   const date = new Date(`${day}T00:00:00`)
@@ -200,6 +219,16 @@ function clearFilters() {
   void router.replace({ query: added.value ? { sort: 'added' } : {} })
 }
 
+// A range of dates as one chip, a whole year by its number.
+function dateTitle(from: string, to: string) {
+  if (from && to) {
+    const year = from.slice(0, 4)
+    return from === `${year}-01-01` && to === `${year}-12-31` ? year : `${dayTitle(from)} – ${dayTitle(to)}`
+  }
+  return from ? t('timeline.fromDay', { day: dayTitle(from) }) : t('timeline.toDay', { day: dayTitle(to) })
+}
+
+// The filters in use, as chip groups under the toolbar.
 const filterGroups = computed<FilterGroup[]>(() => [
   { key: 'name', label: t('timeline.fileName'), chips: nameFilter.value ? [{ value: 'name', title: nameFilter.value }] : [] },
   {
@@ -213,10 +242,7 @@ const filterGroups = computed<FilterGroup[]>(() => [
   {
     key: 'date',
     label: t('timeline.date'),
-    chips: [
-      ...(fromDate.value ? [{ value: 'from', title: t('timeline.fromDay', { day: dayTitle(fromDate.value) }) }] : []),
-      ...(toDate.value ? [{ value: 'to', title: t('timeline.toDay', { day: dayTitle(toDate.value) }) }] : []),
-    ],
+    chips: fromDate.value || toDate.value ? [{ value: 'date', title: dateTitle(fromDate.value, toDate.value) }] : [],
   },
 ])
 
@@ -232,7 +258,7 @@ function removeChip(key: string, value: string) {
   } else if (key === 'lens') {
     setFilter({ lens: lenses.value.filter((name) => name !== value) })
   } else {
-    setFilter({ [value]: null })
+    setFilter({ from: null, to: null })
   }
 }
 
@@ -336,52 +362,58 @@ function onTagged() {
             <v-btn v-if="xs" value="all" icon="fa-users" :aria-label="t('timeline.all')" />
             <v-btn v-else value="all" :text="t('timeline.all')" />
           </v-btn-toggle>
-          <AppAutocomplete
-            :model-value="tagIds"
-            :items="tags.tags"
-            item-title="name"
-            item-value="id"
-            :placeholder="t('timeline.anyTag')"
-            :aria-label="t('timeline.anyTag')"
-            :counted="t('browser.tags')"
+          <v-text-field
+            :model-value="nameText"
+            :placeholder="t('timeline.fileName')"
+            :aria-label="t('timeline.fileName')"
+            prepend-inner-icon="fa-magnifying-glass"
             density="compact"
             hide-details
-            multiple
             clearable
-            class="tag-filter"
-            @update:model-value="setFilter({ tag: $event })"
+            class="name-filter"
+            @update:model-value="typeName"
           />
-          <v-menu v-if="xs" :close-on-content-click="false">
+          <v-menu :close-on-content-click="false">
             <template #activator="{ props: menu }">
               <v-btn
+                v-if="xs"
                 v-bind="menu"
                 icon="fa-filter"
-                :color="moreFiltered ? 'primary' : undefined"
+                :color="panelCount > 0 || added ? 'primary' : undefined"
                 variant="text"
-                :aria-label="t('timeline.moreFilters')"
+                :aria-label="t('timeline.filtersButton')"
               />
+              <v-btn v-else v-bind="menu" variant="outlined" prepend-icon="fa-filter" append-icon="fa-caret-down" class="tool">
+                {{ t('timeline.filtersButton') }}
+                <span v-if="panelCount > 0" class="count">{{ panelCount }}</span>
+              </v-btn>
             </template>
             <v-card class="filter-menu">
               <v-btn-toggle
+                v-if="xs"
                 :model-value="added ? 'added' : 'taken'"
                 mandatory
                 divided
                 variant="outlined"
                 density="compact"
+                class="wide"
                 :aria-label="t('timeline.order')"
                 @update:model-value="setFilter({ sort: $event === 'added' ? 'added' : 'taken' })"
               >
-                <v-btn value="taken" :text="t('timeline.byTaken')" />
-                <v-btn value="added" :text="t('timeline.byAdded')" />
+                <v-btn v-for="order in orders" :key="order.value" :value="order.value" :text="order.title" />
               </v-btn-toggle>
-              <v-text-field
-                :model-value="nameText"
-                :placeholder="t('timeline.fileName')"
-                :aria-label="t('timeline.fileName')"
+              <AppAutocomplete
+                :model-value="tagIds"
+                :items="tags.tags"
+                item-title="name"
+                item-value="id"
+                :placeholder="t('timeline.anyTag')"
+                :aria-label="t('timeline.anyTag')"
+                :counted="t('browser.tags')"
                 density="compact"
                 hide-details
-                clearable
-                @update:model-value="typeName"
+                multiple
+                @update:model-value="setFilter({ tag: $event })"
               />
               <AppAutocomplete
                 v-for="field in cameraFields"
@@ -395,7 +427,6 @@ function onTagged() {
                 :aria-label="field.label"
                 :counted="field.counted"
                 density="compact"
-                clearable
                 hide-details
                 multiple
                 @update:menu="onFieldMenu"
@@ -414,64 +445,27 @@ function onTagged() {
                 hide-details
                 @update:model-value="setFilter({ [field.key]: asDay($event) })"
               />
+              <div class="wide years">
+                <v-btn v-for="item in years" :key="item.year" :text="item.label" variant="text" color="primary" @click="setYear(item.year)" />
+              </div>
             </v-card>
           </v-menu>
-          <template v-else>
-            <v-btn-toggle
-              :model-value="added ? 'added' : 'taken'"
-              mandatory
-              divided
-              variant="outlined"
-              density="compact"
-              :aria-label="t('timeline.order')"
-              @update:model-value="setFilter({ sort: $event === 'added' ? 'added' : 'taken' })"
-              >
-              <v-btn value="taken" :text="t('timeline.byTaken')" />
-              <v-btn value="added" :text="t('timeline.byAdded')" />
-            </v-btn-toggle>
-            <v-text-field
-                :model-value="nameText"
-                :placeholder="t('timeline.fileName')"
-                :aria-label="t('timeline.fileName')"
-                density="compact"
-                hide-details
-                clearable
-                class="name-filter"
-                @update:model-value="typeName"
+          <v-menu v-if="!xs">
+            <template #activator="{ props: menu }">
+              <v-btn v-bind="menu" variant="outlined" append-icon="fa-caret-down" class="tool order" :aria-label="t('timeline.order')">
+                {{ added ? t('timeline.byAdded') : t('timeline.byTaken') }}
+              </v-btn>
+            </template>
+            <v-list density="compact">
+              <v-list-item
+                v-for="order in orders"
+                :key="order.value"
+                :title="order.title"
+                :active="(order.value === 'added') === added"
+                @click="setFilter({ sort: order.value })"
               />
-            <AppAutocomplete
-              v-for="field in cameraFields"
-              :key="field.key"
-              :model-value="field.value"
-              :items="field.items"
-              item-title="title"
-              item-value="name"
-              :item-props="photoCount"
-              :placeholder="field.label"
-              :aria-label="field.label"
-              :counted="field.counted"
-              density="compact"
-              hide-details
-              multiple
-              class="camera-filter"
-              @update:menu="onFieldMenu"
-              @update:model-value="setFilter({ [field.key]: $event })"
-            />
-            <v-date-input
-              v-for="field in dateFields"
-              :key="field.key"
-              :model-value="asDate(field.value)"
-              :prefix="field.label"
-              :aria-label="field.label"
-              persistent-placeholder
-              prepend-icon=""
-              append-inner-icon="fa-regular-calendar-days"
-              density="compact"
-              hide-details
-              class="date-filter"
-              @update:model-value="setFilter({ [field.key]: asDay($event) })"
-            />
-          </template>
+            </v-list>
+          </v-menu>
         </div>
         <FilterChips :groups="filterGroups" @remove="removeChip" @clear="clearGroup" @clear-all="clearFilters()" />
       </template>
@@ -505,32 +499,50 @@ function onTagged() {
   flex: none;
 }
 
-.tag-filter {
-  flex: 1 1 200px;
-  max-width: 480px;
-}
-
-.camera-filter {
-  flex: 1 1 200px;
-  max-width: 360px;
+/* The buttons are as tall as the compact fields beside them. */
+.filters .scope,
+.filters .tool {
+  height: 40px;
 }
 
 /* Wide enough for a camera's file name. */
 .name-filter {
-  flex: 1 1 200px;
-  max-width: 280px;
+  flex: 0 1 320px;
+  min-width: 0;
 }
 
-.date-filter {
-  flex: 0 1 196px;
+.order {
+  margin-inline-start: auto;
+}
+
+/* The PatternFly badge: a pill with the number. */
+.count {
+  min-width: 2em;
+  margin-inline-start: 8px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+  font-size: 0.75rem;
+  line-height: 1.5;
 }
 
 .filter-menu {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  width: min(320px, calc(100vw - 24px));
+  width: min(560px, calc(100vw - 24px));
   padding: 12px;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.years {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 @media (max-width: 599.98px) {
@@ -540,9 +552,12 @@ function onTagged() {
     padding-inline: 16px;
   }
 
-  .tag-filter {
-    flex-basis: 0;
-    min-width: 0;
+  .name-filter {
+    flex: 1 1 0;
+  }
+
+  .filter-menu {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

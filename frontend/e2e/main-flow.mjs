@@ -78,6 +78,10 @@ async function typeDate(label, day) {
   await field.press('Enter')
 }
 
+// All filters of the timeline but the file name are in a panel.
+const openFilters = () => page.getByRole('button', { name: /^Filters/ }).click()
+const closeFilters = () => closeWithEscape(page.locator('.filter-menu'))
+
 async function select(n) {
   await tile(n).hover()
   await page.getByTestId('tile-check').nth(n).click()
@@ -175,8 +179,9 @@ const steps = {
     }
   },
   'order by date added and find by file name': async () => {
-    await button('Date added').click()
-    await waitFor('one list without months', () => !document.querySelector('[data-testid=month]'))
+    await button('Order').click()
+    await page.locator('.v-list-item', { hasText: 'Date added' }).click()
+    await waitFor('one month, that of the upload', () => document.querySelectorAll('[data-testid=month]').length === 1)
     await page.getByRole('textbox', { name: 'File name' }).fill('rotated')
     await waitFor('only the named photo', () => document.querySelectorAll('[data-testid=tile-check]').length === 1)
     await page.goto(`${BASE}/`)
@@ -206,23 +211,28 @@ const steps = {
     await tiles(2)
   },
   'a second tag widens the search': async () => {
+    await openFilters()
     await page.getByRole('combobox', { name: 'Any of these tags' }).click()
     await page.getByRole('option', { name: 'City' }).click()
     await page.keyboard.press('Escape')
+    await closeFilters()
     await tiles(3)
     // The chosen tags show as chips under the toolbar, and removing one narrows the search again.
     await button('Remove City').click()
     await tiles(2)
   },
   'filter by date': async () => {
+    await openFilters()
     await typeDate('From', '2000-01-01')
     await typeDate('To', '2000-01-02')
+    await closeFilters()
     await page.getByText('No photos match these filters').waitFor()
     // The empty state offers the same way out as the chips above it.
     await page.getByTestId('empty-state').getByRole('button', { name: 'Clear all filters' }).click()
     await tiles(5)
   },
   'filter by camera': async () => {
+    await openFilters()
     await page.getByRole('combobox', { name: 'Any of these cameras' }).click()
     await page.getByRole('option', { name: /Canon EOS R5/ }).click()
     await page.keyboard.press('Escape')
@@ -233,6 +243,7 @@ const steps = {
     await page.getByRole('combobox', { name: 'Any of these cameras' }).click()
     await page.getByRole('option', { name: /Canon EOS R5.*0 photos/ }).waitFor()
     await page.keyboard.press('Escape')
+    await closeFilters()
     await page.getByTestId('applied-filters').getByRole('button', { name: 'Clear all filters' }).click()
     await tiles(5)
   },
@@ -1018,9 +1029,11 @@ const steps = {
     await page.keyboard.press('Escape')
 
     // The type filter keeps the video alone.
+    await openFilters()
     await page.getByRole('combobox', { name: 'Any of these types' }).click()
     await page.getByRole('option', { name: /Videos.*1 photo/ }).click()
     await page.keyboard.press('Escape')
+    await closeFilters()
     await tiles(1)
     await page.getByTestId('applied-filters').getByRole('button', { name: 'Clear all filters' }).click()
     await tiles(5)
