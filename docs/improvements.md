@@ -11,7 +11,7 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 5 | [PatternFly look](#5-patternfly-look) | Done | |
 | 6 | [Finding the same object or place](#6-finding-the-same-object-or-place-experiment) | Planned | The whole experiment |
 | 7 | [Interface language](#7-interface-language) | Done | |
-| 8 | [Place names in the viewer](#8-place-names-in-the-viewer) | Built; checked in backend tests and the browser test | A check by hand on a large library, with its speed, and the look on a phone |
+| 8 | [Place names in the viewer](#8-place-names-in-the-viewer) | Planned | Everything |
 | 9 | [OPPO motion photos and older Huawei moving pictures](#9-oppo-motion-photos-and-older-huawei-moving-pictures) | Planned | A real OPPO file; a backfill for old Huawei photos |
 | 10 | [Import from Google Takeout and iCloud](#10-import-from-google-takeout-and-icloud) | Takeout done, iCloud plan drafted | iCloud: a real export from the library's owner (step 0), then the build |
 | 11 | [Grid tile size](#11-grid-tile-size) | Done | |
@@ -38,7 +38,7 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 32 | [The viewer's star does not blink](#32-the-viewers-star-does-not-blink) | Planned | Everything |
 | 33 | [Albums others can add to](#33-albums-others-can-add-to) | Built; checked in backend tests, the browser test and on the development stack | A check by hand, with a phone over WebDAV |
 | 34 | [Videos without metadata, and a choice of download](#34-videos-without-metadata-and-a-choice-of-download) | Built; checked in backend tests and the browser test | A check by hand with a real iPhone video, on the development stack and on the public demo |
-| 35 | [Find by file name, and sort by date added](#35-find-by-file-name-and-sort-by-date-added) | Planned | Everything |
+| 35 | [Find by file name, and sort by date added](#35-find-by-file-name-and-sort-by-date-added) | Done | |
 
 ## 1. Administration page
 
@@ -1002,7 +1002,7 @@ As planned, with these choices: plan step 2's job is queued only by a request, n
 
 ## 35. Find by file name, and sort by date added
 
-**Status:** built; checked in backend tests and the browser test, not yet by hand.
+**Status:** done; checked by hand on 2026-12-07.
 
 After a large import the new files are hard to find, as the timeline sorts by capture date. Decided on 2026-12-07: a "date added" order and a file name filter, both in the timeline; a filter by format is left out.
 
