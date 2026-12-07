@@ -872,7 +872,7 @@ const zh: typeof en = {
     appPasswordLimit: '最多可拥有 {max} 个应用密码',
     phoneLimit: '最多可连接 {max} 部手机',
     fileTooLarge: '文件太大',
-    unsupportedFormat: '仅支持 JPEG、PNG、WebP、HEIC 和相机 RAW 照片以及 MP4 和 MOV 视频',
+    unsupportedFormat: '仅支持 JPEG、PNG、WebP、HEIC、TIFF 和相机 RAW 照片以及 MP4 和 MOV 视频',
     bulkLimit: '一次操作只能针对 1 到 {max} 张照片',
     searchUnavailable: '机器学习服务已关闭，按描述搜索不可用',
     queryLength: '描述长度必须为 1 到 {max} 个字符',

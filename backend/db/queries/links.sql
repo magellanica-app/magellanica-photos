@@ -31,7 +31,8 @@ WITH eligible AS NOT MATERIALIZED (
     FROM photos p
     WHERE p.mime IN ('image/jpeg', 'image/x-nikon-nef', 'image/x-nikon-nrw', 'image/x-canon-cr2',
                      'image/x-canon-cr3', 'image/x-sony-arw', 'image/x-adobe-dng', 'image/x-fuji-raf',
-                     'image/x-olympus-orf', 'image/x-panasonic-rw2', 'image/x-pentax-pef', 'image/x-samsung-srw')
+                     'image/x-olympus-orf', 'image/x-panasonic-rw2', 'image/x-pentax-pef', 'image/x-samsung-srw',
+                     'image/x-phaseone-iiq')
       AND p.status = 'ready' AND p.deleted_at IS NULL
       AND (sqlc.narg(owner_id)::bigint IS NULL OR p.owner_id = sqlc.narg(owner_id)::bigint)
 ),

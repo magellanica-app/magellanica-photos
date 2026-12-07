@@ -873,7 +873,7 @@ const pt: typeof en = {
     appPasswordLimit: 'Você pode ter no máximo {max} senhas de app',
     phoneLimit: 'Você pode conectar no máximo {max} telefones',
     fileTooLarge: 'O arquivo é grande demais',
-    unsupportedFormat: 'Só são aceitas fotos JPEG, PNG, WebP, HEIC e RAW de câmera e vídeos MP4 e MOV',
+    unsupportedFormat: 'Só são aceitas fotos JPEG, PNG, WebP, HEIC, TIFF e RAW de câmera e vídeos MP4 e MOV',
     bulkLimit: 'Uma ação abrange de 1 a {max} fotos por vez',
     searchUnavailable: 'A pesquisa por descrição não está disponível enquanto o serviço de ML está desligado',
     queryLength: 'A descrição deve ter de 1 a {max} caracteres',

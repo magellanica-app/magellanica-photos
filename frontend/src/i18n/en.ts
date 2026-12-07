@@ -873,7 +873,7 @@ export default {
     appPasswordLimit: 'You can have at most {max} app passwords',
     phoneLimit: 'You can connect at most {max} phones',
     fileTooLarge: 'The file is too large',
-    unsupportedFormat: 'Only JPEG, PNG, WebP, HEIC and camera RAW photos and MP4 and MOV videos are supported',
+    unsupportedFormat: 'Only JPEG, PNG, WebP, HEIC, TIFF and camera RAW photos and MP4 and MOV videos are supported',
     bulkLimit: 'An action takes 1 to {max} photos at a time',
     searchUnavailable: 'Search by description is unavailable while the ML service is off',
     queryLength: 'A description must be 1 to {max} characters',

@@ -195,7 +195,7 @@ The server logs every WebDAV request with its method, path, status and client, t
 
 ## RAW photos
 
-Upload NEF, NRW, CR2, CR3, ARW, DNG (including Apple ProRAW), RAF, ORF, RW2, PEF and SRW through the browser, WebDAV or an import. Run a new folder or Takeout import to pick up RAW files counted as unsupported by an earlier version.
+Upload NEF, NRW, CR2, CR3, ARW, DNG (including Apple ProRAW), RAF, ORF, RW2, PEF, SRW and Phase One IIQ through the browser, WebDAV or an import. Run a new folder or Takeout import to pick up RAW files counted as unsupported by an earlier version. An IIQ holds only a tiny preview of its own, so its previews always come from a full decode.
 
 For the viewer, the server uses the camera's largest embedded JPEG if it reaches the configured viewer size. Otherwise the server uses LibRaw 0.22.3. Mosaic sensors above 120 MP and up to 240 MP use half-size processing, and no sensor above `MAX_MEGAPIXELS` is decoded. Larger files and files with unsupported formats or missing camera colour data can still show an embedded JPEG. If neither source works, the photo reports a processing error. The download button saves the original.
 

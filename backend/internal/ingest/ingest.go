@@ -51,10 +51,10 @@ var (
 // folder scan remembers the files it found unsupported and reads them again only after
 // they change or this number grows, so a format added later brings its files in at the
 // next scan with no migration. Raise it in the commit that adds a format.
-const SupportVersion = 1
+const SupportVersion = 2
 
 // ErrUnsupportedMessage tells a client which files are supported.
-const ErrUnsupportedMessage = "only JPEG, PNG, WebP, HEIC and camera RAW photos and MP4 and MOV videos are supported"
+const ErrUnsupportedMessage = "only JPEG, PNG, WebP, HEIC, TIFF and camera RAW photos and MP4 and MOV videos are supported"
 
 // Service adds photos and videos to the library.
 type Service struct {
@@ -466,7 +466,7 @@ func (s *Service) duplicate(ctx context.Context, tx pgx.Tx, queries *store.Queri
 	return Result{Photo: restored, Duplicate: true, Restored: true}, nil
 }
 
-// detectNamedMIME uses the name only to distinguish TIFF-based camera RAWs.
+// detectNamedMIME uses the name only to tell TIFF-based files apart.
 func detectNamedMIME(head []byte, name string) (string, bool) {
 	if len(head) >= 4 {
 		switch string(head[:4]) {
@@ -479,8 +479,13 @@ func detectNamedMIME(head []byte, name string) (string, bool) {
 				return storage.RAWCR2, true
 			}
 			switch mime := storage.RAWMIME(filepath.Ext(cleanName(name))); mime {
-			case storage.RAWNEF, storage.RAWNRW, storage.RAWCR2, storage.RAWARW, storage.RAWDNG, storage.RAWPEF, storage.RAWSRW:
+			case storage.RAWNEF, storage.RAWNRW, storage.RAWCR2, storage.RAWARW, storage.RAWDNG, storage.RAWPEF, storage.RAWSRW, storage.RAWIIQ:
 				return mime, true
+			}
+			// Many camera RAWs are TIFF files too, so only the name makes a plain one.
+			switch strings.ToLower(filepath.Ext(cleanName(name))) {
+			case ".tif", ".tiff":
+				return "image/tiff", true
 			}
 		}
 	}

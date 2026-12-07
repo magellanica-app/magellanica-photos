@@ -561,7 +561,7 @@ export interface paths {
         put?: never;
         /**
          * Upload a photo or a video
-         * @description JPEG, PNG, WebP, HEIC and RAW photos (NEF, NRW, CR2, CR3, ARW, DNG, RAF, ORF, RW2, PEF, SRW) up to 512 MiB, MP4 and MOV videos up to 4 GiB
+         * @description JPEG, PNG, WebP, HEIC, TIFF and RAW photos (NEF, NRW, CR2, CR3, ARW, DNG, RAF, ORF, RW2, PEF, SRW, IIQ) up to 512 MiB, MP4 and MOV videos up to 4 GiB
          */
         post: operations["uploadPhoto"];
         delete?: never;

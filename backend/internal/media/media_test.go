@@ -29,6 +29,7 @@ func TestRender(t *testing.T) {
 		{"landscape.png", 800, 600, 533, 400},
 		{"landscape.webp", 800, 600, 533, 400},
 		{"landscape.heic", 800, 600, 533, 400},
+		{"landscape.tif", 800, 600, 533, 400},
 		{"large.jpg", 2048, 1536, 533, 400},
 		{"rotated.jpg", 600, 800, 400, 533},
 	}

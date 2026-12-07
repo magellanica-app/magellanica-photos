@@ -17,6 +17,7 @@ image() {
 image 800 600 "$tmp/landscape.v"
 vips copy "$tmp/landscape.v" landscape.jpg
 vips copy "$tmp/landscape.v" landscape.png
+vips copy "$tmp/landscape.v" 'landscape.tif[compression=lzw]'
 vips copy "$tmp/landscape.v" landscape.webp
 vips copy "$tmp/landscape.v" 'landscape.heic[compression=hevc,Q=50]'
 

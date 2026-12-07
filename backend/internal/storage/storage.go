@@ -22,6 +22,7 @@ var extensions = map[string]string{
 	"image/png":       ".png",
 	"image/webp":      ".webp",
 	"image/heic":      ".heic",
+	"image/tiff":      ".tif",
 	"video/mp4":       ".mp4",
 	"video/quicktime": ".mov",
 }

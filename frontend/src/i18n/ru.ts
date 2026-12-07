@@ -873,7 +873,7 @@ const ru: typeof en = {
     appPasswordLimit: 'Можно создать не больше {max} паролей приложений',
     phoneLimit: 'Можно подключить не больше {max} телефонов',
     fileTooLarge: 'Файл слишком большой',
-    unsupportedFormat: 'Поддерживаются только фото JPEG, PNG, WebP, HEIC и RAW с камер, а также видео MP4 и MOV',
+    unsupportedFormat: 'Поддерживаются только фото JPEG, PNG, WebP, HEIC, TIFF и RAW с камер, а также видео MP4 и MOV',
     bulkLimit: 'Действие применяется к 1–{max} фото за раз',
     searchUnavailable: 'Поиск по описанию недоступен, пока ML-сервис выключен',
     queryLength: 'Описание — от 1 до {max} символов',

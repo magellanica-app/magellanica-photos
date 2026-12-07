@@ -10,4 +10,5 @@ export const rawFormats: ReadonlyMap<string, string> = new Map([
   ['image/x-panasonic-rw2', 'RW2'],
   ['image/x-pentax-pef', 'PEF'],
   ['image/x-samsung-srw', 'SRW'],
+  ['image/x-phaseone-iiq', 'IIQ'],
 ])

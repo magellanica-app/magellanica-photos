@@ -631,9 +631,9 @@ const steps = {
     await page.goto(`${BASE}/import`)
     await page.getByLabel('Owner').click()
     await page.getByRole('option', { name: 'guest' }).click()
-    // The fixtures hold four photos, two DNG RAWs and three videos more than the upload uses.
-    await scanFolder(1, 'added', PHOTOS.length + 9)
-    await scanFolder(2, 'duplicates', PHOTOS.length + 9)
+    // The fixtures hold five photos, two DNG RAWs and three videos more than the upload uses.
+    await scanFolder(1, 'added', PHOTOS.length + 10)
+    await scanFolder(2, 'duplicates', PHOTOS.length + 10)
   },
   'an administrator shows where photos were taken': async () => {
     const location = page.getByTestId('viewer').getByRole('link', { name: '59.93000, 30.33000' })

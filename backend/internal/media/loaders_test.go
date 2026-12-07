@@ -10,7 +10,7 @@ func TestUntrustedLoadersAreBlocked(t *testing.T) {
 	if hasLoader(append([]byte("P6\n2 2\n255\n"), make([]byte, 12)...)) {
 		t.Error("libvips offers a loader for a PPM")
 	}
-	for _, name := range []string{"landscape.jpg", "landscape.png", "landscape.webp", "landscape.heic"} {
+	for _, name := range []string{"landscape.jpg", "landscape.png", "landscape.webp", "landscape.heic", "landscape.tif"} {
 		data, err := os.ReadFile("testdata/" + name)
 		if err != nil {
 			t.Fatal(err)

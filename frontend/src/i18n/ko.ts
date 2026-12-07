@@ -872,7 +872,7 @@ const ko: typeof en = {
     appPasswordLimit: '앱 비밀번호는 최대 {max}개까지 만들 수 있습니다',
     phoneLimit: '휴대전화는 최대 {max}대까지 연결할 수 있습니다',
     fileTooLarge: '파일이 너무 큽니다',
-    unsupportedFormat: 'JPEG, PNG, WebP, HEIC 및 카메라 RAW 사진과 MP4, MOV 동영상만 지원합니다',
+    unsupportedFormat: 'JPEG, PNG, WebP, HEIC, TIFF 및 카메라 RAW 사진과 MP4, MOV 동영상만 지원합니다',
     bulkLimit: '한 번에 1~{max}장의 사진에만 작업할 수 있습니다',
     searchUnavailable: 'ML 서비스가 꺼져 있어 설명으로 검색을 사용할 수 없습니다',
     queryLength: '설명은 1~{max}자여야 합니다',

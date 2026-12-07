@@ -872,7 +872,7 @@ const ja: typeof en = {
     appPasswordLimit: 'アプリパスワードは {max} 個までです',
     phoneLimit: 'スマートフォンは {max} 台まで接続できます',
     fileTooLarge: 'ファイルが大きすぎます',
-    unsupportedFormat: '対応しているのは JPEG、PNG、WebP、HEIC、カメラの RAW 写真と MP4、MOV の動画です',
+    unsupportedFormat: '対応しているのは JPEG、PNG、WebP、HEIC、TIFF、カメラの RAW 写真と MP4、MOV の動画です',
     bulkLimit: '一度に操作できる写真は 1〜{max} 枚です',
     searchUnavailable: 'ML サービスが停止しているため、説明による検索は利用できません',
     queryLength: '説明は 1〜{max} 文字にしてください',

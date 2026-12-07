@@ -14,12 +14,14 @@ const (
 	RAWRW2 = "image/x-panasonic-rw2"
 	RAWPEF = "image/x-pentax-pef"
 	RAWSRW = "image/x-samsung-srw"
+	RAWIIQ = "image/x-phaseone-iiq"
 )
 
 var rawExtensions = map[string]string{
 	RAWNEF: ".nef", RAWNRW: ".nrw", RAWCR2: ".cr2", RAWCR3: ".cr3",
 	RAWARW: ".arw", RAWDNG: ".dng", RAWRAF: ".raf", RAWORF: ".orf",
 	RAWRW2: ".rw2", RAWPEF: ".pef", RAWSRW: ".srw",
+	RAWIIQ: ".iiq",
 }
 
 func IsRAW(mime string) bool {
