@@ -2461,6 +2461,8 @@ export interface components {
             visibility: components["schemas"]["Visibility"];
             /** @description The users it is shared with by login */
             users: components["schemas"]["UserRef"][];
+            /** @description Set for an album that everyone who sees it can add photos to */
+            membersCanAdd?: boolean;
         };
         /** @description Fields left out change nothing. */
         SharingChange: {
@@ -2473,6 +2475,8 @@ export interface components {
             allowAdding?: number[];
             /** @description Users who may no longer add photos. Albums only */
             forbidAdding?: number[];
+            /** @description Whether everyone who sees the album can add photos. Albums only */
+            membersCanAdd?: boolean;
         };
         MapCluster: {
             /** Format: double */

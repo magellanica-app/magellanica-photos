@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="T">
 // v-autocomplete with the look used across the application: outlined, and with several chosen values
 // shown on one line, collapsed into a count with a list on hover when they do not fit.
+// Several chosen values can be cleared at once with a button before the chevron.
 // A filter whose chosen values show elsewhere, as chips under a toolbar, passes counted: the field
 // then shows only that name and how many values are chosen, as PatternFly filters do.
 // Other props, events and slots are passed through to v-autocomplete.
@@ -51,6 +52,8 @@ function remove(value: unknown) {
     :item-value="itemValue"
     :multiple="multiple"
     :chips="multiple"
+    :clearable="multiple"
+    :persistent-clear="multiple"
     :variant="variant"
     :class="{ 'one-line': multiple }"
     @update:focused="focused = $event"

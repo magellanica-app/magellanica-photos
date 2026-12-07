@@ -30,13 +30,14 @@ type ActivityResetState struct {
 }
 
 type Album struct {
-	ID           int64
-	OwnerID      int64
-	Name         string
-	CoverPhotoID *int64
-	CreatedAt    time.Time
-	Visibility   string
-	FindFaces    bool
+	ID            int64
+	OwnerID       int64
+	Name          string
+	CoverPhotoID  *int64
+	CreatedAt     time.Time
+	Visibility    string
+	FindFaces     bool
+	MembersCanAdd bool
 }
 
 type AlbumLink struct {

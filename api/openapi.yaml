@@ -3799,6 +3799,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/UserRef"
+        membersCanAdd:
+          description: Set for an album that everyone who sees it can add photos to
+          type: boolean
     SharingChange:
       description: Fields left out change nothing.
       type: object
@@ -3829,6 +3832,9 @@ components:
           items:
             type: integer
             format: int64
+        membersCanAdd:
+          description: Whether everyone who sees the album can add photos. Albums only
+          type: boolean
     MapCluster:
       type: object
       required: [latitude, longitude, count, box, coverId, coverVersion]

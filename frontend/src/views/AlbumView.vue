@@ -114,8 +114,8 @@ async function setCover(photoId: number | null) {
   album.value = data
 }
 
-// Only the user's own photos can be selected. A single one can become the cover
-// of the user's album; any can leave an album.
+// The album's owner selects any photo, others only their own. A single one can
+// become the cover of the user's album; any selected can leave the album.
 function albumActions(ids: number[]): ExtraAction[] {
   const actions: ExtraAction[] = []
   if (owned.value && ids.length === 1) {
@@ -156,7 +156,7 @@ async function resetCover() {
 
 <template>
   <UploadDropZone v-if="album" :hint="t('album.drop')" :disabled="!canAdd" @files="(chosen) => uploads.add(chosen.files, uploadTarget, chosen.skipped)">
-    <PhotoBrowser ref="browser" :mode="mode" :extra-actions="mode === 'library' ? albumActions : undefined" :set-cover="owned ? setCover : undefined" @tagged="loadAlbum">
+    <PhotoBrowser ref="browser" :mode="mode" :extra-actions="mode === 'library' ? albumActions : undefined" :set-cover="owned ? setCover : undefined" :selects-others="owned" @tagged="loadAlbum">
       <template #header>
         <AppPageHeader :title="album.name" :description="photoCount" keep-description :breadcrumbs="breadcrumbs">
           <template v-if="canAdd" #actions>

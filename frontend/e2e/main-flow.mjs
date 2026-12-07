@@ -413,7 +413,9 @@ const steps = {
     const toggleRight = async () => {
       await button('Album actions').click()
       await page.locator('.v-list-item', { hasText: /^Share$/ }).click()
-      await dialog().getByLabel('guest', { exact: true }).click()
+      await dialog().getByLabel('Can add photos', { exact: true }).click()
+      await page.locator('.v-overlay--active .v-list-item', { hasText: /^guest$/ }).click()
+      await page.keyboard.press('Escape')
       await expectRequest('/sharing', () => button('Save').click())
       await button('Save').waitFor({ state: 'hidden' })
     }
@@ -451,14 +453,14 @@ const steps = {
     await chooser.setFiles(added)
     await guestTiles(3)
 
-    // The owner sees the added photo and cannot select it, but can make it the cover from the viewer.
+    // The owner sees the added photo, can select it to remove it, and can make it the cover from the viewer.
     await page.reload()
     await previews(3)
-    if ((await page.getByTestId('tile-check').count()) !== 2) {
-      throw new Error('the owner can select another user\'s photo')
+    if ((await page.getByTestId('tile-check').count()) !== 3) {
+      throw new Error('the owner cannot select another user\'s photo')
     }
 
-    const addedTile = page.getByTestId('tile').filter({ hasNot: page.getByTestId('tile-check') })
+    const addedTile = page.getByTestId('tile').filter({ has: page.getByTestId('tile-shared') })
     await addedTile.getByTestId('tile-open').click()
     await page.getByTestId('viewer').waitFor()
     await expectRequest('/cover', () => button('Set as cover').click())

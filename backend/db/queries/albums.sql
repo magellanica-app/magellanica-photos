@@ -14,17 +14,16 @@ SELECT a.id, a.owner_id, a.name, a.created_at, a.cover_photo_id AS chosen_cover_
                    AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id) AND p.status = 'ready'
                  ORDER BY p.id = a.cover_photo_id DESC NULLS LAST, p.sort_at DESC, p.id DESC
                  LIMIT 1), 0)::bigint AS cover_id,
-       (a.owner_id = @owner_id::bigint
-        OR EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id AND s.user_id = @owner_id::bigint AND s.can_add))::boolean AS can_add,
+       album_can_add(a, @owner_id::bigint) AS can_add,
        (EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id AND s.can_add)
+        OR (a.members_can_add AND (a.visibility = 'all' OR EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id)))
         OR EXISTS (SELECT 1 FROM album_photos ap JOIN photos p ON p.id = ap.photo_id
                    WHERE ap.album_id = a.id AND p.owner_id <> a.owner_id AND p.deleted_at IS NULL
                      AND album_visible_to(a, p.owner_id, false)))::boolean AS collaborative,
        -- A working public link, told to those whose photos it shows or may show.
        (EXISTS (SELECT 1 FROM album_links l JOIN users u ON u.id = a.owner_id
                 WHERE l.album_id = a.id AND (l.expires_at IS NULL OR l.expires_at > now()) AND NOT u.disabled)
-        AND (a.owner_id = @owner_id::bigint
-             OR EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id AND s.user_id = @owner_id::bigint AND s.can_add)
+        AND (album_can_add(a, @owner_id::bigint)
              OR (EXISTS (SELECT 1 FROM album_photos ap JOIN photos p ON p.id = ap.photo_id
                          WHERE ap.album_id = a.id AND p.owner_id = @owner_id::bigint AND p.deleted_at IS NULL)
                  AND album_visible_to(a, @owner_id::bigint, false))))::boolean AS public_link
@@ -48,17 +47,16 @@ SELECT a.id, a.owner_id, a.name, a.created_at, a.cover_photo_id AS chosen_cover_
                    AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id) AND p.status = 'ready'
                  ORDER BY p.id = a.cover_photo_id DESC NULLS LAST, p.sort_at DESC, p.id DESC
                  LIMIT 1), 0)::bigint AS cover_id,
-       (a.owner_id = @viewer_id::bigint
-        OR EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id AND s.user_id = @viewer_id::bigint AND s.can_add))::boolean AS can_add,
+       album_can_add(a, @viewer_id::bigint) AS can_add,
        (EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id AND s.can_add)
+        OR (a.members_can_add AND (a.visibility = 'all' OR EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id)))
         OR EXISTS (SELECT 1 FROM album_photos ap JOIN photos p ON p.id = ap.photo_id
                    WHERE ap.album_id = a.id AND p.owner_id <> a.owner_id AND p.deleted_at IS NULL
                      AND album_visible_to(a, p.owner_id, false)))::boolean AS collaborative,
        -- A working public link, told to those whose photos it shows or may show.
        (EXISTS (SELECT 1 FROM album_links l JOIN users u ON u.id = a.owner_id
                 WHERE l.album_id = a.id AND (l.expires_at IS NULL OR l.expires_at > now()) AND NOT u.disabled)
-        AND (a.owner_id = @viewer_id::bigint
-             OR EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id AND s.user_id = @viewer_id::bigint AND s.can_add)
+        AND (album_can_add(a, @viewer_id::bigint)
              OR (EXISTS (SELECT 1 FROM album_photos ap JOIN photos p ON p.id = ap.photo_id
                          WHERE ap.album_id = a.id AND p.owner_id = @viewer_id::bigint AND p.deleted_at IS NULL)
                  AND album_visible_to(a, @viewer_id::bigint, false))))::boolean AS public_link
@@ -82,17 +80,16 @@ SELECT a.id, a.owner_id, a.name, a.created_at, a.cover_photo_id AS chosen_cover_
                    AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id) AND p.status = 'ready'
                  ORDER BY p.id = a.cover_photo_id DESC NULLS LAST, p.sort_at DESC, p.id DESC
                  LIMIT 1), 0)::bigint AS cover_id,
-       (a.owner_id = @viewer_id::bigint
-        OR EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id AND s.user_id = @viewer_id::bigint AND s.can_add))::boolean AS can_add,
+       album_can_add(a, @viewer_id::bigint) AS can_add,
        (EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id AND s.can_add)
+        OR (a.members_can_add AND (a.visibility = 'all' OR EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id)))
         OR EXISTS (SELECT 1 FROM album_photos ap JOIN photos p ON p.id = ap.photo_id
                    WHERE ap.album_id = a.id AND p.owner_id <> a.owner_id AND p.deleted_at IS NULL
                      AND album_visible_to(a, p.owner_id, false)))::boolean AS collaborative,
        -- A working public link, told to those whose photos it shows or may show.
        (EXISTS (SELECT 1 FROM album_links l JOIN users u ON u.id = a.owner_id
                 WHERE l.album_id = a.id AND (l.expires_at IS NULL OR l.expires_at > now()) AND NOT u.disabled)
-        AND (a.owner_id = @viewer_id::bigint
-             OR EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id AND s.user_id = @viewer_id::bigint AND s.can_add)
+        AND (album_can_add(a, @viewer_id::bigint)
              OR (EXISTS (SELECT 1 FROM album_photos ap JOIN photos p ON p.id = ap.photo_id
                          WHERE ap.album_id = a.id AND p.owner_id = @viewer_id::bigint AND p.deleted_at IS NULL)
                  AND album_visible_to(a, @viewer_id::bigint, false))))::boolean AS public_link
@@ -131,20 +128,20 @@ SELECT a.id, p.id
 FROM albums a
 JOIN photos p ON p.owner_id = @user_id::bigint
 WHERE a.id = @album_id
-  AND (a.owner_id = @user_id::bigint
-       OR EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id AND s.user_id = @user_id::bigint AND s.can_add))
+  AND album_can_add(a, @user_id::bigint)
   AND p.id = ANY (@ids::bigint[])
   AND p.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
 ON CONFLICT DO NOTHING;
 
--- Everyone takes out only their own photos, also after losing the right to add.
+-- The album's owner takes out any photo, others only their own, also after
+-- losing the right to add.
 -- name: RemovePhotosFromAlbum :execrows
 DELETE FROM album_photos ap
 USING albums a, photos p
 WHERE ap.album_id = a.id
   AND p.id = ap.photo_id
   AND a.id = @album_id
-  AND p.owner_id = @user_id::bigint
-  AND album_visible_to(a, @user_id::bigint, false)
+  AND (a.owner_id = @user_id::bigint
+       OR (p.owner_id = @user_id::bigint AND album_visible_to(a, @user_id::bigint, false)))
   AND ap.photo_id = ANY (@ids::bigint[]);

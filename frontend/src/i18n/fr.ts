@@ -310,9 +310,10 @@ const fr: typeof en = {
     visibility: 'Visibilité',
     with: 'Partager avec',
     stop: 'Arrêter le partage avec',
-    note: 'Les destinataires peuvent télécharger les fichiers originaux, qui gardent leurs métadonnées, y compris le lieu.',
+    note: 'Seul le propriétaire d’une photo peut télécharger son original. Les autres reçoivent des fichiers sans métadonnées, comme le lieu.',
     canAdd: 'Peuvent ajouter des photos',
-    canAddHint: 'Ils mettent leurs propres photos dans l’album, et tous ceux qui voient l’album les voient.',
+    membersCanAdd: 'Tous ceux qui voient l’album peuvent ajouter des photos',
+    canAddHint: 'Ceux qui peuvent ajouter mettent leurs propres photos dans l’album, et tous ceux qui le voient les voient. Vous pouvez en retirer n’importe quelle photo.',
   },
   addToAlbum: {
     title: 'Ajouter à un album',

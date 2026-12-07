@@ -62,8 +62,7 @@ const createWebDAVAlbum = `-- name: CreateWebDAVAlbum :one
 WITH album AS (
     SELECT a.id, a.owner_id, a.name FROM albums a
     WHERE a.id = $1
-      AND (a.owner_id = $2::bigint
-           OR EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id AND s.user_id = $2::bigint AND s.can_add))
+      AND album_can_add(a, $2::bigint)
 ), link AS (
     INSERT INTO webdav_albums (user_id, path, album_id)
     SELECT $2::bigint, $3, album.id FROM album
@@ -351,8 +350,7 @@ func (q *Queries) ListAppPasswords(ctx context.Context, userID int64) ([]AppPass
 const listWebDAVAlbums = `-- name: ListWebDAVAlbums :many
 SELECT l.id, l.path, l.album_id,
        (CASE WHEN album_visible_to(a, l.user_id, false) THEN a.name ELSE '' END)::text AS album_name,
-       (a.owner_id = l.user_id
-        OR EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id AND s.user_id = l.user_id AND s.can_add))::boolean AS active,
+       album_can_add(a, l.user_id) AS active,
        (album_visible_to(a, l.user_id, false)
         AND EXISTS (SELECT 1 FROM album_links k JOIN users u ON u.id = a.owner_id
                     WHERE k.album_id = a.id AND (k.expires_at IS NULL OR k.expires_at > now()) AND NOT u.disabled))::boolean AS public_link

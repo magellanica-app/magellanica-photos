@@ -4,6 +4,9 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- The viewer shows a photo or video in full screen, by a button or the F key.
+- A field with several chosen values, such as the filters or the people to share with, has a button that clears them all.
+- Sharing an album: everyone who sees it can be allowed to add photos, or chosen people in one field instead of a switch for each. The album's owner can now remove anyone's photo from the album, which stays in its owner's library. One migration runs on the first start. The note in the dialog no longer says that recipients can download originals, which only their owner can.
 - The timeline finds photos by a part of their file name, and lists them by date added as well as by capture date. By date added it is one list, without months. One migration adds two indexes.
 - TIFF and Phase One IIQ photos are accepted. A TIFF is told by its `.tif` or `.tiff` name; of one with several pages the first is shown. An IIQ carries only a tiny preview of its own, so its previews are decoded from the sensor, which for the largest backs may take more memory than the application allows. Files already in library folders come in at the next scan.
 - The H.264 copy of a video shot upside down or sideways, such as a Live Photo from an iPad's front camera or a portrait video, kept its rotation: the transcoder's ffmpeg dropped it and the copy played turned. The transcoder now puts the original's rotation back without encoding the copy again. A copy made before the update stays as it was until it is made again.

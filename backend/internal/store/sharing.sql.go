@@ -120,20 +120,25 @@ func (q *Queries) GetManagedPhotoVisibility(ctx context.Context, arg GetManagedP
 	return visibility, err
 }
 
-const getOwnAlbumVisibility = `-- name: GetOwnAlbumVisibility :one
-SELECT visibility FROM albums WHERE id = $1 AND owner_id = $2
+const getOwnAlbumSharing = `-- name: GetOwnAlbumSharing :one
+SELECT visibility, members_can_add FROM albums WHERE id = $1 AND owner_id = $2
 `
 
-type GetOwnAlbumVisibilityParams struct {
+type GetOwnAlbumSharingParams struct {
 	ID      int64
 	OwnerID int64
 }
 
-func (q *Queries) GetOwnAlbumVisibility(ctx context.Context, arg GetOwnAlbumVisibilityParams) (string, error) {
-	row := q.db.QueryRow(ctx, getOwnAlbumVisibility, arg.ID, arg.OwnerID)
-	var visibility string
-	err := row.Scan(&visibility)
-	return visibility, err
+type GetOwnAlbumSharingRow struct {
+	Visibility    string
+	MembersCanAdd bool
+}
+
+func (q *Queries) GetOwnAlbumSharing(ctx context.Context, arg GetOwnAlbumSharingParams) (GetOwnAlbumSharingRow, error) {
+	row := q.db.QueryRow(ctx, getOwnAlbumSharing, arg.ID, arg.OwnerID)
+	var i GetOwnAlbumSharingRow
+	err := row.Scan(&i.Visibility, &i.MembersCanAdd)
+	return i, err
 }
 
 const listAlbumShareUsers = `-- name: ListAlbumShareUsers :many
@@ -391,6 +396,21 @@ func (q *Queries) ListSharedPhotos(ctx context.Context, arg ListSharedPhotosPara
 		return nil, err
 	}
 	return items, nil
+}
+
+const setAlbumMembersCanAdd = `-- name: SetAlbumMembersCanAdd :exec
+UPDATE albums SET members_can_add = $1 WHERE id = $2 AND owner_id = $3
+`
+
+type SetAlbumMembersCanAddParams struct {
+	MembersCanAdd bool
+	ID            int64
+	OwnerID       int64
+}
+
+func (q *Queries) SetAlbumMembersCanAdd(ctx context.Context, arg SetAlbumMembersCanAddParams) error {
+	_, err := q.db.Exec(ctx, setAlbumMembersCanAdd, arg.MembersCanAdd, arg.ID, arg.OwnerID)
+	return err
 }
 
 const setAlbumShareCanAdd = `-- name: SetAlbumShareCanAdd :exec

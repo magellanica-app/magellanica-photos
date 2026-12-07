@@ -20,6 +20,8 @@ const (
 type sharingJSON struct {
 	Visibility string        `json:"visibility"`
 	Users      []userRefJSON `json:"users"`
+	// MembersCanAdd is set for albums only.
+	MembersCanAdd bool `json:"membersCanAdd,omitempty"`
 }
 
 // sharingChange is a change to who can see photos or an album. Fields left out
@@ -32,6 +34,8 @@ type sharingChange struct {
 	// users an album is shared with. Albums only.
 	AllowAdding  []int64 `json:"allowAdding"`
 	ForbidAdding []int64 `json:"forbidAdding"`
+	// MembersCanAdd gives that right to everyone who sees the album. Albums only.
+	MembersCanAdd *bool `json:"membersCanAdd"`
 }
 
 func (c sharingChange) valid(w http.ResponseWriter) bool {
@@ -217,7 +221,7 @@ func (s *server) changePhotoSharing(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) || !validBulkIDs(w, req.IDs) || !req.valid(w) {
 		return
 	}
-	if len(req.AllowAdding)+len(req.ForbidAdding) > 0 {
+	if len(req.AllowAdding)+len(req.ForbidAdding) > 0 || req.MembersCanAdd != nil {
 		writeError(w, http.StatusBadRequest, "only an album can give the right to add photos")
 		return
 	}
@@ -259,7 +263,7 @@ func (s *server) getAlbumSharing(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	visibility, err := s.Queries.GetOwnAlbumVisibility(r.Context(), store.GetOwnAlbumVisibilityParams{ID: id, OwnerID: currentUser(r).ID})
+	album, err := s.Queries.GetOwnAlbumSharing(r.Context(), store.GetOwnAlbumSharingParams{ID: id, OwnerID: currentUser(r).ID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "not found")
 		return
@@ -277,7 +281,7 @@ func (s *server) getAlbumSharing(w http.ResponseWriter, r *http.Request) {
 	for i, u := range users {
 		refs[i] = userRefJSON{ID: u.ID, Login: u.Login, CanAdd: u.CanAdd}
 	}
-	writeJSON(w, http.StatusOK, sharingJSON{Visibility: visibility, Users: refs})
+	writeJSON(w, http.StatusOK, sharingJSON{Visibility: album.Visibility, Users: refs, MembersCanAdd: album.MembersCanAdd})
 }
 
 func (s *server) changeAlbumSharing(w http.ResponseWriter, r *http.Request) {
@@ -296,6 +300,12 @@ func (s *server) changeAlbumSharing(w http.ResponseWriter, r *http.Request) {
 	err := s.inTx(r.Context(), func(q *store.Queries) error {
 		if req.Visibility != nil {
 			err := q.SetAlbumVisibility(r.Context(), store.SetAlbumVisibilityParams{ID: id, OwnerID: owner, Visibility: *req.Visibility})
+			if err != nil {
+				return err
+			}
+		}
+		if req.MembersCanAdd != nil {
+			err := q.SetAlbumMembersCanAdd(r.Context(), store.SetAlbumMembersCanAddParams{ID: id, OwnerID: owner, MembersCanAdd: *req.MembersCanAdd})
 			if err != nil {
 				return err
 			}

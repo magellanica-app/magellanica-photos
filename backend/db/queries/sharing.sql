@@ -100,11 +100,14 @@ FROM photo_shares s JOIN users u ON u.id = s.user_id
 WHERE s.photo_id = @photo_id
 ORDER BY lower(u.login);
 
--- name: GetOwnAlbumVisibility :one
-SELECT visibility FROM albums WHERE id = @id AND owner_id = @owner_id;
+-- name: GetOwnAlbumSharing :one
+SELECT visibility, members_can_add FROM albums WHERE id = @id AND owner_id = @owner_id;
 
 -- name: SetAlbumVisibility :exec
 UPDATE albums SET visibility = @visibility WHERE id = @id AND owner_id = @owner_id;
+
+-- name: SetAlbumMembersCanAdd :exec
+UPDATE albums SET members_can_add = @members_can_add WHERE id = @id AND owner_id = @owner_id;
 
 -- name: ShareAlbum :exec
 INSERT INTO album_shares (album_id, user_id)

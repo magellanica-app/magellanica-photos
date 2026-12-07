@@ -40,6 +40,9 @@ const everyone = ref(false)
 const chosen = ref<number[]>([])
 // The users of an album's share who may add photos to it.
 const adding = ref<number[]>([])
+// Everyone who sees the album may add to it, whatever the list says.
+const membersCanAdd = ref(false)
+const initialMembersCanAdd = ref(false)
 
 const visibilityChoice = ref<Visibility | typeof KEEP>(KEEP)
 const toRemove = ref<number[]>([])
@@ -53,7 +56,8 @@ const visibilityChoices = computed(() => [
 // Someone disabled after being given access is not among the recipients, but stays on the list.
 const candidates = computed(() => {
   const known = new Set(users.recipients.map((u) => u.id))
-  return [...users.recipients, ...initialUsers.value.filter((u) => !known.has(u.id))]
+  const all = [...users.recipients, ...initialUsers.value.filter((u) => !known.has(u.id))]
+  return all.sort((a, b) => a.login.localeCompare(b.login, undefined, { numeric: true }))
 })
 
 watch(open, async (isOpen) => {
@@ -67,6 +71,8 @@ watch(open, async (isOpen) => {
   everyone.value = false
   chosen.value = []
   adding.value = []
+  membersCanAdd.value = false
+  initialMembersCanAdd.value = false
   visibilityChoice.value = KEEP
   toRemove.value = []
   await users.load()
@@ -84,6 +90,8 @@ watch(open, async (isOpen) => {
     everyone.value = data.visibility === 'all'
     chosen.value = data.users.map((u) => u.id)
     adding.value = data.users.filter((u) => u.canAdd).map((u) => u.id)
+    initialMembersCanAdd.value = data.membersCanAdd ?? false
+    membersCanAdd.value = initialMembersCanAdd.value
   }
   loaded.value = true
 })
@@ -100,10 +108,13 @@ function change() {
   const after = new Set(chosen.value)
   const visibility: Visibility = everyone.value ? 'all' : 'private'
   const allowed = new Set(initialUsers.value.filter((u) => u.canAdd).map((u) => u.id))
+  // An album shared with nobody keeps no right for whoever it is shared with next.
+  const members = membersCanAdd.value && (everyone.value || after.size > 0)
   const rights =
     props.albumId === undefined
       ? {}
       : {
+          ...(members === initialMembersCanAdd.value ? {} : { membersCanAdd: members }),
           allowAdding: adding.value.filter((id) => after.has(id) && !allowed.has(id)),
           forbidAdding: [...allowed].filter((id) => after.has(id) && !adding.value.includes(id)),
         }
@@ -115,12 +126,16 @@ function change() {
   }
 }
 
-// The people chosen, in the order chosen, for the switches of the right to add.
-const chosenUsers = computed(() => chosen.value.flatMap((id) => candidates.value.find((u) => u.id === id) ?? []))
-
-function setAdding(id: number, value: boolean | null) {
-  adding.value = value ? [...adding.value, id] : adding.value.filter((other) => other !== id)
-}
+// The right to add belongs to a person the album is shared with. An album visible to everyone offers
+// every user, and the one picked joins the people it is shared with.
+const addingChoices = computed(() => (everyone.value ? candidates.value : candidates.value.filter((u) => chosen.value.includes(u.id))))
+const allowedToAdd = computed({
+  get: () => candidates.value.map((u) => u.id).filter((id) => adding.value.includes(id) && chosen.value.includes(id)),
+  set: (ids: number[]) => {
+    chosen.value = [...chosen.value, ...ids.filter((id) => !chosen.value.includes(id))]
+    adding.value = ids
+  },
+})
 
 async function save() {
   saving.value = true
@@ -166,20 +181,13 @@ async function save() {
     <AppFormGroup v-slot="field" :label="t('share.with')">
       <AppAutocomplete v-bind="field" v-model="chosen" :items="candidates" item-title="login" item-value="id" multiple />
     </AppFormGroup>
-    <div v-if="albumId !== undefined && chosenUsers.length > 0" class="mb-4" role="group" :aria-label="t('share.canAdd')">
-      <div class="can-add-title">{{ t('share.canAdd') }}</div>
-      <v-switch
-        v-for="user in chosenUsers"
-        :key="user.id"
-        :model-value="adding.includes(user.id)"
-        :label="user.login"
-        color="primary"
-        density="compact"
-        hide-details
-        @update:model-value="setAdding(user.id, $event)"
-      />
-      <div class="text-medium-emphasis">{{ t('share.canAddHint') }}</div>
-    </div>
+    <template v-if="albumId !== undefined && addingChoices.length > 0">
+      <v-switch v-model="membersCanAdd" :label="t('share.membersCanAdd')" color="primary" density="compact" hide-details class="mb-4" />
+      <AppFormGroup v-if="!membersCanAdd" v-slot="field" :label="t('share.canAdd')">
+        <AppAutocomplete v-bind="field" v-model="allowedToAdd" :items="addingChoices" item-title="login" item-value="id" multiple />
+      </AppFormGroup>
+      <div class="text-medium-emphasis mb-4">{{ t('share.canAddHint') }}</div>
+    </template>
     <AppFormGroup v-if="!single" v-slot="field" :label="t('share.stop')">
       <AppAutocomplete v-bind="field" v-model="toRemove" :items="users.everyone" item-title="login" item-value="id" multiple />
     </AppFormGroup>
@@ -188,9 +196,3 @@ async function save() {
     </div>
   </AppDialog>
 </template>
-
-<style scoped>
-.can-add-title {
-  font-weight: var(--pf-t--global--font--weight--body--bold, 600);
-}
-</style>

@@ -79,11 +79,16 @@ func TestAlbumContributors(t *testing.T) {
 		}
 	}
 
-	// Nobody takes out another user's photo, the owner included.
-	wantStatus(t, s.anna.json(http.MethodPost, a.path("/photos/remove"), ids(a.added)), http.StatusNoContent)
+	// Only the owner of the album takes out another user's photo, which stays in
+	// its owner's library.
 	wantStatus(t, s.boris.json(http.MethodPost, a.path("/photos/remove"), ids(a.own)), http.StatusNoContent)
 	wantStatus(t, s.vera.json(http.MethodPost, a.path("/photos/remove"), ids(a.added)), http.StatusNotFound)
+	wantStatus(t, s.root.json(http.MethodPost, a.path("/photos/remove"), ids(a.added)), http.StatusNotFound)
 	a.wantAlbum(t, s.anna, a.own, a.added)
+	wantStatus(t, s.anna.json(http.MethodPost, a.path("/photos/remove"), ids(a.added)), http.StatusNoContent)
+	a.wantAlbum(t, s.anna, a.own)
+	wantStatus(t, s.boris.get("/api/v1/photos/"+itoa(a.added)), http.StatusOK)
+	wantStatus(t, s.boris.json(http.MethodPost, a.path("/photos"), ids(a.added)), http.StatusNoContent)
 
 	// The owner chooses it as the cover; the contributor chooses none.
 	wantStatus(t, s.boris.json(http.MethodPut, a.path("/cover"), map[string]any{"photoId": a.added}), http.StatusNotFound)
@@ -184,6 +189,38 @@ func TestRightToAdd(t *testing.T) {
 	if a.info(t, s.vera).CanAdd {
 		t.Error("vera can add without a share")
 	}
+}
+
+func TestMembersCanAdd(t *testing.T) {
+	a := setupContributors(t)
+	s := a.s
+	canAdd := func(b *browser) bool { t.Helper(); return a.info(t, b).CanAdd }
+
+	// Vera only looks until everyone who sees the album may add to it.
+	if canAdd(s.vera) {
+		t.Fatal("vera can add before the setting")
+	}
+	shareAlbum(t, s.anna, a.album, map[string]any{"membersCanAdd": true})
+	hers := s.vera.addPhoto("landscape.png")
+	markReady(t, s.e, hers)
+	wantStatus(t, s.vera.json(http.MethodPost, a.path("/photos"), ids(hers)), http.StatusNoContent)
+	a.wantAlbum(t, s.anna, a.own, hers)
+	wantStatus(t, s.vera.json(http.MethodPost, "/api/v1/me/webdav-albums", map[string]any{"path": "Camera", "albumId": a.album}), http.StatusCreated)
+	shareAlbum(t, s.anna, a.album, map[string]any{"membersCanAdd": false})
+	if canAdd(s.vera) || !canAdd(s.boris) {
+		t.Error("with the setting off the list does not decide again")
+	}
+
+	// The setting gives nothing to someone who does not see the album.
+	shareAlbum(t, s.anna, a.album, map[string]any{"membersCanAdd": true, "remove": []int64{s.veraID}})
+	wantStatus(t, s.vera.json(http.MethodPost, a.path("/photos"), ids(a.added)), http.StatusNotFound)
+	shareAlbum(t, s.anna, a.album, map[string]any{"visibility": "all"})
+	if !canAdd(s.vera) {
+		t.Error("vera cannot add to an album visible to all with the setting on")
+	}
+
+	wantStatus(t, s.boris.json(http.MethodPost, a.path("/sharing"), map[string]any{"membersCanAdd": false}), http.StatusNotFound)
+	wantStatus(t, s.anna.json(http.MethodPost, "/api/v1/photos/sharing", map[string]any{"ids": []int64{a.own}, "membersCanAdd": true}), http.StatusBadRequest)
 }
 
 func TestUploadIntoAnothersAlbum(t *testing.T) {

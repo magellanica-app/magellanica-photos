@@ -310,9 +310,10 @@ const it: typeof en = {
     visibility: 'Visibilità',
     with: 'Condividi con',
     stop: 'Smetti di condividere con',
-    note: 'I destinatari possono scaricare i file originali, che conservano i loro metadati, compreso il luogo.',
+    note: 'Solo il proprietario di una foto può scaricarne l’originale. Gli altri ricevono file senza metadati, come il luogo.',
     canAdd: 'Possono aggiungere foto',
-    canAddHint: 'Mettono le proprie foto nell’album, e le vedono tutti quelli che vedono l’album.',
+    membersCanAdd: 'Tutti quelli che vedono l’album possono aggiungere foto',
+    canAddHint: 'Chi può aggiungere mette le proprie foto nell’album, e le vedono tutti quelli che vedono l’album. Puoi rimuovere qualsiasi foto.',
   },
   addToAlbum: {
     title: 'Aggiungi a un album',

@@ -38,6 +38,8 @@ export interface ExtraAction {
 const props = defineProps<{
   mode: 'library' | 'trash' | 'admin' | 'shared'
   extraActions?: (ids: number[]) => ExtraAction[]
+  // Lets other users' photos be selected too, for the extra actions only.
+  selectsOthers?: boolean
   // For an album's owner: choosing another user's photo, which cannot be
   // selected, as the cover.
   setCover?: (photoId: number) => Promise<void>
@@ -79,6 +81,12 @@ function selectable(photo: Photo) {
     return photo.ownerId === auth.user?.id
   }
   return props.mode !== 'shared'
+}
+
+// Whether a photo can be picked for the selection, which may take more than the
+// user can act on in the viewer.
+function pickable(photo: Photo) {
+  return selectable(photo) || props.selectsOthers === true
 }
 
 const viewerCanTag = computed(() => props.mode === 'library' && opened.value !== null && selectable(opened.value))
@@ -123,7 +131,7 @@ function toggle(photo: Photo, range: boolean) {
   if (range && from >= 0) {
     const to = list.findIndex((p) => p.id === photo.id)
     for (const p of list.slice(Math.min(from, to), Math.max(from, to) + 1)) {
-      if (selectable(p)) {
+      if (pickable(p)) {
         next.add(p.id)
       }
     }
@@ -290,6 +298,10 @@ const selectionActions = computed<SelectionAction[]>(() => {
     text: extra.text,
     click: () => void (extra.done === undefined ? extra.action() : run(extra.action, extra.done)),
   }))
+  // With another user's photo selected, only the page's own actions apply.
+  if (props.selectsOthers && photos.photos.some((p) => selected.value.has(p.id) && !selectable(p))) {
+    return list
+  }
   // Reading only, so every page has it, and only while two or three photos are selected.
   if (selected.value.size === 2 || selected.value.size === 3) {
     list.push({ key: 'compare', icon: 'fa-code-compare', text: t('compare.action'), click: openCompare })
@@ -391,7 +403,7 @@ defineExpose({ clearSelection, say })
         :by-month="photos.byMonth"
         :titled="photos.titled"
         :selected="selected"
-        :selectable="selectable"
+        :selectable="pickable"
         :mark-shared="props.mode === 'library'"
         @open="opened = $event"
         @toggle="toggle"

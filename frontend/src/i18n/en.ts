@@ -309,9 +309,10 @@ export default {
     visibility: 'Visibility',
     with: 'Share with',
     stop: 'Stop sharing with',
-    note: 'Recipients can download the original files, which keep their metadata, including location.',
+    note: 'Only the owner of a photo can download its original. Others get files without metadata, such as the location.',
     canAdd: 'Can add photos',
-    canAddHint: 'They put their own photos into the album, and everyone who sees it sees them.',
+    membersCanAdd: 'Everyone who sees the album can add photos',
+    canAddHint: 'Those who can add put their own photos into the album, and everyone who sees it sees them. You can remove any photo from it.',
   },
   addToAlbum: {
     title: 'Add to album',

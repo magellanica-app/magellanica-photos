@@ -309,9 +309,10 @@ const de: typeof en = {
     visibility: 'Sichtbarkeit',
     with: 'Teilen mit',
     stop: 'Nicht mehr teilen mit',
-    note: 'Empfänger können die Originaldateien herunterladen, die ihre Metadaten behalten, auch den Aufnahmeort.',
+    note: 'Nur wer ein Foto besitzt, kann das Original herunterladen. Alle anderen erhalten Dateien ohne Metadaten wie den Aufnahmeort.',
     canAdd: 'Dürfen Fotos hinzufügen',
-    canAddHint: 'Sie legen eigene Fotos in das Album, und alle, die das Album sehen, sehen sie.',
+    membersCanAdd: 'Alle, die das Album sehen, dürfen Fotos hinzufügen',
+    canAddHint: 'Wer hinzufügen darf, legt eigene Fotos in das Album, und alle, die das Album sehen, sehen sie. Du kannst jedes Foto daraus entfernen.',
   },
   addToAlbum: {
     title: 'Zum Album hinzufügen',
