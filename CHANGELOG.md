@@ -4,6 +4,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-07
+
 - The viewer shows a photo or video in full screen, by a button or the F key.
 - A field with several chosen values, such as the filters or the people to share with, has a button that clears them all.
 - Sharing an album: everyone who sees it can be allowed to add photos, or chosen people in one field instead of a switch for each. The album's owner can now remove anyone's photo from the album, which stays in its owner's library. One migration runs on the first start. The note in the dialog no longer says that recipients can download originals, which only their owner can.
