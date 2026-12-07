@@ -37,7 +37,7 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 31 | [Faces only in chosen albums](#31-faces-only-in-chosen-albums) | Done; checked in backend tests, with a script on the development stack and by hand | |
 | 32 | [The viewer's star does not blink](#32-the-viewers-star-does-not-blink) | Planned | Everything |
 | 33 | [Albums others can add to](#33-albums-others-can-add-to) | Built; checked in backend tests, the browser test and on the development stack | A check by hand, with a phone over WebDAV |
-| 34 | [Videos without metadata, and a choice of download](#34-videos-without-metadata-and-a-choice-of-download) | Built; checked in backend tests and the browser test | A check by hand with a real iPhone video, on the development stack and on the public demo |
+| 34 | [Videos without metadata, and a choice of download](#34-videos-without-metadata-and-a-choice-of-download) | Done; checked in backend tests, the browser test and by hand | |
 | 35 | [Find by file name, and sort by date added](#35-find-by-file-name-and-sort-by-date-added) | Done | |
 
 ## 1. Administration page
@@ -970,7 +970,7 @@ Speed was measured on 2026-12-02 in the test containers on the Mac, with 100,000
 
 ## 34. Videos without metadata, and a choice of download
 
-**Status:** built on 2026-12-03; checked in backend tests and the browser test. A check by hand with a real iPhone video is left.
+**Status:** done; built on 2026-12-03 and checked in backend tests and the browser test. Checked by hand with a real iPhone video on 2026-12-07. On the public demo only the setting of the cache limits was checked.
 
 A public link plays the original of a video until its H.264 copy is ready (`getPublicVideo` in `internal/api/links.go`), and copies exist only with the transcoder and only for HEVC, VP9, AV1 and HDR. An iPhone video in H.264 never gets one. A video file keeps its container metadata: the place where it was shot (`com.apple.quicktime.location.ISO6709`, `©xyz`), the phone's make and model, the time. Section 13 accepted this; it was found again by a security review on 2026-12-03, as the public page promises no places and no camera details.
 
