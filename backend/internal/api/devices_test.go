@@ -453,9 +453,19 @@ func TestDeviceReads(t *testing.T) {
 		t.Errorf("photo = %+v", got)
 	}
 
-	// Face groups stay with the session: a token cannot narrow a list to a person.
-	wantStatus(t, annaPhone.get("/api/v1/photos?person=1"), http.StatusForbidden)
-	wantStatus(t, annaPhone.get("/api/v1/photos/months?tz=UTC&person=1"), http.StatusForbidden)
+	// The phone reads its owner's people, searches and marks favorites as the browser does; only
+	// the browser changes people. Search answers 503 here, as the tests run no ML service.
+	wantStatus(t, annaPhone.get("/api/v1/photos?person=1"), http.StatusOK)
+	wantStatus(t, annaPhone.get("/api/v1/photos/months?tz=UTC&person=1"), http.StatusOK)
+	wantStatus(t, annaPhone.get("/api/v1/people"), http.StatusOK)
+	wantStatus(t, annaPhone.get("/api/v1/people/faces/1/thumbnail"), http.StatusNotFound)
+	wantStatus(t, annaPhone.get("/api/v1/search/status"), http.StatusOK)
+	wantStatus(t, annaPhone.get("/api/v1/search?q=landscape"), http.StatusServiceUnavailable)
+	wantStatus(t, annaPhone.json(http.MethodPost, "/api/v1/photos/favorites", map[string]any{"ids": []int64{photo}, "favorite": true}), http.StatusNoContent)
+	wantIDs(t, listed(annaPhone, "/api/v1/photos?favorites=true"), photo)
+	if got := decode[photoJSON](t, annaPhone.get(path)); got.Favorite == nil || !*got.Favorite {
+		t.Errorf("favorite after the phone marked it = %v", got.Favorite)
+	}
 
 	// Another user's phone sees nothing of it until it is shared, and then only as boris would.
 	wantIDs(t, listed(borisPhone, "/api/v1/photos"))
@@ -486,6 +496,8 @@ func TestDeviceReads(t *testing.T) {
 		{http.MethodGet, "/api/v1/photos/events"},
 		{http.MethodGet, "/api/v1/albums/" + itoa(album) + "/sharing"},
 		{http.MethodPost, "/api/v1/photos/trash"},
+		{http.MethodPost, "/api/v1/people"},
+		{http.MethodGet, "/api/v1/people/scope"},
 	} {
 		wantStatus(t, annaPhone.do(c.method, c.path, []byte("{}"), "application/json"), http.StatusUnauthorized)
 	}

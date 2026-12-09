@@ -315,12 +315,8 @@ func (s *server) timelineFilter(w http.ResponseWriter, r *http.Request) (store.L
 		return params, false
 	}
 	if text := query.Get("person"); text != "" {
-		// Face groups are private, so they are read only with a session: a
-		// device token reads the library, not the people in it.
-		if strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
-			writeError(w, http.StatusForbidden, "people cannot be listed with a device token")
-			return params, false
-		}
+		// A paired phone reads its owner's people as the browser does; only the
+		// browser changes them.
 		if params.WithShared || query.Get("album") != "" {
 			writeError(w, http.StatusBadRequest, "a person cannot be listed with an album or shared photos")
 			return params, false
