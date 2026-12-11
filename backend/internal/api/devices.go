@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/magellanica-app/magellanica-photos/backend/internal/auth"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/ingest"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 )
 
@@ -318,6 +319,10 @@ func (s *server) checkPhotos(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"results": out})
 }
 
+func validFileName(name string) bool {
+	return name != "" && utf8.RuneCountInString(name) <= maxFileNameLen && !strings.ContainsFunc(name, unicode.IsControl)
+}
+
 // receiveFile takes a file as the whole request body, which a background session on a phone can
 // send straight from disk, with no multipart envelope around it. It works as a WebDAV upload
 // does: a photo the owner deleted stays deleted.
@@ -332,7 +337,7 @@ func (s *server) receiveFile(w http.ResponseWriter, r *http.Request) {
 		defer s.recordActivity(r, rec, &event)
 	}
 	name := strings.TrimSpace(r.URL.Query().Get("name"))
-	if name == "" || utf8.RuneCountInString(name) > maxFileNameLen || strings.ContainsFunc(name, unicode.IsControl) {
+	if !validFileName(name) {
 		writeError(w, http.StatusBadRequest, "name is the file name, 1 to 255 characters")
 		return
 	}
@@ -357,6 +362,11 @@ func (s *server) receiveFile(w http.ResponseWriter, r *http.Request) {
 		uploadError(w, r, err)
 		return
 	}
+	s.answerReceived(w, r, res, albumID, &event)
+}
+
+// answerReceived tells a phone what became of a file it sent, and adds the photo to the album.
+func (s *server) answerReceived(w http.ResponseWriter, r *http.Request, res ingest.Result, albumID int64, event *store.RecordActivityParams) {
 	if res.InTrash || res.Purged {
 		state := "trashed"
 		if res.Purged {
@@ -372,7 +382,7 @@ func (s *server) receiveFile(w http.ResponseWriter, r *http.Request) {
 	}
 	event.MediaID = &res.Photo.ID
 	if albumID != 0 {
-		err := s.Queries.AddPhotosToAlbum(r.Context(), store.AddPhotosToAlbumParams{AlbumID: albumID, UserID: user.ID, Ids: []int64{res.Photo.ID}})
+		err := s.Queries.AddPhotosToAlbum(r.Context(), store.AddPhotosToAlbumParams{AlbumID: albumID, UserID: currentUser(r).ID, Ids: []int64{res.Photo.ID}})
 		if err != nil {
 			internalError(w, r, err)
 			return

@@ -263,6 +263,7 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 	warmSwitch, _ := parser.(api.WarmSwitch)
 	handler := api.NewHandler(api.Deps{
 		ActivityLog:              cfg.ActivityLog,
+		ResumableUploads:         cfg.ResumableUploads,
 		ActivityMaintenanceToken: cfg.ActivityMaintenanceToken,
 		DB:                       pool,
 		Pool:                     pool,

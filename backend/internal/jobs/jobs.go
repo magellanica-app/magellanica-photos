@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -763,7 +764,49 @@ func (w *cleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) err
 		return fmt.Errorf("delete expired sessions: %w", err)
 	}
 	before := time.Now().Add(-tempFileMaxAge)
-	return errors.Join(removeOldFiles(w.layout.TempDir(), before), removeOldFiles(w.layout.ScratchDir(), before))
+	return errors.Join(removeOldFiles(w.layout.TempDir(), before), removeOldFiles(w.layout.ScratchDir(), before),
+		removeAbandonedUploads(w.layout.UploadsDir(), time.Now().Add(-uploadMaxIdle)))
+}
+
+// uploadMaxIdle is how long a phone's unfinished upload is kept after its last piece. A phone can
+// be away from the home network for days, and starting a large video over costs it more than the
+// space costs the server.
+const uploadMaxIdle = 14 * 24 * time.Hour
+
+// removeAbandonedUploads removes the uploads of dir with nothing written since before. An upload is
+// the file named by its id, which each piece appends to, and the .info file describing it.
+func removeAbandonedUploads(dir string, before time.Time) error {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("list uploads: %w", err)
+	}
+	latest := map[string]time.Time{}
+	files := map[string][]string{}
+	for _, entry := range entries {
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		id := strings.TrimSuffix(entry.Name(), ".info")
+		files[id] = append(files[id], entry.Name())
+		if info.ModTime().After(latest[id]) {
+			latest[id] = info.ModTime()
+		}
+	}
+	for id, names := range files {
+		if latest[id].After(before) {
+			continue
+		}
+		for _, name := range names {
+			if err := os.Remove(filepath.Join(dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return fmt.Errorf("remove an abandoned upload: %w", err)
+			}
+		}
+	}
+	return nil
 }
 
 func removeOldFiles(dir string, before time.Time) error {

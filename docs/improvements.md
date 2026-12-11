@@ -39,6 +39,7 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 33 | [Albums others can add to](#33-albums-others-can-add-to) | Built; checked in backend tests, the browser test and on the development stack | A check by hand, with a phone over WebDAV |
 | 34 | [Videos without metadata, and a choice of download](#34-videos-without-metadata-and-a-choice-of-download) | Done; checked in backend tests, the browser test and by hand | |
 | 35 | [Find by file name, and sort by date added](#35-find-by-file-name-and-sort-by-date-added) | Done | |
+| 36 | [Resumable uploads](#36-resumable-uploads) | Server built; checked on the development stack | The apps, S3 multipart in them |
 
 ## 1. Administration page
 
@@ -1010,3 +1011,25 @@ After a large import the new files are hard to find, as the timeline sorts by ca
 - **File name.** A field among the filters, matching a part of the name without regard to case, with `%`, `_` and `\` taken literally, as camera names are full of underscores. A hidden file of a pair, such as the RAW under its JPEG, finds the item it is under. The month, type, camera and lens counts follow the filter. The field waits for a pause in typing.
 - **Not now.** A trigram index (`pg_trgm`): a scan is taken to be fast enough for a home library, to be measured on a large one.
 - **Checks.** Backend tests for the escaping, the case, the order across pages and the counts; a step in the browser test.
+
+## 36. Resumable uploads
+
+**Status:** the server is built and checked on the development stack on 2026-12-11; the apps are next.
+
+A paired phone sends a file in one `PUT /api/v1/device/files`, so a broken connection starts it again from the beginning, a video over about 100 MB cannot pass Cloudflare, and a long upload does not fit the time Android gives a background worker.
+
+Decided on 2026-12-11:
+- **The protocol is [tus 1.0](https://tus.io/protocols/resumable-upload)**, served by [tusd](https://github.com/tus/tusd) (MIT) inside the application. It is a standard, and tusd handles offsets, locking and half-received chunks; an own protocol would have had to.
+- **WebDAV stays whole-file.** Resumable uploads to S3 buckets (multipart) are the apps' own work and need nothing here.
+
+- **In the apps, files under 20 MB keep the single `PUT`.** A larger one is sent in one `PATCH` at home and in chunks of at most 50 MB away from home, so that Cloudflare accepts them.
+- **`RESUMABLE_UPLOADS=false` turns the routes off**, as on the public demo, where Cloudflare's limit on a request is what keeps large files out.
+
+### Plan
+
+1. **Transfer only.** `POST /api/v1/device/uploads` and `HEAD`, `PATCH`, `DELETE /api/v1/device/uploads/{id}`, authenticated as `PUT /device/files` is. tusd's `filestore` under `library/tmp/uploads`, on the originals' file system, with a lock in memory (one process). Download, concatenation, deferred length and tusd's CORS are off; the largest size is that of an upload now.
+2. **Owner.** The server writes the user's id into the upload's metadata, over anything the client sent, and answers 404 to another user for every method.
+3. **Finish** is a call of its own, `POST /api/v1/device/uploads/{id}/finish` with the name, the SHA-256 and the album: the file is checked against the hash and added as `PUT /device/files` adds it, with the same answer, and the upload is removed. It can be repeated after a failure; after a lost answer it says 404 and the phone asks `/photos/check`. tusd's own hook is not used: it runs once, inside the last `PATCH`, and a client that left during it could not run it again.
+4. **Limits.** A user has at most 20 unfinished uploads of 20 GB together. The daily cleanup removes those not written for 14 days.
+5. **Older servers** answer 404 to the creation, and the phone falls back to the single `PUT`.
+6. OpenAPI, `deployment.md`, `CHANGELOG.md`; backend tests, including a `PATCH` cut halfway and another user's token.

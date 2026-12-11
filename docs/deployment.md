@@ -36,6 +36,7 @@ Edit `deploy/.env`:
 | `ML_URL` | empty | The ML service, for example `http://mac.local:8090`. See [Search and people](#search-and-people) |
 | `ML_TOKEN` | empty | Token the application sends to the ML service. People need it |
 | `MAX_MEGAPIXELS` | `250` | The largest picture that is decoded, from 1 to 1000. A larger one is kept and marked as failed. Lower it where memory is short |
+| `RESUMABLE_UPLOADS` | on | `false` turns off [uploads in pieces](#uploads-in-pieces) |
 | `CLIENT_IP_HEADER` | empty | Header in which a trusted proxy gives the client's address. See [Wrong passwords](#wrong-passwords) |
 | `HTTP_PORT` | `80` | HTTP port on the host |
 | `HTTPS_PORT` | `443` | HTTPS port on the host |
@@ -304,6 +305,10 @@ openssl rand -base64 32
 Each user turns it on in the profile: scan the picture or type the key into the app, enter a code to confirm, and save the ten recovery codes, which are shown once. A recovery code signs in once when the app is lost. Turning it off asks for the password and a code. If both the app and the codes are lost, an administrator resets it on the users page, and the user signs in with the password alone and sets it up again.
 
 It applies to the password form only. A sign-in through a provider is not asked for a code, as the provider answers for the second factor, and WebDAV app passwords are random and can be revoked per device. After 5 wrong codes for one user the code step waits 30 seconds, then longer, as the password form does. The wait is kept in memory, so a restart clears it. An authenticator code works once, and the code of the time step that turned it on is spent, so wait for the next code when signing in right after.
+
+## Uploads in pieces
+
+A phone can send a large file in several requests and go on after a broken connection (the [tus protocol](https://tus.io), under `/api/v1/device/uploads`). Until the file is complete it waits in `LIBRARY_DIR/tmp/uploads`; a daily job removes what had nothing sent to it for 14 days, and one user can have at most 20 unfinished uploads of 20 GB together. Where a limit on the size of a request is what keeps large files out, as on a public demo behind Cloudflare, set `RESUMABLE_UPLOADS=false`. A reverse proxy in front of the application has to pass the `PATCH` and `HEAD` methods and the `Upload-` and `Tus-` headers.
 
 ## Backups
 

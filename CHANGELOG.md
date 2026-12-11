@@ -8,6 +8,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 - With the interface in English, a browser that prefers another language gets dates with the day first rather than American ones.
 - The timeline's toolbar is one row: tags, types, cameras, lenses and dates are in a panel behind a "Filters" button, with shortcuts for this and last year, and the order is a menu. A range of dates shows as one chip.
 - A paired phone can search by description, see its owner's people and their photos, and mark favorites.
+- A paired phone can send a large file in pieces with the [tus protocol](https://tus.io) and go on after a broken connection. Unfinished uploads are kept in `library/tmp/uploads` for 14 days after their last piece.
 ## 0.6.0 - 2026-12-07
 
 - The viewer shows a photo or video in full screen, by a button or the F key.

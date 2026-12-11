@@ -4,6 +4,7 @@ package ingest
 
 import (
 	"bufio"
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/sha256"
@@ -101,6 +102,56 @@ func (s *Service) Ingest(ctx context.Context, ownerID int64, r io.Reader, name s
 // sends its camera roll again gives no sign that the owner wants them back.
 func (s *Service) Receive(ctx context.Context, ownerID int64, r io.Reader, name string) (Result, error) {
 	return s.ingest(ctx, ownerID, r, name, PriorityBulk, true, true)
+}
+
+// ErrChecksum tells that a received file is not the one its sender described.
+var ErrChecksum = errors.New("the file does not match its checksum")
+
+// ReceiveFile adds a file already written to the library's temporary folder, as Receive adds a
+// stream, once it matches the SHA-256 its sender gave. The file is moved when it is stored and
+// stays otherwise, for the caller to remove.
+func (s *Service) ReceiveFile(ctx context.Context, ownerID int64, path, name string, want []byte) (Result, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return Result{}, fmt.Errorf("open upload: %w", err)
+	}
+	defer file.Close()
+
+	hash := sha256.New()
+	size, err := io.Copy(hash, file)
+	if err != nil {
+		return Result{}, fmt.Errorf("read upload: %w", err)
+	}
+	sum := hash.Sum(nil)
+	if !bytes.Equal(sum, want) {
+		return Result{}, ErrChecksum
+	}
+	head := make([]byte, 512)
+	n, err := file.ReadAt(head, 0)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return Result{}, fmt.Errorf("read upload: %w", err)
+	}
+	mime, ok := detectNamedMIME(head[:n], name)
+	if !ok {
+		return Result{}, ErrUnsupported
+	}
+	if size > s.limit(mime) {
+		return Result{}, ErrTooLarge
+	}
+	// The bytes arrived over several requests, none of which waited for the disk.
+	if err := file.Sync(); err != nil {
+		return Result{}, fmt.Errorf("flush upload: %w", err)
+	}
+
+	result, err := s.store(ctx, path, store.InsertPhotoParams{
+		OwnerID:      ownerID,
+		Sha256:       sum,
+		Mime:         mime,
+		Size:         size,
+		OriginalName: cleanName(name),
+	}, PriorityBulk, true)
+	result.MIME, result.Size = mime, size
+	return result, err
 }
 
 // ImportStream adds a file a scan reads from an archive with no random access,

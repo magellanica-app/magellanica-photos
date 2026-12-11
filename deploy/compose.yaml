@@ -57,6 +57,7 @@ services:
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
       # The largest picture that is decoded, in megapixels; 250 when empty.
       MAX_MEGAPIXELS: ${MAX_MEGAPIXELS:-}
+      RESUMABLE_UPLOADS: ${RESUMABLE_UPLOADS:-}
       # Sign-in through providers, off while these are empty. See docs/deployment.md.
       PUBLIC_URL: ${PUBLIC_URL:-}
       SESSION_SECRET: ${SESSION_SECRET:-}

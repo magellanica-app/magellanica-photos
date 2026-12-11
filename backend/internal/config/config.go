@@ -13,7 +13,9 @@ import (
 
 // Config holds the application settings.
 type Config struct {
-	ActivityLog              bool
+	ActivityLog bool
+	// ResumableUploads lets a phone send a file in pieces.
+	ResumableUploads         bool
 	ActivityMaintenanceToken string
 	HTTPAddr                 string
 	DatabaseURL              string
@@ -80,6 +82,7 @@ const maxOIDCProviders = 9
 func Load() (Config, error) {
 	cfg := Config{
 		ActivityLog:              os.Getenv("ACTIVITY_LOG") == "true",
+		ResumableUploads:         os.Getenv("RESUMABLE_UPLOADS") != "false",
 		ActivityMaintenanceToken: os.Getenv("ACTIVITY_MAINTENANCE_TOKEN"),
 		HTTPAddr:                 getenv("HTTP_ADDR", ":8080"),
 		DatabaseURL:              os.Getenv("DATABASE_URL"),

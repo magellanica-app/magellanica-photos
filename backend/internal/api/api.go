@@ -38,7 +38,9 @@ type Pinger interface {
 
 // Deps are the handler's dependencies.
 type Deps struct {
-	ActivityLog              bool
+	ActivityLog bool
+	// ResumableUploads serves the routes a phone sends a file to in pieces.
+	ResumableUploads         bool
 	ActivityMaintenanceToken string
 	DB                       Pinger
 	// Pool reads the job queue, which the generated queries do not cover.
@@ -89,6 +91,8 @@ type server struct {
 	pairTries *auth.Limiter
 	linkKey   []byte
 	oidc      []*oidcProvider
+	// The files phones send in pieces.
+	uploads *uploads
 }
 
 // NewHandler returns the application handler.
@@ -164,6 +168,9 @@ func NewHandler(deps Deps) http.Handler {
 	mux.HandleFunc("POST /api/v1/photos", s.authenticated(s.uploadPhoto))
 	mux.HandleFunc("POST /api/v1/photos/check", s.deviceOrSession(s.checkPhotos))
 	mux.HandleFunc("PUT /api/v1/device/files", s.deviceOrSession(s.receiveFile))
+	if s.ResumableUploads {
+		s.routeUploads(mux)
+	}
 	mux.HandleFunc("GET /api/v1/photos/events", s.authenticated(s.photoEvents))
 	mux.HandleFunc("GET /api/v1/photos/months", s.deviceOrSession(s.countPhotoMonths))
 	mux.HandleFunc("GET /api/v1/photos/memories", s.authenticated(s.listMemories))

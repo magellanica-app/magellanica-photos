@@ -52,6 +52,11 @@ func (l Layout) TempDir() string {
 	return filepath.Join(l.Library, "tmp")
 }
 
+// UploadsDir holds the files phones send in pieces until each is complete.
+func (l Layout) UploadsDir() string {
+	return filepath.Join(l.TempDir(), "uploads")
+}
+
 // ScratchDir is for the temporary files of libraries, such as a large image libvips
 // cannot read in one pass. It is on the cache's disk, as /tmp is in memory where the
 // container's file system is read-only.

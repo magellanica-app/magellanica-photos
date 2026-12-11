@@ -659,6 +659,144 @@ paths:
           $ref: "#/components/responses/Error"
         "415":
           $ref: "#/components/responses/Error"
+  /device/uploads:
+    post:
+      operationId: createUpload
+      summary: Start a resumable upload
+      description: >-
+        The creation request of the [tus 1.0](https://tus.io/protocols/resumable-upload) protocol.
+        `Upload-Length` is required. The answer's `Location` names the upload; behind a proxy its
+        scheme and host may be wrong, so a client keeps only the last segment. A user has at most
+        20 unfinished uploads of 20 GB together, and one with nothing sent for 14 days is removed.
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - $ref: "#/components/parameters/TusResumable"
+        - name: Upload-Length
+          in: header
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "201":
+          description: Created
+          headers:
+            Location:
+              schema:
+                type: string
+        "413":
+          description: The file is over the limit of an upload
+        "429":
+          description: Too many unfinished uploads
+  /device/uploads/{upload}:
+    parameters:
+      - $ref: "#/components/parameters/Upload"
+      - $ref: "#/components/parameters/TusResumable"
+    head:
+      operationId: getUploadOffset
+      summary: How much of an upload has arrived
+      security:
+        - session: []
+        - device: []
+      responses:
+        "200":
+          description: "`Upload-Offset` and `Upload-Length`"
+        "404":
+          description: No such upload of the caller; start again
+    patch:
+      operationId: appendUpload
+      summary: Send the next bytes of an upload
+      description: >-
+        From `Upload-Offset`, any number of bytes up to the end. What arrives of a request that
+        breaks off is kept.
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: Upload-Offset
+          in: header
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/offset+octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "204":
+          description: Taken; `Upload-Offset` is the new offset
+        "404":
+          description: No such upload of the caller
+        "409":
+          description: The offset is not where the upload ends
+    delete:
+      operationId: deleteUpload
+      summary: Give up an upload
+      security:
+        - session: []
+        - device: []
+      responses:
+        "204":
+          description: Removed
+        "404":
+          description: No such upload of the caller
+  /device/uploads/{upload}/finish:
+    parameters:
+      - $ref: "#/components/parameters/Upload"
+    post:
+      operationId: finishUpload
+      summary: Add a completely sent file to the library
+      description: >-
+        Answers as `PUT /device/files` does and removes the upload. May be repeated after a server
+        error; once answered, the upload is gone and `/photos/check` tells what became of the file.
+      security:
+        - session: []
+        - device: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, sha256]
+              properties:
+                name:
+                  type: string
+                  description: The file's name
+                sha256:
+                  type: string
+                  description: Of the whole file, in hexadecimal
+                album:
+                  type: integer
+                  format: int64
+                  nullable: true
+      responses:
+        "201":
+          description: The file was added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceUpload"
+        "200":
+          description: The library had the file, or the owner had deleted it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceUpload"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          description: Not all of the file has arrived, or it does not match `sha256` and was removed
+        "413":
+          $ref: "#/components/responses/Error"
+        "415":
+          $ref: "#/components/responses/Error"
   /me/webdav-folders:
     get:
       operationId: listWebDAVFolders
@@ -3109,6 +3247,19 @@ components:
         operations that list it, and never on the account, sharing, trash or
         administration.
   parameters:
+    Upload:
+      name: upload
+      in: path
+      required: true
+      schema:
+        type: string
+    TusResumable:
+      name: Tus-Resumable
+      in: header
+      required: true
+      schema:
+        type: string
+        enum: ["1.0.0"]
     Token:
       name: token
       in: path

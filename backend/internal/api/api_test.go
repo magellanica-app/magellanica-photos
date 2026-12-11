@@ -98,14 +98,15 @@ func setupWith(t *testing.T, change func(*Deps)) *env {
 	importDir := t.TempDir()
 	ingester := &ingest.Service{Pool: pool, Jobs: client, Layout: layout}
 	deps := Deps{
-		DB:      pool,
-		Pool:    pool,
-		Queries: queries,
-		Ingest:  ingester,
-		Scan:    &scan.Service{Ingest: ingester, Dir: importDir},
-		Layout:  layout,
-		Parser:  &parse.Local{},
-		Static:  http.NotFoundHandler(),
+		ResumableUploads: true,
+		DB:               pool,
+		Pool:             pool,
+		Queries:          queries,
+		Ingest:           ingester,
+		Scan:             &scan.Service{Ingest: ingester, Dir: importDir},
+		Layout:           layout,
+		Parser:           &parse.Local{},
+		Static:           http.NotFoundHandler(),
 	}
 	if change != nil {
 		change(&deps)
