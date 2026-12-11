@@ -32,14 +32,14 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 26 | [People](#26-people) | Built; grouping fixed and calibrated on one instance; pages redone on 2026-12-02 | Check the limit of 0.50 on an instance with more people; a check of the new pages by hand |
 | 27 | [Manual rotation](#27-manual-rotation) | Built; checked in tests and the browser test | A check on a photo on its side with faces, on the NAS |
 | 28 | [Comparing photos](#28-comparing-photos) | Built; checked by hand on 2026-12-02 | A step in the browser test |
-| 29 | [Device tokens and QR pairing for API clients](#29-device-tokens-and-qr-pairing-for-api-clients) | Built; checked with the API, a simulator client and the web dialog in Chrome | Resumable uploads; a check with a real phone |
+| 29 | [Device tokens and QR pairing for API clients](#29-device-tokens-and-qr-pairing-for-api-clients) | Built; checked with the API, a simulator client and the web dialog in Chrome | A check with a real phone; resumable uploads are 36 |
 | 30 | [Shared content without a page of its own](#30-shared-content-without-a-page-of-its-own) | Done; checked in backend tests, the browser test, on the development stack and by hand | |
 | 31 | [Faces only in chosen albums](#31-faces-only-in-chosen-albums) | Done; checked in backend tests, with a script on the development stack and by hand | |
 | 32 | [The viewer's star does not blink](#32-the-viewers-star-does-not-blink) | Planned | Everything |
 | 33 | [Albums others can add to](#33-albums-others-can-add-to) | Built; checked in backend tests, the browser test and on the development stack | A check by hand, with a phone over WebDAV |
 | 34 | [Videos without metadata, and a choice of download](#34-videos-without-metadata-and-a-choice-of-download) | Done; checked in backend tests, the browser test and by hand | |
 | 35 | [Find by file name, and sort by date added](#35-find-by-file-name-and-sort-by-date-added) | Done | |
-| 36 | [Resumable uploads](#36-resumable-uploads) | Server built; checked on the development stack | The apps, S3 multipart in them |
+| 36 | [Resumable uploads](#36-resumable-uploads) | Built, in the server and the apps; checked on the development stack with a simulator and an emulator | S3 multipart in the apps; a check with real phones away from home |
 
 ## 1. Administration page
 
@@ -1014,7 +1014,7 @@ After a large import the new files are hard to find, as the timeline sorts by ca
 
 ## 36. Resumable uploads
 
-**Status:** the server is built and checked on the development stack on 2026-12-11; the apps are next.
+**Status:** built on 2026-12-11 in the server and both apps, and checked on the development stack with an iOS simulator and an Android emulator through a connection that was cut.
 
 A paired phone sends a file in one `PUT /api/v1/device/files`, so a broken connection starts it again from the beginning, a video over about 100 MB cannot pass Cloudflare, and a long upload does not fit the time Android gives a background worker.
 
