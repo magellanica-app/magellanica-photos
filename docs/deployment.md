@@ -99,7 +99,7 @@ The application can serve HTTPS itself, next to HTTP, so that a paired phone nee
 
 Keep `TLS_DIR` as you keep the data: a new certificate has a new fingerprint, and every phone that trusted the old one asks again. Changed certificate files are loaded without a restart. `CLIENT_IP_HEADER` is ignored on this listener, which clients reach directly.
 
-To pair a phone, open the web interface over this address. The QR code then carries the certificate's fingerprint, for apps that read it. Behind a proxy it carries none. Browsers warn about a self-signed certificate.
+To pair a phone, open the web interface over this address. The QR code then carries the certificate's fingerprint, for apps that read it. Behind a proxy it carries none; point a proxy at the HTTP listener (`HTTP_ADDR`), not at this one, or the code would name a certificate the phone never sees. Browsers warn about a self-signed certificate.
 
 ## Operations
 
