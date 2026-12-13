@@ -472,23 +472,54 @@ func TestDeviceReads(t *testing.T) {
 		t.Errorf("favorite after the phone marked it = %v", got.Favorite)
 	}
 
-	// Another user's phone sees nothing of it until it is shared, and then only as boris would.
-	wantIDs(t, listed(borisPhone, "/api/v1/photos"))
-	wantIDs(t, listed(borisPhone, "/api/v1/photos/shared"))
-	for _, suffix := range []string{"", "/previews/grid", "/original"} {
-		wantStatus(t, borisPhone.get(path+suffix), http.StatusNotFound)
-	}
+	// Another user's phone sees nothing of it, shared or not; his browser does.
 	sharePhoto(t, anna, photo, map[string]any{"add": []int64{boris.ID}})
-	wantIDs(t, listed(borisPhone, "/api/v1/photos/shared"), photo)
-	for _, suffix := range []string{"", "/previews/grid"} {
-		wantStatus(t, borisPhone.get(path+suffix), http.StatusOK)
-	}
-	wantStatus(t, borisPhone.get(path+"/original"), http.StatusForbidden)
 	album := anna.newAlbum(t, "Trip", photo)
-	wantStatus(t, borisPhone.get("/api/v1/albums/"+itoa(album)), http.StatusNotFound)
 	shareAlbum(t, anna, album, map[string]any{"add": []int64{boris.ID}})
-	wantStatus(t, borisPhone.get("/api/v1/albums/"+itoa(album)), http.StatusOK)
-	wantStatus(t, annaPhone.get("/api/v1/albums/"+itoa(album)), http.StatusOK)
+	wantIDs(t, borisBrowser.photoIDs("/api/v1/photos/shared"), photo)
+	wantIDs(t, listed(borisPhone, "/api/v1/photos?withShared=true"))
+	wantIDs(t, listed(borisPhone, "/api/v1/photos?withShared=true&sort=added"))
+	wantIDs(t, listed(borisPhone, "/api/v1/photos/shared"))
+	for _, list := range []string{"/api/v1/albums", "/api/v1/albums/shared",
+		"/api/v1/photos/months?tz=UTC&withShared=true", "/api/v1/photos/shared/months?tz=UTC"} {
+		res := borisPhone.get(list)
+		wantStatus(t, res, http.StatusOK)
+		if got := decode[[]any](t, res); len(got) != 0 {
+			t.Errorf("%s: %v", list, got)
+		}
+	}
+	for _, suffix := range []string{"", "/previews/grid", "/original", "/download?variant=preview"} {
+		wantStatus(t, borisPhone.get(path+suffix), http.StatusNotFound)
+		want := http.StatusOK
+		if suffix == "/original" {
+			want = http.StatusForbidden
+		}
+		wantStatus(t, borisBrowser.get(path+suffix), want)
+	}
+	wantStatus(t, borisPhone.get("/api/v1/albums/"+itoa(album)), http.StatusNotFound)
+	wantStatus(t, borisPhone.get("/api/v1/photos?album="+itoa(album)), http.StatusNotFound)
+	wantStatus(t, borisBrowser.get("/api/v1/albums/"+itoa(album)), http.StatusOK)
+
+	// What another user added to the owner's album stays out of the phone's view of it,
+	// and an administrator's phone reads no more than any other.
+	wantStatus(t, anna.json(http.MethodPost, "/api/v1/albums/"+itoa(album)+"/sharing",
+		map[string]any{"allowAdding": []int64{boris.ID}}), http.StatusNoContent)
+	his := borisBrowser.addPhoto("rotated.jpg")
+	markReady(t, e, his)
+	wantStatus(t, borisBrowser.json(http.MethodPost, "/api/v1/albums/"+itoa(album)+"/photos", ids(his)), http.StatusNoContent)
+	wantIDs(t, listed(annaPhone, "/api/v1/photos?album="+itoa(album)), photo)
+	got := decode[albumJSON](t, annaPhone.get("/api/v1/albums/"+itoa(album)))
+	if got.PhotoCount != 1 || got.CoverPhotoID == nil || *got.CoverPhotoID != photo {
+		t.Errorf("the album on the phone = %+v", got)
+	}
+	if web := decode[albumJSON](t, anna.get("/api/v1/albums/"+itoa(album))); web.PhotoCount != 2 {
+		t.Errorf("the album in the browser holds %d photos", web.PhotoCount)
+	}
+	wantStatus(t, annaPhone.get("/api/v1/photos/"+itoa(his)+"/previews/grid"), http.StatusNotFound)
+	if _, err := e.pool.Exec(context.Background(), "UPDATE users SET role = 'admin' WHERE id = $1", boris.ID); err != nil {
+		t.Fatal(err)
+	}
+	wantStatus(t, borisPhone.get(path+"/previews/grid"), http.StatusNotFound)
 
 	// A phone cannot change what it reads: the routes beside the reads stay cookie-only.
 	for _, c := range []struct{ method, path string }{

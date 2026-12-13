@@ -64,6 +64,7 @@ WHERE e.model = @model
   AND p.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
   AND photo_visible_to(p, @viewer_id::bigint, false)
+  AND (NOT @own_only::boolean OR p.owner_id = @viewer_id::bigint)
   AND (sqlc.narg(max_distance)::float8 IS NULL
        OR e.embedding <=> CAST(@query::text AS halfvec) <= sqlc.narg(max_distance)::float8)
 ORDER BY e.embedding <=> CAST(@query::text AS halfvec), p.id

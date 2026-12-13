@@ -215,16 +215,18 @@ WHERE e.model = $2
   AND p.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
   AND photo_visible_to(p, $3::bigint, false)
-  AND ($4::float8 IS NULL
-       OR e.embedding <=> CAST($1::text AS halfvec) <= $4::float8)
+  AND (NOT $4::boolean OR p.owner_id = $3::bigint)
+  AND ($5::float8 IS NULL
+       OR e.embedding <=> CAST($1::text AS halfvec) <= $5::float8)
 ORDER BY e.embedding <=> CAST($1::text AS halfvec), p.id
-LIMIT $5
+LIMIT $6
 `
 
 type SearchPhotosByVectorParams struct {
 	Query       string
 	Model       string
 	ViewerID    int64
+	OwnOnly     bool
 	MaxDistance *float64
 	MaxRows     int32
 }
@@ -242,6 +244,7 @@ func (q *Queries) SearchPhotosByVector(ctx context.Context, arg SearchPhotosByVe
 		arg.Query,
 		arg.Model,
 		arg.ViewerID,
+		arg.OwnOnly,
 		arg.MaxDistance,
 		arg.MaxRows,
 	)

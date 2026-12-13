@@ -40,6 +40,7 @@ WHERE (p.owner_id = @owner_id
            AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint)))
        -- An album is listed by its photos, whoever they belong to.
        OR sqlc.narg(album_id)::bigint IS NOT NULL)
+  AND (NOT @own_only::boolean OR p.owner_id = @owner_id)
   AND p.deleted_at IS NULL
   -- A photo not processed yet has no date or size to place it by.
   AND p.status <> 'pending'
@@ -99,6 +100,7 @@ WHERE (p.owner_id = @owner_id
            AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint)))
        -- An album is listed by its photos, whoever they belong to.
        OR sqlc.narg(album_id)::bigint IS NOT NULL)
+  AND (NOT @own_only::boolean OR p.owner_id = @owner_id)
   AND p.deleted_at IS NULL
   -- A photo not processed yet has no date or size to place it by.
   AND p.status <> 'pending'
@@ -159,6 +161,7 @@ WHERE (p.owner_id = @owner_id
            AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint)))
        -- An album is listed by its photos, whoever they belong to.
        OR sqlc.narg(album_id)::bigint IS NOT NULL)
+  AND (NOT @own_only::boolean OR p.owner_id = @owner_id)
   AND p.deleted_at IS NULL
   -- A photo not processed yet has no date or size to place it by.
   AND p.status <> 'pending'
@@ -219,6 +222,7 @@ WHERE (p.owner_id = @owner_id
            AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint)))
        -- An album is listed by its photos, whoever they belong to.
        OR sqlc.narg(album_id)::bigint IS NOT NULL)
+  AND (NOT @own_only::boolean OR p.owner_id = @owner_id)
   AND p.deleted_at IS NULL
   -- A photo not processed yet has no date or size to place it by.
   AND p.status <> 'pending'
@@ -267,6 +271,7 @@ WHERE (p.owner_id = @owner_id
            AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint)))
        -- An album is listed by its photos, whoever they belong to.
        OR sqlc.narg(album_id)::bigint IS NOT NULL)
+  AND (NOT @own_only::boolean OR p.owner_id = @owner_id)
   AND p.deleted_at IS NULL
   -- A photo not processed yet has no date or size to place it by.
   AND p.status <> 'pending'
@@ -316,6 +321,7 @@ WHERE (p.owner_id = @owner_id
            AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint)))
        -- An album is listed by its photos, whoever they belong to.
        OR sqlc.narg(album_id)::bigint IS NOT NULL)
+  AND (NOT @own_only::boolean OR p.owner_id = @owner_id)
   AND p.deleted_at IS NULL
   -- A photo not processed yet has no date or size to place it by.
   AND p.status <> 'pending'

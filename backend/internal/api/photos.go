@@ -204,6 +204,7 @@ func (s *server) countPhotoMonths(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := s.Queries.CountTimelineMonths(r.Context(), store.CountTimelineMonthsParams{
+		OwnOnly:     filter.OwnOnly,
 		Tz:          tz,
 		OwnerID:     filter.OwnerID,
 		WithShared:  filter.WithShared,
@@ -357,6 +358,10 @@ func (s *server) timelineFilter(w http.ResponseWriter, r *http.Request) (store.L
 		}
 		params.OwnerID = album.OwnerID
 		params.AlbumID = &id
+	}
+	// Ignored rather than refused, so that a phone that asks for shared photos keeps working.
+	if fromDevice(r) {
+		params.WithShared, params.OwnOnly = false, true
 	}
 	return params, true
 }
@@ -812,6 +817,10 @@ func (s *server) visiblePhoto(w http.ResponseWriter, r *http.Request) (store.Pho
 	}
 	if err != nil {
 		internalError(w, r, err)
+		return store.Photo{}, false
+	}
+	if fromDevice(r) && photo.OwnerID != user.ID {
+		writeError(w, http.StatusNotFound, "not found")
 		return store.Photo{}, false
 	}
 	return photo, true

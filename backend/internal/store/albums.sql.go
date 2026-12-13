@@ -164,15 +164,17 @@ SELECT a.id, a.owner_id, a.name, a.created_at, a.cover_photo_id AS chosen_cover_
         FROM album_photos ap JOIN photos p ON p.id = ap.photo_id
         WHERE ap.album_id = a.id AND p.deleted_at IS NULL AND p.status <> 'pending'
           AND (p.owner_id = a.owner_id OR album_visible_to(a, p.owner_id, false))
+  AND (NOT $1::boolean OR p.owner_id = a.owner_id)
           AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id))::bigint AS photo_count,
        COALESCE((SELECT p.id
                  FROM album_photos ap JOIN photos p ON p.id = ap.photo_id
                  WHERE ap.album_id = a.id AND p.deleted_at IS NULL
                    AND (p.owner_id = a.owner_id OR album_visible_to(a, p.owner_id, false))
+  AND (NOT $1::boolean OR p.owner_id = a.owner_id)
                    AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id) AND p.status = 'ready'
                  ORDER BY p.id = a.cover_photo_id DESC NULLS LAST, p.sort_at DESC, p.id DESC
                  LIMIT 1), 0)::bigint AS cover_id,
-       album_can_add(a, $1::bigint) AS can_add,
+       album_can_add(a, $2::bigint) AS can_add,
        (EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id AND s.can_add)
         OR (a.members_can_add AND (a.visibility = 'all' OR EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id)))
         OR EXISTS (SELECT 1 FROM album_photos ap JOIN photos p ON p.id = ap.photo_id
@@ -181,17 +183,18 @@ SELECT a.id, a.owner_id, a.name, a.created_at, a.cover_photo_id AS chosen_cover_
        -- A working public link, told to those whose photos it shows or may show.
        (EXISTS (SELECT 1 FROM album_links l JOIN users u ON u.id = a.owner_id
                 WHERE l.album_id = a.id AND (l.expires_at IS NULL OR l.expires_at > now()) AND NOT u.disabled)
-        AND (album_can_add(a, $1::bigint)
+        AND (album_can_add(a, $2::bigint)
              OR (EXISTS (SELECT 1 FROM album_photos ap JOIN photos p ON p.id = ap.photo_id
-                         WHERE ap.album_id = a.id AND p.owner_id = $1::bigint AND p.deleted_at IS NULL)
-                 AND album_visible_to(a, $1::bigint, false))))::boolean AS public_link
+                         WHERE ap.album_id = a.id AND p.owner_id = $2::bigint AND p.deleted_at IS NULL)
+                 AND album_visible_to(a, $2::bigint, false))))::boolean AS public_link
 FROM albums a
-WHERE a.owner_id = $1::bigint
-  AND ($2::bigint IS NULL OR a.id = $2::bigint)
+WHERE a.owner_id = $2::bigint
+  AND ($3::bigint IS NULL OR a.id = $3::bigint)
 ORDER BY lower(a.name), a.id
 `
 
 type ListAlbumsParams struct {
+	OwnOnly bool
 	OwnerID int64
 	ID      *int64
 }
@@ -212,7 +215,7 @@ type ListAlbumsRow struct {
 
 // These three queries return the same columns, so the handlers can treat their rows alike.
 func (q *Queries) ListAlbums(ctx context.Context, arg ListAlbumsParams) ([]ListAlbumsRow, error) {
-	rows, err := q.db.Query(ctx, listAlbums, arg.OwnerID, arg.ID)
+	rows, err := q.db.Query(ctx, listAlbums, arg.OwnOnly, arg.OwnerID, arg.ID)
 	if err != nil {
 		return nil, err
 	}

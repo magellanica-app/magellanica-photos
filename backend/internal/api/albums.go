@@ -52,7 +52,7 @@ func toAlbumJSON(a store.ListAlbumsRow) albumJSON {
 }
 
 func (s *server) listAlbums(w http.ResponseWriter, r *http.Request) {
-	albums, err := s.Queries.ListAlbums(r.Context(), store.ListAlbumsParams{OwnerID: currentUser(r).ID})
+	albums, err := s.Queries.ListAlbums(r.Context(), store.ListAlbumsParams{OwnerID: currentUser(r).ID, OwnOnly: fromDevice(r)})
 	if err != nil {
 		internalError(w, r, err)
 		return
@@ -67,7 +67,7 @@ func (s *server) listAlbums(w http.ResponseWriter, r *http.Request) {
 // ownAlbum answers 404 for albums of other users, so that a response does not
 // reveal which albums exist.
 func (s *server) ownAlbum(w http.ResponseWriter, r *http.Request, id int64) (store.ListAlbumsRow, bool) {
-	albums, err := s.Queries.ListAlbums(r.Context(), store.ListAlbumsParams{OwnerID: currentUser(r).ID, ID: &id})
+	albums, err := s.Queries.ListAlbums(r.Context(), store.ListAlbumsParams{OwnerID: currentUser(r).ID, ID: &id, OwnOnly: fromDevice(r)})
 	if err != nil {
 		internalError(w, r, err)
 		return store.ListAlbumsRow{}, false
@@ -84,7 +84,7 @@ func (s *server) ownAlbum(w http.ResponseWriter, r *http.Request, id int64) (sto
 // It answers 404 for any other, and, with adding, for one the user cannot add to.
 func (s *server) memberAlbum(w http.ResponseWriter, r *http.Request, id int64, adding bool) (store.GetVisibleAlbumRow, bool) {
 	album, err := s.Queries.GetVisibleAlbum(r.Context(), store.GetVisibleAlbumParams{ID: id, ViewerID: currentUser(r).ID})
-	if errors.Is(err, pgx.ErrNoRows) || err == nil && adding && !album.CanAdd {
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && (adding && !album.CanAdd || fromDevice(r) && album.OwnerID != currentUser(r).ID) {
 		writeError(w, http.StatusNotFound, "not found")
 		return album, false
 	}
@@ -98,6 +98,9 @@ func (s *server) memberAlbum(w http.ResponseWriter, r *http.Request, id int64, a
 // visibleAlbum answers 404 for albums the user may not see.
 func (s *server) visibleAlbum(w http.ResponseWriter, r *http.Request, id int64) (store.ListAlbumsRow, bool) {
 	user := currentUser(r)
+	if fromDevice(r) {
+		return s.ownAlbum(w, r, id)
+	}
 	album, err := s.Queries.GetVisibleAlbum(r.Context(), store.GetVisibleAlbumParams{
 		ID:            id,
 		ViewerID:      user.ID,

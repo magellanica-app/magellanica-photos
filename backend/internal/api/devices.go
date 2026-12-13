@@ -34,6 +34,16 @@ const (
 	maxFileNameLen    = 255
 )
 
+type deviceKey struct{}
+
+// fromDevice tells whether a paired phone sent the request. A phone reads only what its
+// owner added: other users' photos and albums are for the browser, where the request comes
+// with a session.
+func fromDevice(r *http.Request) bool {
+	paired, _ := r.Context().Value(deviceKey{}).(bool)
+	return paired
+}
+
 // deviceOrSession serves a route that a paired phone may call as well as a signed-in browser. A
 // request that carries a Bearer token is judged by it alone, so a wrong token is never saved by
 // a cookie. Every other route stays cookie-only through authenticated: a stolen phone can add
@@ -65,7 +75,8 @@ func (s *server) deviceOrSession(next http.HandlerFunc) http.HandlerFunc {
 				slog.Warn("record device use", "error", err)
 			}
 		}
-		next(w, r.WithContext(context.WithValue(r.Context(), userKey{}, row.User)))
+		ctx := context.WithValue(r.Context(), userKey{}, row.User)
+		next(w, r.WithContext(context.WithValue(ctx, deviceKey{}, true)))
 	}
 }
 

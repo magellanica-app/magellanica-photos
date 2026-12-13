@@ -73,6 +73,9 @@ func (s *server) listSharedPhotos(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
+	if fromDevice(r) {
+		photos = nil
+	}
 	s.writePhotoPage(w, r, photos, maxRows)
 }
 
@@ -90,6 +93,9 @@ func (s *server) countSharedMonths(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		internalError(w, r, err)
 		return
+	}
+	if fromDevice(r) {
+		rows = nil
 	}
 	writeMonths(w, rows, func(row store.CountSharedMonthsRow) monthJSON { return monthJSON(row) })
 }
@@ -172,6 +178,9 @@ func (s *server) listSharedAlbums(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		internalError(w, r, err)
 		return
+	}
+	if fromDevice(r) {
+		albums = nil
 	}
 	out := make([]albumJSON, len(albums))
 	for i, a := range albums {

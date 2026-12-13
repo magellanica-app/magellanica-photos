@@ -65,6 +65,7 @@ func (s *server) searchPhotos(w http.ResponseWriter, r *http.Request) {
 		Query:       ml.VectorText(embedding.Embedding),
 		Model:       s.ML.Model,
 		ViewerID:    currentUser(r).ID,
+		OwnOnly:     fromDevice(r),
 		MaxRows:     limit,
 		MaxDistance: maxDistance,
 	})

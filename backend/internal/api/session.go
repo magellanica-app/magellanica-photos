@@ -234,7 +234,11 @@ func (s *server) setSessionCookie(w http.ResponseWriter, value string, expires t
 }
 
 func (s *server) getMe(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, toUserJSON(currentUser(r)))
+	user := toUserJSON(currentUser(r))
+	if fromDevice(r) {
+		user.TimelineIncludesShared = false
+	}
+	writeJSON(w, http.StatusOK, user)
 }
 
 func (s *server) updateMe(w http.ResponseWriter, r *http.Request) {
