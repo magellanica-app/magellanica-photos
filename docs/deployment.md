@@ -584,9 +584,9 @@ The transcoder's settings:
 
 ## Running on TrueNAS
 
-On TrueNAS, the setup from [Running from an image](#running-from-an-image) runs as a custom app. TrueNAS does not read a `.env` file, so the values go into the YAML itself.
+On TrueNAS, the setup from [Running from an image](#running-from-an-image) runs as a custom app, with one difference: the application serves [HTTPS itself](#https-from-the-application), on port 10304, and there is no Caddy. TrueNAS does not read a `.env` file, so the values go into the YAML itself.
 
-Both containers run as the TrueNAS `apps` user and group, UID and GID 568. For H.264 copies of videos, add the transcoder as described [below](#video-copies-on-truenas). Create a dataset for the application, and inside it a dataset or folder for each of `library`, `cache`, `import`, `postgres`, `backups` and `caddy`, and, to read a share where it is, [library folders](#library-folders) under `folders` or a dataset you mount there. Separate datasets for `library` and `backups` can be snapshotted on their own, as described in [Backups](#backups). In **Datasets**, select the parent dataset and choose **Edit** on the **Permissions** card. Set the owner and the owning group to `apps`, give `owner@` full control and `group@` modify, and apply the permissions to the child datasets. The application only reads `import` and `folders`, so files copied there by other users need to be readable by `apps`.
+Both containers run as the TrueNAS `apps` user and group, UID and GID 568. For H.264 copies of videos, add the transcoder as described [below](#video-copies-on-truenas). Create a dataset for the application, and inside it a dataset or folder for each of `library`, `cache`, `import`, `postgres`, `backups` and `tls`, and, to read a share where it is, [library folders](#library-folders) under `folders` or a dataset you mount there. Separate datasets for `library` and `backups` can be snapshotted on their own, as described in [Backups](#backups). In **Datasets**, select the parent dataset and choose **Edit** on the **Permissions** card. Set the owner and the owning group to `apps`, give `owner@` full control and `group@` modify, and apply the permissions to the child datasets. The application only reads `import` and `folders`, so files copied there by other users need to be readable by `apps`.
 
 In **Apps**, choose **Discover Apps**, then **Install via YAML** from the menu, and paste this, with your paths and password:
 
@@ -638,7 +638,11 @@ services:
       MEDIA_TOKEN: change-me-media-token
       LIBRARY_RO_DIR: /data/ro/library
       CACHE_RO_DIR: /data/ro/cache
+      HTTPS_ADDR: ':8443'
+      TLS_DIR: /data/tls
     ports:
+      - '10304:8443'
+      # Plain HTTP for this machine alone, such as for a tunnel or a proxy.
       - '127.0.0.1:10303:8080'
     logging:
       driver: json-file
@@ -653,6 +657,8 @@ services:
       - /mnt/pool/magellanica/library:/data/ro/library:ro
       - /mnt/pool/magellanica/cache:/data/ro/cache:ro
       - media_socket:/run/media
+      # The certificate and its private key. Keep it: phones remember the certificate.
+      - /mnt/pool/magellanica/tls:/data/tls
     deploy:
       resources:
         limits:
@@ -727,22 +733,6 @@ services:
           fi
         done
 
-  caddy:
-    image: caddy:2
-    restart: unless-stopped
-    user: '568:568'
-    cap_drop: [ALL]
-    security_opt: ['no-new-privileges:true']
-    cap_add: [NET_BIND_SERVICE]
-    depends_on:
-      - app
-    network_mode: host
-    configs:
-      - source: caddyfile
-        target: /etc/caddy/Caddyfile
-    volumes:
-      - /mnt/pool/magellanica/caddy:/data
-
 volumes:
   media_socket:
 
@@ -753,25 +743,18 @@ configs:
       CREATE ROLE magellanica LOGIN PASSWORD :'app_password';
       ALTER DATABASE :"DBNAME" OWNER TO magellanica;
       CREATE EXTENSION vector;
-  caddyfile:
-    content: |
-      {
-        https_port 10304
-        auto_https disable_redirects
-        skip_install_trust
-        admin off
-      }
-
-      192.168.0.101, 10.8.1.7 {
-        tls internal
-        encode zstd gzip
-        reverse_proxy 127.0.0.1:10303
-      }
 ```
 
-Replace `192.168.0.101, 10.8.1.7` with the addresses that browsers and phones use for the NAS, separated by commas. Each address gets its own certificate.
+Open `https://<address of the NAS>:10304`. The application makes a self-signed certificate on its first start, one for every address of the NAS, so browsers warn once. To stop the warning, export the certificate from the browser and trust it; do not copy `server.pem` from the `tls` dataset, which also holds the private key. Pair phones from a page opened over this address, so that the QR code carries the certificate's fingerprint. To use a certificate of your own, mount it and set `TLS_CERT_FILE` and `TLS_KEY_FILE` instead of `TLS_DIR`.
 
-An app installed from the earlier YAML, which served plain HTTP on port 10303, changes over when you edit its YAML to this one. The session cookie then needs HTTPS, so log in again at the new address.
+An app installed from an earlier YAML, with Caddy or with plain HTTP, changes over when you edit its YAML to this one:
+
+1. Make the `tls` dataset, owned by `apps`, and make sure the image is one that knows `HTTPS_ADDR`.
+2. Add the two variables, the port and the volume to `app`, and remove the `caddy` service and the `caddyfile` config. The `caddy` dataset is then no longer used.
+3. Log in again, as the certificate is new. Sync apps that use WebDAV need their setting that accepts a self-signed certificate.
+4. Pair phones again: the Magellanica Sync apps do not send anything over plain HTTP.
+
+To keep plain HTTP for browsers on the home network, publish `'10303:8080'` instead of `'127.0.0.1:10303:8080'`, and set `COOKIE_INSECURE: 'true'` if you sign in over it. Passwords then cross the network unencrypted.
 
 `MEDIA_TOKEN` appears twice with the same value, such as the output of `openssl rand -hex 32`. See [Media service](#media-service).
 
