@@ -279,7 +279,7 @@ func NewHandler(deps Deps) http.Handler {
 		mux.Handle("/webdav/", deps.WebDAV)
 	}
 	mux.Handle("/", deps.Static)
-	return logRequests(securityHeaders(refuseCrossOrigin(limitSlowBodies(mux, bodyWait, bodyQuota))))
+	return logRequests(matchRoute(mux, securityHeaders(refuseCrossOrigin(limitSlowBodies(mux, bodyWait, bodyQuota)))))
 }
 
 func (s *server) health(w http.ResponseWriter, r *http.Request) {
@@ -331,7 +331,7 @@ func internalError(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, context.Canceled) {
 		return // The client went away.
 	}
-	slog.Error("request failed", "method", r.Method, "path", r.URL.Path, "error", err)
+	slog.Error("request failed", "method", r.Method, "route", r.Pattern, "error", err)
 	writeError(w, http.StatusInternalServerError, "internal error")
 }
 
@@ -340,7 +340,7 @@ func internalErrorLogged(r *http.Request, err error) {
 	if errors.Is(err, context.Canceled) {
 		return
 	}
-	slog.Error("request failed after the response started", "method", r.Method, "path", r.URL.Path, "error", err)
+	slog.Error("request failed after the response started", "method", r.Method, "route", r.Pattern, "error", err)
 }
 
 // readJSON reads a request body that says it is JSON. An HTML form cannot say so, which keeps

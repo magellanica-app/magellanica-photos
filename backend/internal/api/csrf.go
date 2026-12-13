@@ -15,7 +15,7 @@ import (
 func refuseCrossOrigin(next http.Handler) http.Handler {
 	protection := http.NewCrossOriginProtection()
 	protection.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		slog.Warn("refused a request from another origin", "method", r.Method, "path", r.URL.Path,
+		slog.Warn("refused a request from another origin", "method", r.Method, "route", r.Pattern,
 			"origin", r.Header.Get("Origin"), "host", r.Host)
 		writeError(w, http.StatusForbidden, "requests from other sites are refused")
 	}))

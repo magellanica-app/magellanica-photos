@@ -10,6 +10,16 @@ import (
 // slowRequest is how long a request may take before it is logged at info level.
 const slowRequest = time.Second
 
+// matchRoute sets the pattern of the route before the middleware below runs, so that
+// what is logged about a request names its route and not its path: the path of a
+// public link holds the token that opens the album.
+func matchRoute(mux *http.ServeMux, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, r.Pattern = mux.Handler(r)
+		next.ServeHTTP(w, r)
+	})
+}
+
 // logRequests logs every request: at debug level when it succeeds quickly, and
 // at info level when it fails or is slow. WebDAV logs its own requests.
 func logRequests(next http.Handler) http.Handler {
@@ -28,7 +38,7 @@ func logRequests(next http.Handler) http.Handler {
 			status = http.StatusOK
 		}
 		slog.Log(r.Context(), requestLevel(status, duration, rec.Header().Get("Content-Type")), "request",
-			"method", r.Method, "path", r.URL.Path, "status", status, "bytes", rec.bytes,
+			"method", r.Method, "route", r.Pattern, "status", status, "bytes", rec.bytes,
 			"duration", duration.Round(time.Millisecond))
 	})
 }
