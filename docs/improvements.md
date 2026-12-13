@@ -40,7 +40,7 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 34 | [Videos without metadata, and a choice of download](#34-videos-without-metadata-and-a-choice-of-download) | Done; checked in backend tests, the browser test and by hand | |
 | 35 | [Find by file name, and sort by date added](#35-find-by-file-name-and-sort-by-date-added) | Done | |
 | 36 | [Resumable uploads](#36-resumable-uploads) | Built, in the server and the apps; checked on the development stack with a simulator and an emulator | S3 multipart in the apps; a check with real phones away from home |
-| 37 | [HTTPS from the application itself](#37-https-from-the-application-itself) | Built; checked in backend tests | The compose files and TrueNAS YAML; a check with a phone |
+| 37 | [HTTPS from the application itself](#37-https-from-the-application-itself) | Built; checked in backend tests | A check with the NAS and real phones |
 
 ## 1. Administration page
 
@@ -1037,7 +1037,7 @@ Decided on 2026-12-11:
 
 ## 37. HTTPS from the application itself
 
-**Status:** built in the server on 2026-12-13 and checked in backend tests; the compose files and the TrueNAS YAML do not turn it on yet.
+**Status:** built in the server on 2026-12-13 and checked in backend tests; the documented TrueNAS YAML serves it on port 10304 without Caddy; the compose files keep Caddy.
 
 A phone should reach a server only over HTTPS, including at home. Today HTTPS comes from a proxy next to the application. With Caddy's local CA the server's certificate lives 12 hours, so a phone that remembers its fingerprint has to be asked again after each renewal unless the CA is installed on it. An application that serves HTTPS itself works the same with Compose, a custom app and an app catalog such as TrueNAS's, without a second container.
 
@@ -1051,4 +1051,4 @@ Decided on 2026-12-13:
 
 When a self-signed certificate is replaced, its fingerprint changes and each phone has to accept it again. The apps must say so clearly instead of only pausing the backup.
 
-Checked on 2026-12-13 in an iOS 27.2 simulator: pairing with the fingerprint and a background upload work with the certificate the application makes, which is valid for ten years. Not yet on a real iPhone.
+Checked on 2026-12-13 in Safari and Chrome, which let a visitor past the warning, and in an iOS 27.2 simulator: pairing with the fingerprint and a background upload work with the certificate the application makes, which is valid for ten years. Not yet on a real iPhone.
