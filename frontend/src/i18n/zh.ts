@@ -880,6 +880,7 @@ const zh: typeof en = {
     folderLimit: '最多可关联 {max} 个文件夹',
     appPasswordLimit: '最多可拥有 {max} 个应用密码',
     phoneLimit: '最多可连接 {max} 部手机',
+    pairingNeedsHttps: '请通过 HTTPS 打开此页面，或将 PUBLIC_URL 设置为 HTTPS 地址。',
     fileTooLarge: '文件太大',
     unsupportedFormat: '仅支持 JPEG、PNG、WebP、HEIC、TIFF 和相机 RAW 照片以及 MP4 和 MOV 视频',
     bulkLimit: '一次操作只能针对 1 到 {max} 张照片',

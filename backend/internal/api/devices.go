@@ -111,16 +111,20 @@ func (s *server) deleteDevice(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// origin returns scheme://host of an address a page was opened at, or false for anything else.
+// origin returns https://host of an address a page was opened at, or false for anything else:
+// phones send photos over HTTPS alone.
 func origin(address string) (string, bool) {
 	u, err := url.Parse(strings.TrimSpace(address))
-	if err != nil || u.Host == "" || u.User != nil || (u.Scheme != "http" && u.Scheme != "https") {
+	if err != nil || u.Host == "" || u.User != nil || u.Scheme != "https" {
 		return "", false
 	}
 	return u.Scheme + "://" + u.Host, true
 }
 
-// startPairing makes the code a phone scans. The address the page was opened at goes into the
+// startPairing makes the code a phone scans. When the pairing was started over the application's
+// own HTTPS, the QR also holds the certificate's fingerprint, so that the phone trusts a
+// self-signed one without asking. Behind a proxy the application cannot know which certificate the
+// phone will see. The address the page was opened at goes into the
 // QR first, as it is the one the user reached the server by, and PUBLIC_URL after it when it
 // differs, so a phone paired at home still has an address away from home.
 func (s *server) startPairing(w http.ResponseWriter, r *http.Request) {
@@ -138,7 +142,7 @@ func (s *server) startPairing(w http.ResponseWriter, r *http.Request) {
 		addresses = append(addresses, a)
 	}
 	if len(addresses) == 0 {
-		writeError(w, http.StatusBadRequest, "an address is required")
+		writeError(w, http.StatusBadRequest, "open this page over https, or set PUBLIC_URL to an https address")
 		return
 	}
 	code, hash, err := auth.NewPairingCode()
@@ -152,6 +156,9 @@ func (s *server) startPairing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	query := url.Values{"c": {code}, "u": addresses}
+	if r.TLS != nil && s.Fingerprint != nil {
+		query.Set("f", s.Fingerprint())
+	}
 	uri := "magellanica://pair?" + query.Encode()
 	image, err := qrDataURIOf(uri)
 	if err != nil {

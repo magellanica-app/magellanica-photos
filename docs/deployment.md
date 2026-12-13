@@ -87,6 +87,20 @@ The CA lives in Caddy's data folder, which `CADDY_DIR` sets when running from an
 
 To skip the manual step altogether, use a real domain name. Point a name such as `photos.example.com` at the NAS in your router's DNS, and have Caddy get a public certificate with the DNS challenge, which needs no open ports but a Caddy build with the plugin for your DNS provider. Then remove `tls internal` from the Caddyfile.
 
+## HTTPS from the application
+
+The application can serve HTTPS itself, next to HTTP, so that a paired phone needs no proxy. It is off until `HTTPS_ADDR` is set.
+
+| Variable | Meaning |
+|---|---|
+| `HTTPS_ADDR` | Where to serve HTTPS, such as `:8443`; publish the port of the container too |
+| `TLS_CERT_FILE`, `TLS_KEY_FILE` | A certificate and its key in PEM, set together |
+| `TLS_DIR` | Without the two above: a folder in which the application makes a self-signed certificate once and keeps it. Mount a volume there, outside the library, that the application's user can write into |
+
+Keep `TLS_DIR` as you keep the data: a new certificate has a new fingerprint, and every phone that trusted the old one asks again. Changed certificate files are loaded without a restart. `CLIENT_IP_HEADER` is ignored on this listener, which clients reach directly.
+
+To pair a phone, open the web interface over this address. The QR code then carries the certificate's fingerprint, for apps that read it. Behind a proxy it carries none. Browsers warn about a self-signed certificate.
+
 ## Operations
 
 | Task | Command |

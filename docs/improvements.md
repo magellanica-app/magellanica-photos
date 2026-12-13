@@ -40,6 +40,7 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 34 | [Videos without metadata, and a choice of download](#34-videos-without-metadata-and-a-choice-of-download) | Done; checked in backend tests, the browser test and by hand | |
 | 35 | [Find by file name, and sort by date added](#35-find-by-file-name-and-sort-by-date-added) | Done | |
 | 36 | [Resumable uploads](#36-resumable-uploads) | Built, in the server and the apps; checked on the development stack with a simulator and an emulator | S3 multipart in the apps; a check with real phones away from home |
+| 37 | [HTTPS from the application itself](#37-https-from-the-application-itself) | Built; checked in backend tests | The compose files and TrueNAS YAML; a check with a phone |
 
 ## 1. Administration page
 
@@ -1033,3 +1034,21 @@ Decided on 2026-12-11:
 4. **Limits.** A user has at most 20 unfinished uploads of 20 GB together. The daily cleanup removes those not written for 14 days.
 5. **Older servers** answer 404 to the creation, and the phone falls back to the single `PUT`.
 6. OpenAPI, `deployment.md`, `CHANGELOG.md`; backend tests, including a `PATCH` cut halfway and another user's token.
+
+## 37. HTTPS from the application itself
+
+**Status:** built in the server on 2026-12-13 and checked in backend tests; the compose files and the TrueNAS YAML do not turn it on yet.
+
+A phone should reach a server only over HTTPS, including at home. Today HTTPS comes from a proxy next to the application. With Caddy's local CA the server's certificate lives 12 hours, so a phone that remembers its fingerprint has to be asked again after each renewal unless the CA is installed on it. An application that serves HTTPS itself works the same with Compose, a custom app and an app catalog such as TrueNAS's, without a second container.
+
+Decided on 2026-12-13:
+1. **A second listener, off by default.** `HTTPS_ADDR` turns it on. The HTTP listener stays, for health checks, proxies and tunnels, so an installation whose settings do not change, the public demo among them, behaves as before.
+2. **Certificate from files** (`TLS_CERT_FILE`, `TLS_KEY_FILE`), such as one chosen in TrueNAS. Without them the application creates a self-signed certificate (P-256, long life, `serverAuth`) once and keeps it in the folder named by `TLS_DIR`: a mounted volume outside the library, so the certificate survives a restart and the private key is not in the library's shares and snapshots. `TLS_DIR` has no default, as a certificate in the container's own files would change with every new container. With HTTPS on and neither the files nor `TLS_DIR`, or no usable certificate, the application stops with an error. `deploy/compose.yaml`, `deploy/compose.image.yaml` and the TrueNAS YAML of [deployment.md](deployment.md) get the variables, the volume and the port together.
+3. **A changed file is loaded without a restart.**
+4. **The pairing QR carries the certificate's SHA-256 fingerprint** (`f`), only when the request that starts pairing reached the application's own TLS listener (`r.TLS != nil`), not by the scheme of the address the browser sends. Behind a proxy or a tunnel the application cannot know which certificate the phone will see, and adds none. A phone uses the fingerprint only for a certificate the system does not trust, so an address with a public certificate keeps working. Apps that do not know `f` ignore it.
+5. **The pairing QR carries only `https` addresses.** With none, the page says to open the site over HTTPS or to set `PUBLIC_URL`.
+6. A proxy such as Caddy remains for a real domain with a public certificate and for browsers, which warn about a self-signed one.
+
+When a self-signed certificate is replaced, its fingerprint changes and each phone has to accept it again. The apps must say so clearly instead of only pausing the backup.
+
+To check before choosing the certificate's life: that iOS accepts a pinned self-signed certificate valid for several years, in a background upload too.

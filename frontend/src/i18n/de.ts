@@ -880,6 +880,7 @@ const de: typeof en = {
     folderLimit: 'Du kannst höchstens {max} Ordner verknüpfen',
     appPasswordLimit: 'Du kannst höchstens {max} App-Passwörter haben',
     phoneLimit: 'Du kannst höchstens {max} Smartphones verbinden',
+    pairingNeedsHttps: 'Öffnen Sie diese Seite über HTTPS oder setzen Sie PUBLIC_URL auf eine HTTPS-Adresse.',
     fileTooLarge: 'Die Datei ist zu groß',
     unsupportedFormat: 'Nur JPEG-, PNG-, WebP-, HEIC-, TIFF- und Kamera-RAW-Fotos sowie MP4- und MOV-Videos werden unterstützt',
     bulkLimit: 'Eine Aktion umfasst 1 bis {max} Fotos auf einmal',

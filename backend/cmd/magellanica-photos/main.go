@@ -29,6 +29,7 @@ import (
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ml"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/parse"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/scan"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/servertls"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/similar"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
@@ -261,6 +262,14 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 	}
 	// Only the media service has warm processes to switch.
 	warmSwitch, _ := parser.(api.WarmSwitch)
+	certificate, err := loadCertificate(cfg)
+	if err != nil {
+		return err
+	}
+	var fingerprint func() string
+	if certificate != nil {
+		fingerprint = certificate.Fingerprint
+	}
 	handler := api.NewHandler(api.Deps{
 		ActivityLog:              cfg.ActivityLog,
 		ResumableUploads:         cfg.ResumableUploads,
@@ -279,13 +288,45 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 		CookieSecure:             cfg.CookieSecure,
 		ClientIPHeader:           cfg.ClientIPHeader,
 		PublicURL:                cfg.PublicURL,
+		Fingerprint:              fingerprint,
 		SessionSecret:            cfg.SessionSecret,
 		OIDCProviders:            cfg.OIDC,
 		TOTP:                     totpKey,
 		WebDAV:                   &webdav.Handler{Queries: store.New(pool), Ingest: ingester, Layout: layout},
 		Static:                   static,
 	})
-	return listen(ctx, cfg.HTTPAddr, handler)
+	servers := []*http.Server{newServer(ctx, cfg.HTTPAddr, handler)}
+	if certificate != nil {
+		secure := newServer(ctx, cfg.HTTPSAddr, direct(handler, cfg.ClientIPHeader))
+		secure.TLSConfig = certificate.Config()
+		servers = append(servers, secure)
+		slog.Info("serving HTTPS", "addr", cfg.HTTPSAddr, "sha256", certificate.Fingerprint())
+	}
+	return listen(ctx, servers...)
+}
+
+// loadCertificate returns the certificate for HTTPS, or nil while HTTPS is off.
+func loadCertificate(cfg config.Config) (*servertls.Certificate, error) {
+	switch {
+	case cfg.HTTPSAddr == "":
+		return nil, nil
+	case cfg.TLSCertFile != "":
+		return servertls.Load(cfg.TLSCertFile, cfg.TLSKeyFile)
+	default:
+		return servertls.LoadOrCreate(cfg.TLSDir)
+	}
+}
+
+// direct serves the listener that clients reach without a proxy: the header in which a proxy
+// gives a client's address would there be whatever the client wrote.
+func direct(next http.Handler, clientIPHeader string) http.Handler {
+	if clientIPHeader == "" {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Del(clientIPHeader)
+		next.ServeHTTP(w, r)
+	})
 }
 
 // newParser returns what reads pictures and videos: the replicas of the media service where it is
@@ -360,8 +401,8 @@ func serveMedia() error {
 	return replica.Run(ctx)
 }
 
-func listen(ctx context.Context, addr string, handler http.Handler) error {
-	srv := &http.Server{
+func newServer(ctx context.Context, addr string, handler http.Handler) *http.Server {
+	return &http.Server{
 		Addr:              addr,
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
@@ -372,28 +413,40 @@ func listen(ctx context.Context, addr string, handler http.Handler) error {
 		// Ends long-lived event streams on shutdown.
 		BaseContext: func(net.Listener) context.Context { return ctx },
 	}
+}
 
-	errc := make(chan error, 1)
-	go func() {
-		slog.Info("listening", "addr", addr)
-		errc <- srv.ListenAndServe()
-	}()
+// listen runs the servers until ctx ends or one of them fails. A server with a TLSConfig serves
+// HTTPS.
+func listen(ctx context.Context, servers ...*http.Server) error {
+	errc := make(chan error, len(servers))
+	for _, srv := range servers {
+		go func() {
+			slog.Info("listening", "addr", srv.Addr)
+			if srv.TLSConfig != nil {
+				errc <- srv.ListenAndServeTLS("", "")
+			} else {
+				errc <- srv.ListenAndServe()
+			}
+		}()
+	}
 
+	var failure error
 	select {
-	case err := <-errc:
-		return err
+	case failure = <-errc:
 	case <-ctx.Done():
 	}
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		return err
+	for _, srv := range servers {
+		if err := srv.Shutdown(shutdownCtx); err != nil && failure == nil {
+			failure = err
+		}
 	}
-	if err := <-errc; !errors.Is(err, http.ErrServerClosed) {
-		return err
+	if errors.Is(failure, http.ErrServerClosed) {
+		return nil
 	}
-	return nil
+	return failure
 }
 
 // setupLogging writes logs to stderr, where Docker collects them.

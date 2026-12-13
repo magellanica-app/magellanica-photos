@@ -18,12 +18,18 @@ type Config struct {
 	ResumableUploads         bool
 	ActivityMaintenanceToken string
 	HTTPAddr                 string
-	DatabaseURL              string
-	LibraryDir               string
-	CacheDir                 string
-	FoldersDir               string
-	ImportDir                string
-	ImportStable             time.Duration
+	// HTTPSAddr turns on HTTPS served by the application itself, next to HTTP. Its certificate
+	// comes from TLSCertFile and TLSKeyFile, or is made once and kept in TLSDir.
+	HTTPSAddr    string
+	TLSCertFile  string
+	TLSKeyFile   string
+	TLSDir       string
+	DatabaseURL  string
+	LibraryDir   string
+	CacheDir     string
+	FoldersDir   string
+	ImportDir    string
+	ImportStable time.Duration
 	// MaxMegapixels is the largest picture that is decoded.
 	MaxMegapixels int
 	Workers       int
@@ -85,6 +91,10 @@ func Load() (Config, error) {
 		ResumableUploads:         os.Getenv("RESUMABLE_UPLOADS") != "false",
 		ActivityMaintenanceToken: os.Getenv("ACTIVITY_MAINTENANCE_TOKEN"),
 		HTTPAddr:                 getenv("HTTP_ADDR", ":8080"),
+		HTTPSAddr:                os.Getenv("HTTPS_ADDR"),
+		TLSCertFile:              os.Getenv("TLS_CERT_FILE"),
+		TLSKeyFile:               os.Getenv("TLS_KEY_FILE"),
+		TLSDir:                   os.Getenv("TLS_DIR"),
 		DatabaseURL:              os.Getenv("DATABASE_URL"),
 		LibraryDir:               getenv("LIBRARY_DIR", "/data/library"),
 		CacheDir:                 getenv("CACHE_DIR", "/data/cache"),
@@ -104,6 +114,14 @@ func Load() (Config, error) {
 	}
 	if cfg.MediaSocket != "" && (len(cfg.MediaToken) < 16 || cfg.LibraryReadOnlyDir == "" || cfg.CacheReadOnlyDir == "") {
 		return Config{}, errors.New("MEDIA_SOCKET needs MEDIA_TOKEN of at least 16 characters, LIBRARY_RO_DIR and CACHE_RO_DIR")
+	}
+	if (cfg.TLSCertFile == "") != (cfg.TLSKeyFile == "") {
+		return Config{}, errors.New("TLS_CERT_FILE and TLS_KEY_FILE are set together or not at all")
+	}
+	// TLS_DIR has no default: a certificate in the container's own files would change with every
+	// new container, and paired phones would refuse it.
+	if cfg.HTTPSAddr != "" && cfg.TLSCertFile == "" && cfg.TLSDir == "" {
+		return Config{}, errors.New("HTTPS_ADDR needs TLS_CERT_FILE and TLS_KEY_FILE, or TLS_DIR to keep a certificate in")
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is required")

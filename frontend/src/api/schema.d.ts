@@ -357,7 +357,7 @@ export interface paths {
         put?: never;
         /**
          * Make a code for a phone to pair with
-         * @description A new code replaces the user's earlier one. The QR holds the addresses to reach the server at: the one the page was opened at, then PUBLIC_URL if it differs.
+         * @description A new code replaces the user's earlier one. The QR holds the addresses to reach the server at: the one the page was opened at, then PUBLIC_URL if it differs. Only https addresses are taken; with none the answer is 400. When this request reaches the application's own HTTPS, the QR also holds the SHA-256 fingerprint of its certificate.
          */
         post: operations["startDevicePairing"];
         delete?: never;
@@ -2927,7 +2927,7 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
             addresses: string[];
-            /** @description What the QR holds, `magellanica://pair?c=<code>&u=<address>` with one `u` for each address */
+            /** @description What the QR holds, `magellanica://pair?c=<code>&u=<address>` with one `u` for each address, and `f=<sha256>`, the fingerprint of the application's own certificate, when pairing was started over its HTTPS */
             uri: string;
             /** @description The QR as a `data:image/png;base64,` address */
             qr: string;

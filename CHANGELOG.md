@@ -4,6 +4,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- The application can serve HTTPS itself, next to HTTP: `HTTPS_ADDR` turns it on, with a certificate from `TLS_CERT_FILE` and `TLS_KEY_FILE`, or one it makes once and keeps in `TLS_DIR`.
+- A phone is paired over HTTPS only: the QR code no longer holds `http` addresses, so open the web interface over HTTPS, or set `PUBLIC_URL` to an `https` address. When the application serves the certificate itself, the code carries its fingerprint.
 - By date added the timeline has a title for each month the photos were added in.
 - With the interface in English, a browser that prefers another language gets dates with the day first rather than American ones.
 - The timeline's toolbar is one row: tags, types, cameras, lenses and dates are in a panel behind a "Filters" button, with shortcuts for this and last year, and the order is a menu. A range of dates shows as one chip.

@@ -881,6 +881,7 @@ const ru: typeof en = {
     folderLimit: 'Можно связать не больше {max} папок',
     appPasswordLimit: 'Можно создать не больше {max} паролей приложений',
     phoneLimit: 'Можно подключить не больше {max} телефонов',
+    pairingNeedsHttps: 'Откройте эту страницу по HTTPS или задайте в PUBLIC_URL адрес с HTTPS.',
     fileTooLarge: 'Файл слишком большой',
     unsupportedFormat: 'Поддерживаются только фото JPEG, PNG, WebP, HEIC, TIFF и RAW с камер, а также видео MP4 и MOV',
     bulkLimit: 'Действие применяется к 1–{max} фото за раз',

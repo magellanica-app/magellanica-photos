@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -99,6 +101,9 @@ func TestDevicePairing(t *testing.T) {
 	// The QR needs an address a phone can reach.
 	wantStatus(t, anna.json(http.MethodPost, "/api/v1/me/devices/pairing", map[string]string{"address": "ftp://x"}), http.StatusBadRequest)
 	wantStatus(t, anon.json(http.MethodPost, "/api/v1/me/devices/pairing", map[string]string{"address": "https://x"}), http.StatusUnauthorized)
+
+	res0 := anna.json(http.MethodPost, "/api/v1/me/devices/pairing", map[string]string{"address": "http://192.168.0.2:10303"})
+	wantStatus(t, res0, http.StatusBadRequest)
 
 	first := startPairing(t, anna)
 	if len(first.Code) != 9 || first.Code[4] != '-' || !strings.HasPrefix(first.QR, "data:image/png;base64,") {
@@ -513,4 +518,44 @@ func TestDeviceReads(t *testing.T) {
 	wantStatus(t, anna.json(http.MethodDelete, "/api/v1/me/devices/"+itoa(devices[0].ID), nil), http.StatusNoContent)
 	wantStatus(t, annaPhone.get("/api/v1/photos"), http.StatusUnauthorized)
 	wantStatus(t, annaPhone.get(path+"/original"), http.StatusUnauthorized)
+}
+
+// The fingerprint goes into the QR only when the pairing reached the application's own HTTPS:
+// behind a proxy the phone sees another certificate, whatever address the browser names.
+func TestPairingFingerprint(t *testing.T) {
+	e := setupWith(t, func(d *Deps) {
+		d.Fingerprint = func() string { return "ab12" }
+		d.PublicURL = "http://photos.home"
+	})
+	e.addUser("anna", auth.RoleUser)
+	anna := e.loggedIn("anna")
+
+	behindProxy := startPairing(t, anna)
+	uri, err := url.Parse(behindProxy.URI)
+	if err != nil || uri.Query().Has("f") {
+		t.Errorf("uri = %q", behindProxy.URI)
+	}
+	// An http PUBLIC_URL is left out.
+	if len(behindProxy.Addresses) != 1 {
+		t.Errorf("addresses = %v", behindProxy.Addresses)
+	}
+
+	req := httptest.NewRequest(http.MethodPost, e.server.URL+"/api/v1/me/devices/pairing", strings.NewReader(`{"address":"https://nas:8443"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.TLS = &tls.ConnectionState{}
+	base, err := url.Parse(e.server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range anna.client.Jar.Cookies(base) {
+		req.AddCookie(c)
+	}
+	rec := httptest.NewRecorder()
+	e.server.Config.Handler.ServeHTTP(rec, req)
+	res := rec.Result()
+	wantStatus(t, res, http.StatusCreated)
+	uri, err = url.Parse(decode[pairing](t, res).URI)
+	if err != nil || uri.Query().Get("f") != "ab12" {
+		t.Errorf("uri = %v", uri)
+	}
 }

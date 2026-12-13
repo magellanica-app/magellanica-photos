@@ -143,3 +143,25 @@ func TestLoadMaxMegapixels(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadHTTPS(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://x")
+	for _, c := range []struct {
+		addr, cert, key, dir string
+		ok                   bool
+	}{
+		{ok: true},
+		{addr: ":8443", dir: "/data/tls", ok: true},
+		{addr: ":8443", cert: "c", key: "k", ok: true},
+		{addr: ":8443"},
+		{addr: ":8443", cert: "c", dir: "/data/tls"},
+	} {
+		t.Setenv("HTTPS_ADDR", c.addr)
+		t.Setenv("TLS_CERT_FILE", c.cert)
+		t.Setenv("TLS_KEY_FILE", c.key)
+		t.Setenv("TLS_DIR", c.dir)
+		if _, err := Load(); (err == nil) != c.ok {
+			t.Errorf("%+v: %v", c, err)
+		}
+	}
+}

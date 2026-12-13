@@ -880,6 +880,7 @@ const ja: typeof en = {
     folderLimit: 'リンクできるフォルダは {max} 個までです',
     appPasswordLimit: 'アプリパスワードは {max} 個までです',
     phoneLimit: 'スマートフォンは {max} 台まで接続できます',
+    pairingNeedsHttps: 'このページを HTTPS で開くか、PUBLIC_URL に HTTPS のアドレスを設定してください。',
     fileTooLarge: 'ファイルが大きすぎます',
     unsupportedFormat: '対応しているのは JPEG、PNG、WebP、HEIC、TIFF、カメラの RAW 写真と MP4、MOV の動画です',
     bulkLimit: '一度に操作できる写真は 1〜{max} 枚です',

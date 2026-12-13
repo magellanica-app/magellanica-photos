@@ -881,6 +881,7 @@ export default {
     folderLimit: 'You can link at most {max} folders',
     appPasswordLimit: 'You can have at most {max} app passwords',
     phoneLimit: 'You can connect at most {max} phones',
+    pairingNeedsHttps: 'Open this page over HTTPS, or set PUBLIC_URL to an HTTPS address.',
     fileTooLarge: 'The file is too large',
     unsupportedFormat: 'Only JPEG, PNG, WebP, HEIC, TIFF and camera RAW photos and MP4 and MOV videos are supported',
     bulkLimit: 'An action takes 1 to {max} photos at a time',

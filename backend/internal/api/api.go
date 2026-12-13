@@ -62,7 +62,10 @@ type Deps struct {
 	// ClientIPHeader names the header in which a trusted proxy gives the client's address.
 	ClientIPHeader string
 	// PublicURL, SessionSecret and OIDCProviders set up sign-in through providers.
-	PublicURL     string
+	PublicURL string
+	// Fingerprint gives the fingerprint of the certificate the application serves itself; nil
+	// when it serves no HTTPS.
+	Fingerprint   func() string
 	SessionSecret string
 	OIDCProviders []config.OIDCProvider
 	// TOTP encrypts the secrets of two-factor sign-in and signs the step between password and code.

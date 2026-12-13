@@ -880,6 +880,7 @@ const es: typeof en = {
     folderLimit: 'Puedes vincular como máximo {max} carpetas',
     appPasswordLimit: 'Puedes tener como máximo {max} contraseñas de aplicación',
     phoneLimit: 'Puedes conectar como máximo {max} teléfonos',
+    pairingNeedsHttps: 'Abre esta página por HTTPS o define en PUBLIC_URL una dirección HTTPS.',
     fileTooLarge: 'El archivo es demasiado grande',
     unsupportedFormat: 'Solo se admiten fotos JPEG, PNG, WebP, HEIC, TIFF y RAW de cámara y vídeos MP4 y MOV',
     bulkLimit: 'Una acción abarca de 1 a {max} fotos a la vez',
