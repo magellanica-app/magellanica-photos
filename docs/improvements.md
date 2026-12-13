@@ -1051,4 +1051,4 @@ Decided on 2026-12-13:
 
 When a self-signed certificate is replaced, its fingerprint changes and each phone has to accept it again. The apps must say so clearly instead of only pausing the backup.
 
-To check before choosing the certificate's life: that iOS accepts a pinned self-signed certificate valid for several years, in a background upload too.
+Checked on 2026-12-13 in an iOS 27.2 simulator: pairing with the fingerprint and a background upload work with the certificate the application makes, which is valid for ten years. Not yet on a real iPhone.
