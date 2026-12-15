@@ -455,6 +455,7 @@ const fr: typeof en = {
     failed: 'Impossible de charger la carte',
     hidden: 'Les lieux sont masqués',
     hiddenText: 'Un administrateur a désactivé l’affichage du lieu des photos, la carte n’a donc rien à montrer.',
+    tilesNote: 'La carte est dessinée par les serveurs d’OpenStreetMap : ils voient votre adresse IP et la zone regardée, jamais quelles photos s’y trouvent.',
     photosHere: '{n} photo ici | {n} photos ici',
   },
   compare: {

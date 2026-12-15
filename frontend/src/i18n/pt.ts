@@ -455,6 +455,7 @@ const pt: typeof en = {
     failed: 'Não foi possível carregar o mapa',
     hidden: 'As localizações estão ocultas',
     hiddenText: 'Um administrador desativou a apresentação do local das fotos, por isso o mapa não tem nada para mostrar.',
+    tilesNote: 'O mapa é desenhado pelos servidores do OpenStreetMap: eles veem o seu endereço IP e a área que você olha, nunca quais fotos estão lá.',
     photosHere: '{n} foto aqui | {n} fotos aqui',
   },
   compare: {

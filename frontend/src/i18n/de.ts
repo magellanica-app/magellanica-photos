@@ -454,6 +454,7 @@ const de: typeof en = {
     failed: 'Die Karte konnte nicht geladen werden',
     hidden: 'Orte sind ausgeblendet',
     hiddenText: 'Ein Administrator hat die Anzeige der Aufnahmeorte abgeschaltet, deshalb gibt es auf der Karte nichts zu zeigen.',
+    tilesNote: 'Die Karte stammt von den Servern von OpenStreetMap: Sie sehen Ihre IP-Adresse und den angezeigten Bereich, nie aber, welche Fotos dort liegen.',
     photosHere: '{n} Foto hier | {n} Fotos hier',
   },
   compare: {

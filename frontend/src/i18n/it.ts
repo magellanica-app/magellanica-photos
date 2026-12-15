@@ -455,6 +455,7 @@ const it: typeof en = {
     failed: 'Impossibile caricare la mappa',
     hidden: 'Le posizioni sono nascoste',
     hiddenText: 'Un amministratore ha disattivato la visualizzazione del luogo delle foto, quindi la mappa non ha nulla da mostrare.',
+    tilesNote: 'La mappa è disegnata dai server di OpenStreetMap: vedono il tuo indirizzo IP e l’area che guardi, mai quali foto ci sono.',
     photosHere: '{n} foto qui | {n} foto qui',
   },
   compare: {

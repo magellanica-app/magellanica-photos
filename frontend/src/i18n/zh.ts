@@ -454,6 +454,7 @@ const zh: typeof en = {
     failed: '无法加载地图',
     hidden: '拍摄地点已隐藏',
     hiddenText: '管理员关闭了拍摄地点的显示，因此地图上没有内容。',
+    tilesNote: '地图由 OpenStreetMap 的服务器绘制：它们能看到您的 IP 地址和您查看的区域，但看不到那里有哪些照片。',
     photosHere: '此处 {n} 张照片',
   },
   compare: {

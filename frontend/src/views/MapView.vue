@@ -46,18 +46,29 @@ const MAX_ZOOM = 18
 const LIST_ZOOM = 17
 const PADDING = 48
 
-const style: maplibregl.StyleSpecification = {
-  version: 8,
-  sources: {
-    osm: {
-      type: 'raster',
-      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-      tileSize: 256,
-      maxzoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
-    },
-  },
-  layers: [{ id: 'osm', type: 'raster', source: 'osm' }],
+// The map starts empty: tiles are asked of OpenStreetMap only once the server
+// has answered that there is something to show, so that a page without
+// locations (hidden by the administrator, or no photos) sends nothing there.
+const style: maplibregl.StyleSpecification = { version: 8, sources: {}, layers: [] }
+
+const tiles = {
+  type: 'raster',
+  tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+  tileSize: 256,
+  maxzoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
+} satisfies maplibregl.RasterSourceSpecification
+
+function showTiles() {
+  if (!map || map.getSource('osm')) {
+    return
+  }
+  if (!map.isStyleLoaded()) {
+    map.once('load', showTiles)
+    return
+  }
+  map.addSource('osm', tiles)
+  map.addLayer({ id: 'osm', type: 'raster', source: 'osm' })
 }
 
 // A marker is plain DOM that MapLibre places, so its classes are global.
@@ -152,6 +163,7 @@ async function load(fit = false) {
   }
   state.value = 'ready'
   if (!fit) {
+    showTiles()
     show(data.clusters)
     return
   }
@@ -160,6 +172,7 @@ async function load(fit = false) {
     noPhotos.value = true
     return
   }
+  showTiles()
   const west = Math.min(...data.clusters.map((c) => c.box[0]))
   const south = Math.min(...data.clusters.map((c) => c.box[1]))
   const east = Math.max(...data.clusters.map((c) => c.box[2]))
@@ -254,6 +267,7 @@ function back() {
     <EmptyState v-else-if="state === 'failed'" icon="fa-map-location-dot" danger :title="t('map.failed')" />
     <EmptyState v-else-if="noPhotos" icon="fa-map-location-dot" :title="t('map.empty')" :text="t('map.emptyText')" />
     <template v-else>
+      <p class="tiles-note">{{ t('map.tilesNote') }}</p>
       <div class="map-wrap" :class="{ short: opened }">
         <div ref="element" class="map" data-testid="map" />
       </div>
@@ -276,6 +290,13 @@ function back() {
   display: flex;
   flex-direction: column;
   height: 100%;
+}
+
+.tiles-note {
+  margin: 0;
+  padding: 0 24px 8px;
+  font-size: 0.8125rem;
+  opacity: 0.7;
 }
 
 .map-wrap {
@@ -312,6 +333,10 @@ function back() {
 }
 
 @media (max-width: 599px) {
+  .tiles-note {
+    padding-inline: 16px;
+  }
+
   .map-wrap {
     padding-inline: 16px;
   }

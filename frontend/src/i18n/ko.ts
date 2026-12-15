@@ -454,6 +454,7 @@ const ko: typeof en = {
     failed: '지도를 불러오지 못했습니다',
     hidden: '위치가 숨겨져 있습니다',
     hiddenText: '관리자가 촬영 장소 표시를 꺼서 지도에 보여 줄 것이 없습니다.',
+    tilesNote: '지도는 OpenStreetMap 서버가 그립니다. 서버는 IP 주소와 보고 있는 영역은 알 수 있지만, 그곳에 어떤 사진이 있는지는 알지 못합니다.',
     photosHere: '여기 사진 {n}장',
   },
   compare: {

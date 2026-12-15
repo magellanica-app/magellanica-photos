@@ -454,6 +454,7 @@ export default {
     failed: 'The map could not be loaded',
     hidden: 'Locations are hidden',
     hiddenText: 'An administrator turned off showing where photos were taken, so the map has nothing to show.',
+    tilesNote: 'The map is drawn from OpenStreetMap\'s servers: they see your IP address and the area you look at, never which photos are there.',
     photosHere: '{n} photo here | {n} photos here',
   },
   compare: {

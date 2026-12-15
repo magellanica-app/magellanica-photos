@@ -454,6 +454,7 @@ const ja: typeof en = {
     failed: 'マップを読み込めませんでした',
     hidden: '場所は非表示です',
     hiddenText: '管理者が撮影場所の表示をオフにしているため、マップに表示するものがありません。',
+    tilesNote: '地図は OpenStreetMap のサーバーが描画します。IP アドレスと表示している範囲は見えますが、そこにどの写真があるかは分かりません。',
     photosHere: 'ここに {n} 枚の写真',
   },
   compare: {
