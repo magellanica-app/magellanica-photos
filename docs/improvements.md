@@ -41,6 +41,7 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 35 | [Find by file name, and sort by date added](#35-find-by-file-name-and-sort-by-date-added) | Done | |
 | 36 | [Resumable uploads](#36-resumable-uploads) | Built, in the server and the apps; checked on the development stack with a simulator and an emulator | S3 multipart in the apps; a check with real phones away from home |
 | 37 | [HTTPS from the application itself](#37-https-from-the-application-itself) | Built; checked in backend tests | A check with the NAS and real phones |
+| 38 | [Paired phones: leave on removal, expire when idle](#38-paired-phones-leave-on-removal-expire-when-idle) | Planned | Decisions on the expiry; the server, then the apps |
 
 ## 1. Administration page
 
@@ -1052,3 +1053,16 @@ Decided on 2026-12-13:
 When a self-signed certificate is replaced, its fingerprint changes and each phone has to accept it again. The apps must say so clearly instead of only pausing the backup.
 
 Checked on 2026-12-13 in Safari and Chrome, which let a visitor past the warning, and in an iOS 27.2 simulator: pairing with the fingerprint and a background upload work with the certificate the application makes, which is valid for ten years. Not yet on a real iPhone.
+
+## 38. Paired phones: leave on removal, expire when idle
+
+**Status:** planned on 2026-12-15. The expiry waits for decisions; the first two parts are settled.
+
+A device token (improvement 29) has no end: it works until the owner revokes it in the profile, and removing the server in the app only forgets it on the phone. The plan:
+
+- **Leave from the phone.** `DELETE /api/v1/device`, Bearer only, deletes the row of the token that sent it and answers 204; the cookie does not reach it. When a phone's user removes a Magellanica server in an app, the app calls it first, with a short timeout, and removes the server either way: a failed call is told to the user, who can disconnect the phone in the profile.
+- **A lost phone** is disconnected in the profile, which lists each phone with its name, platform and last use. The deployment guide and the privacy policy say so.
+- **Expiry by inactivity** (to decide): a token not used for a set time stops working, counted from `COALESCE(last_used_at, created_at)`. A phone that backs up regularly never meets it. The server tells a device its window in `GET /me`; the app keeps the time of its last contact and warns before the end, because a phone that cannot reach the server cannot be warned by it. The profile shows when each phone would expire. An expired or revoked phone is told to pair again; the apps already pause a storage that answers 401.
+
+To decide: the length of the window; whether WebDAV app passwords expire too, which would silently stop an idle sync app; and whether an expired token is deleted or kept marked, which decides whether it counts towards the limit of 20 phones.
+
