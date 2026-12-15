@@ -12,6 +12,7 @@ const PASSWORD = process.env.E2E_PASSWORD
 const here = dirname(fileURLToPath(import.meta.url))
 const FIXTURES = join(here, '../../backend/internal/media/testdata')
 const RESULTS = join(here, 'results')
+const TILE_HOST = 'https://tile.openstreetmap.org/'
 const PHOTOS = ['landscape.jpg', 'landscape.png', 'landscape.webp', 'landscape.heic', 'rotated.jpg'].map((f) => join(FIXTURES, f))
 
 mkdirSync(RESULTS, { recursive: true })
@@ -22,6 +23,8 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, loc
 
 const problems = []
 let loggedIn = false
+// A step that makes the server refuse on purpose says so, so that its answers are not problems.
+let expectedRefusal = false
 
 // What the Content-Security-Policy blocks is never sent and throws nothing, and a worker of the map
 // that does not load fails as quietly: only the console tells.
@@ -40,7 +43,7 @@ page.on('pageerror', (error) => problems.push(`page error: ${error.message}`))
 watchConsole(page)
 page.on('response', (response) => {
   // Before logging in, the application asks who the user is and gets a 401.
-  if (response.status() >= 400 && loggedIn) {
+  if (response.status() >= 400 && loggedIn && !expectedRefusal) {
     problems.push(`${response.status()} ${response.request().method()} ${response.url()}`)
   }
 })
@@ -696,13 +699,16 @@ const steps = {
     await page.getByLabel('rotated.jpg', { exact: true }).click()
     // The SPA fallback answers a missing file with the page, so the worker's type is checked.
     const worker = page.waitForResponse((r) => r.url().includes('maplibre-gl-worker'))
+    // The request is asked for, whether or not the public server answers where the test runs.
+    const tileRequest = page.waitForRequest((r) => r.url().startsWith(TILE_HOST))
     await page.getByTestId('viewer').getByRole('link', { name: '59.93000, 30.33000' }).click()
     await page.waitForURL(/\/map\?/)
     const type = (await worker).headers()['content-type']
     if (!type?.includes('javascript')) {
       throw new Error(`the map's worker is served as ${type}`)
     }
-    // Tiles come from the public servers and are not checked: the markers are.
+    // Tiles come from the public servers; that they are asked for is checked, what they show is not.
+    await tileRequest
     const marker = page.locator('.fp-marker').first()
     await marker.waitFor()
     await marker.click()
@@ -728,6 +734,24 @@ const steps = {
         }
       }
     }, 'rotated.jpg')
+  },
+  'the map asks OpenStreetMap for nothing where locations are hidden': async () => {
+    const asked = []
+    expectedRefusal = true
+    await page.route('**/api/v1/photos/map*', (route) => route.fulfill({ status: 403, contentType: 'application/json', body: '{"error":"locations are hidden"}' }))
+    page.on('request', (r) => {
+      if (r.url().startsWith(TILE_HOST)) {
+        asked.push(r.url())
+      }
+    })
+    await page.goto(`${BASE}/map`)
+    await page.getByText('Locations are hidden').waitFor()
+    await page.waitForTimeout(1500)
+    await page.unroute('**/api/v1/photos/map*')
+    expectedRefusal = false
+    if (asked.length > 0) {
+      throw new Error(`the map asked OpenStreetMap for tiles with locations hidden: ${asked[0]}`)
+    }
   },
   'zoom a photo to its own resolution, then choose originals for zooming and details in the profile': async () => {
     const image = page.getByTestId('viewer-image')
