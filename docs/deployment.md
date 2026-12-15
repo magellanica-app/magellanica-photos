@@ -120,7 +120,7 @@ Processing continues after a restart. A job that was running during a clean stop
 
 ### Logs
 
-The application writes its log to the container output, which `docker compose logs app` shows. At the default `info` level, it holds errors, requests that failed or took over a second, and every WebDAV request. `debug` adds every other request. Set `LOG_FORMAT=json` to feed the log to a collector.
+The application writes its log to the container output, which `docker compose logs app` shows. At the default `info` level, it holds errors, requests that failed or took over a second, and WebDAV requests that failed or took over a second. `debug` adds every other request. Set `LOG_FORMAT=json` to feed the log to a collector.
 
 Docker keeps the application's log in five files of up to 10 MB, dropping the oldest.
 
@@ -206,7 +206,7 @@ The picker also exports a video anew each time it is chosen, with the export tim
 
 Revoke a password in the profile if a device is lost. Whoever has it can upload photos as that user and download the originals uploaded over WebDAV, but not log in to the web interface.
 
-The server logs every WebDAV request with its method, path, status and client, to see how real clients behave.
+The server logs a WebDAV request with its method, status, duration and the user's number, never its path, login or agent. An app password is 100 random bits and cannot be guessed, so the application does not limit wrong ones; limit the rate of requests to `/webdav` in the proxy if the server is public.
 
 ## RAW photos
 

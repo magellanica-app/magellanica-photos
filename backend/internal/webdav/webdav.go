@@ -66,10 +66,23 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if ok {
 		h.serve(rec, r, user)
 	}
-	// While WebDAV is a hypothesis, every request is logged to see how real
-	// clients behave.
-	slog.Info("webdav", "method", r.Method, "path", r.URL.Path, "status", rec.status,
-		"user", user.Login, "agent", r.UserAgent(), "duration", time.Since(start).Round(time.Millisecond))
+	// What the request names is not logged: file names and logins are the user's, and a client's
+	// agent says what device it is. A user number is enough to follow a client's requests.
+	duration := time.Since(start)
+	attrs := []any{"method", r.Method, "status", rec.status, "duration", duration.Round(time.Millisecond)}
+	if ok {
+		attrs = append(attrs, "user_id", user.ID)
+	}
+	slog.Log(r.Context(), requestLevel(rec.status, duration), "webdav", attrs...)
+}
+
+// requestLevel logs a request at debug level when it succeeds quickly and at info level when it
+// fails or is slow, as the web interface does.
+func requestLevel(status int, duration time.Duration) slog.Level {
+	if status >= 400 || duration >= time.Second {
+		return slog.LevelInfo
+	}
+	return slog.LevelDebug
 }
 
 func (h *Handler) authenticate(w http.ResponseWriter, r *http.Request) (store.User, bool) {
@@ -87,6 +100,9 @@ func (h *Handler) authenticate(w http.ResponseWriter, r *http.Request) (store.Us
 		internalError(w, r, err)
 		return store.User{}, false
 	}
+	// No limit on wrong passwords here: an app password is 100 random bits, which cannot be guessed,
+	// and a limit would also turn away the user's other devices when one keeps a revoked password.
+	// A limit on the rate of requests is for the proxy.
 	if row.LastUsedAt == nil || time.Since(*row.LastUsedAt) > touchInterval {
 		if err := h.Queries.TouchAppPassword(r.Context(), row.AppPasswordID); err != nil {
 			slog.Warn("record app password use", "error", err)
@@ -101,7 +117,7 @@ func unauthorized(w http.ResponseWriter) {
 }
 
 func internalError(w http.ResponseWriter, r *http.Request, err error) {
-	slog.Error("webdav request failed", "method", r.Method, "path", r.URL.Path, "error", err)
+	slog.Error("webdav request failed", "method", r.Method, "error", err)
 	http.Error(w, "internal error", http.StatusInternalServerError)
 }
 
@@ -130,7 +146,7 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, user store.User)
 			LockSystem: h.lockSystem(user.ID),
 			Logger: func(r *http.Request, err error) {
 				if err != nil && !os.IsNotExist(err) {
-					slog.Warn("webdav", "method", r.Method, "path", r.URL.Path, "error", err)
+					slog.Warn("webdav", "method", r.Method, "error", err)
 				}
 			},
 		}).ServeHTTP(w, r)

@@ -4,6 +4,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- WebDAV requests are logged without their path, login and the client's agent, and ones that succeed quickly only at `debug` level.
+- When the server does not answer, or fails, the web interface keeps the user signed in and offers to try again, instead of showing the login page. A sign-out the server did not confirm is reported.
 - The application can serve HTTPS itself, next to HTTP: `HTTPS_ADDR` turns it on, with a certificate from `TLS_CERT_FILE` and `TLS_KEY_FILE`, or one it makes once and keeps in `TLS_DIR`.
 - A phone is paired over HTTPS only: the QR code no longer holds `http` addresses, so open the web interface over HTTPS, or set `PUBLIC_URL` to an `https` address. When the application serves the certificate itself, the code carries its fingerprint.
 - By date added the timeline has a title for each month the photos were added in.
