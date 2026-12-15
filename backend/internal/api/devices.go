@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -33,8 +34,8 @@ const (
 	maxCheckHashes    = 500
 	// deviceIdleLimit is how long a phone may go without calling the server before its token stops
 	// working. Every call starts the time again, so a phone that backs up never meets it.
-	deviceIdleLimit = 90 * 24 * time.Hour
 	deviceIdleDays  = 90
+	deviceIdleLimit = deviceIdleDays * 24 * time.Hour
 	maxFileNameLen  = 255
 )
 
@@ -76,7 +77,7 @@ func (s *server) deviceOrSession(next http.HandlerFunc) http.HandlerFunc {
 		}
 		if deviceExpired(row.LastUsedAt, row.DeviceCreatedAt) {
 			// Not touched: a call that is refused does not keep the token alive.
-			writeError(w, http.StatusUnauthorized, "this phone has not connected for 90 days: connect it again")
+			writeError(w, http.StatusUnauthorized, fmt.Sprintf("this phone has not connected for %d days: connect it again", deviceIdleDays))
 			return
 		}
 		if row.LastUsedAt == nil || time.Since(*row.LastUsedAt) > deviceTouchPeriod {

@@ -73,6 +73,9 @@ func TestDeviceExpiresWhenIdle(t *testing.T) {
 		t.Error("a refused call renewed the phone")
 	}
 	wantStatus(t, old.put("/api/v1/device/files?name=a.jpg", []byte("x")), http.StatusUnauthorized)
+	// The pieces of a resumable upload are no way round it.
+	wantStatus(t, old.do(http.MethodPost, uploadsPath, nil, ""), http.StatusUnauthorized)
+	wantStatus(t, old.do(http.MethodHead, uploadsPath+"/abc", nil, ""), http.StatusUnauthorized)
 	wantStatus(t, fresh.get("/api/v1/me"), http.StatusOK)
 
 	// The profile still lists it, marked.
