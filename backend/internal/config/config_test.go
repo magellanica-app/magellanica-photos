@@ -165,3 +165,55 @@ func TestLoadHTTPS(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadRefusesExampleSecrets(t *testing.T) {
+	tests := []struct {
+		name string
+		env  map[string]string
+		want string
+	}{
+		{"database password", map[string]string{"DATABASE_URL": "postgres://magellanica:change-me-app@postgres:5432/photos"}, "Database role"},
+		{"database password in other case", map[string]string{"DATABASE_URL": "postgres://magellanica:Change-Me@postgres:5432/photos"}, "Database role"},
+		{"database password as the guide writes it", map[string]string{"DATABASE_URL": "postgres://magellanica:<change-me-app>@postgres:5432/photos"}, "Database role"},
+		{"media token", map[string]string{"MEDIA_TOKEN": "change-me-media-token"}, "MEDIA_TOKEN"},
+		{"media token as the guide writes it", map[string]string{"MEDIA_TOKEN": "<change-me-media-token>"}, "MEDIA_TOKEN"},
+		{"transcoder token", map[string]string{"TRANSCODER_URL": "http://t:1", "TRANSCODER_TOKEN": "change-me"}, "TRANSCODER_TOKEN"},
+		{"ml token", map[string]string{"ML_TOKEN": "change-me"}, "ML_TOKEN"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setenv(t, map[string]string{"MEDIA_TOKEN": "", "TRANSCODER_URL": "", "TRANSCODER_TOKEN": "", "ML_TOKEN": ""})
+			for name, value := range tt.env {
+				t.Setenv(name, value)
+			}
+			if _, err := Load(); err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("Load() error = %v, want one naming %q", err, tt.want)
+			}
+		})
+	}
+
+	setenv(t, map[string]string{"DATABASE_URL": "postgres://magellanica:s3cretOfMyOwn@postgres:5432/photos", "MEDIA_TOKEN": "", "TRANSCODER_TOKEN": "", "ML_TOKEN": "a-token-of-my-own"})
+	if _, err := Load(); err != nil {
+		t.Errorf("Load() with passwords of one's own = %v", err)
+	}
+}
+
+func TestPlainHTTPLinks(t *testing.T) {
+	tests := []struct {
+		ml, transcoder string
+		want           []string
+	}{
+		{"http://mac.local:8090", "", []string{"ML_URL"}},
+		{"http://192.168.1.5:8090", "http://10.0.0.2:1", []string{"ML_URL", "TRANSCODER_URL"}},
+		{"https://ml.example.com", "", nil},
+		{"http://127.0.0.1:8090", "http://localhost:1", nil},
+		{"http://[::1]:8090", "http://transcoder:8000", nil},
+		{"", "", nil},
+	}
+	for _, tt := range tests {
+		got := Config{MLURL: tt.ml, TranscoderURL: tt.transcoder}.PlainHTTPLinks()
+		if strings.Join(got, ",") != strings.Join(tt.want, ",") {
+			t.Errorf("PlainHTTPLinks(%q, %q) = %v, want %v", tt.ml, tt.transcoder, got, tt.want)
+		}
+	}
+}

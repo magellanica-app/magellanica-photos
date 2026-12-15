@@ -4,6 +4,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- The application does not start while the password in `DATABASE_URL`, or `MEDIA_TOKEN`, `TRANSCODER_TOKEN` or `ML_TOKEN`, is still an example of the guide (it holds `change-me`). The guide now writes its examples as `<change-me-app>`, and `.env.example` leaves the three secrets empty, so that compose asks for them. On an existing installation change the database role's password too: see "Database role" in the deployment guide.
+- The application warns at start when `ML_URL` or `TRANSCODER_URL` is an `http` address of another machine, over which a token and photo previews travel unencrypted.
 - WebDAV requests are logged without their path, login and the client's agent, and ones that succeed quickly only at `debug` level.
 - When the server does not answer, or fails, the web interface keeps the user signed in and offers to try again, instead of showing the login page. A sign-out the server did not confirm is reported.
 - The application can serve HTTPS itself, next to HTTP: `HTTPS_ADDR` turns it on, with a certificate from `TLS_CERT_FILE` and `TLS_KEY_FILE`, or one it makes once and keeps in `TLS_DIR`.

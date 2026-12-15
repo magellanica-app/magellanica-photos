@@ -230,7 +230,7 @@ ML_TOKEN=<token> ML_FACES=1 make ml
 
 The first start downloads the models from Hugging Face, about 1.5 GB for search and 40 MB for faces. Then set `ML_URL` to the service's address, such as `http://mac.local:8090`, and `ML_TOKEN` to the same token for the application, in `.env` or in the TrueNAS YAML under `app` → `environment`, and restart it. The application finds the service within 30 seconds. The administration page shows the progress of search, and People fill in from the photos already in the library. Old and faded photos where no face is found at once are checked again with stretched contrast, which also finds faces in flowers and leaves; such faces join People only from the confidence set under People on the administration page (0.75 by default, lower it for a library of film scans). Update the ML service together with the application: People pause until it reports face scores.
 
-The token travels over plain HTTP, and face vectors are biometric data, so keep the service on the home network.
+The token travels over plain HTTP, and face vectors are biometric data, so keep the service on the home network. The application logs a warning at each start while `ML_URL` or `TRANSCODER_URL` is an `http` address of another machine (not loopback, not a service of the same compose network); it still works.
 
 ## Signing in with a provider
 
@@ -393,6 +393,8 @@ On TrueNAS, run the commands in the shell with `sudo docker exec` and the contai
 
 ## Database role
 
+The application does not start while the password in `DATABASE_URL`, or `MEDIA_TOKEN`, `TRANSCODER_TOKEN` or `ML_TOKEN`, still holds `change-me`, as the examples in this guide, written as `<change-me-app>`, do. Replace each with a value of your own. The password of the role is also set in the database: on an installation that exists, set the role's password in `psql` with `\password magellanica`, as in [Moving an existing installation](#moving-an-existing-installation), and not only in `.env`, which `POSTGRES_PASSWORD` and `APP_DB_PASSWORD` take effect from only when the database is first made.
+
 The application signs in to PostgreSQL as `magellanica`, a role without SUPERUSER that owns the database, so that whoever takes over the application cannot run commands in the database's container. The superuser `photos` stays for the backups and for restoring. A new database gets the role by itself, from `APP_DB_PASSWORD`.
 
 ### Moving an existing installation
@@ -547,7 +549,7 @@ The transcoder reads the videos from the library and the cache, and writes the c
      app:
        environment:
          TRANSCODER_URL: http://transcoder:8091
-         TRANSCODER_TOKEN: change-me
+         TRANSCODER_TOKEN: <change-me>
 
      transcoder:
        image: ghcr.io/magellanica-app/magellanica-photos-transcoder:latest-intel
@@ -555,7 +557,7 @@ The transcoder reads the videos from the library and the cache, and writes the c
        cap_drop: [ALL]
        security_opt: ['no-new-privileges:true']
        environment:
-         TRANSCODER_TOKEN: change-me
+         TRANSCODER_TOKEN: <change-me>
        devices:
          - /dev/dri/renderD128:/dev/dri/renderD128
        group_add:
@@ -601,8 +603,8 @@ services:
     environment:
       POSTGRES_USER: photos
       POSTGRES_DB: photos
-      POSTGRES_PASSWORD: change-me
-      APP_DB_PASSWORD: change-me-app
+      POSTGRES_PASSWORD: <change-me>
+      APP_DB_PASSWORD: <change-me-app>
       PGDATA: /var/lib/postgresql/data/pgdata
     command: [postgres, -c, shared_buffers=1GB, -c, effective_cache_size=4GB]
     volumes:
@@ -630,12 +632,12 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://magellanica:change-me-app@postgres:5432/photos
+      DATABASE_URL: postgres://magellanica:<change-me-app>@postgres:5432/photos
       WORKERS: 3
       IMPORT_STABLE_SECONDS: 60
       LOG_LEVEL: info
       MEDIA_SOCKET: /run/media/socket
-      MEDIA_TOKEN: change-me-media-token
+      MEDIA_TOKEN: <change-me-media-token>
       LIBRARY_RO_DIR: /data/ro/library
       CACHE_RO_DIR: /data/ro/cache
       HTTPS_ADDR: ':8443'
@@ -677,7 +679,7 @@ services:
       - app
     environment:
       MEDIA_SOCKET: /run/media/socket
-      MEDIA_TOKEN: change-me-media-token
+      MEDIA_TOKEN: <change-me-media-token>
     logging:
       driver: json-file
       options:
@@ -706,7 +708,7 @@ services:
       PGHOST: postgres
       PGUSER: photos
       PGDATABASE: photos
-      PGPASSWORD: change-me
+      PGPASSWORD: <change-me>
       BACKUP_TIME: '03:00'
       BACKUP_KEEP: 14
       TZ: Europe/Moscow
@@ -766,7 +768,7 @@ To make H.264 copies as described in [Video copies](#video-copies), add two line
 
 ```yaml
       TRANSCODER_URL: http://transcoder:8091
-      TRANSCODER_TOKEN: change-me-too
+      TRANSCODER_TOKEN: <change-me-too>
 ```
 
 and the transcoder under `services`, with the image for your graphics, the group of the render node from `stat -c %g /dev/dri/renderD128`, the same token and the datasets of the application:
@@ -783,7 +785,7 @@ and the transcoder under `services`, with the image for your graphics, the group
     devices:
       - /dev/dri/renderD128:/dev/dri/renderD128
     environment:
-      TRANSCODER_TOKEN: change-me-too
+      TRANSCODER_TOKEN: <change-me-too>
     volumes:
       - /mnt/pool/magellanica/library:/data/library:ro
       - /mnt/pool/magellanica/folders:/data/folders:ro

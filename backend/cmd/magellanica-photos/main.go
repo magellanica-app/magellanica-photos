@@ -92,6 +92,9 @@ func run(args []string) error {
 		return err
 	}
 	setupLogging(cfg)
+	for _, name := range cfg.PlainHTTPLinks() {
+		slog.Warn("the link is plain HTTP: what goes over it, a token included, can be read on the way; keep it inside a network you trust, or use https", "setting", name)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

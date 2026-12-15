@@ -4,8 +4,10 @@ package config
 import (
 	"errors"
 	"log/slog"
+	"net/netip"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -126,6 +128,9 @@ func Load() (Config, error) {
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is required")
 	}
+	if err := refuseExampleSecrets(cfg); err != nil {
+		return Config{}, err
+	}
 	if cfg.TranscoderURL != "" && cfg.TranscoderToken == "" {
 		return Config{}, errors.New("TRANSCODER_TOKEN is required with TRANSCODER_URL")
 	}
@@ -230,4 +235,46 @@ func getenv(name, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+// exampleSecretMark is in every secret that the guide shows, as <change-me-app>, and in those of its older examples.
+const exampleSecretMark = "change-me"
+
+// refuseExampleSecrets stops the start with a password or token that is the example from the guide,
+// which is public: whoever reads it knows it.
+func refuseExampleSecrets(cfg Config) error {
+	isExample := func(secret string) bool {
+		return strings.Contains(strings.ToLower(secret), exampleSecretMark)
+	}
+	// The whole address, as an example such as postgres://magellanica:<change-me-app>@host is not a URL to parse.
+	if isExample(cfg.DatabaseURL) {
+		return errors.New("DATABASE_URL holds the example password from the guide: give the role of the application a password of its own. " +
+			"On a database that exists, change it there as well, as described under \"Database role\" in docs/deployment.md")
+	}
+	for name, secret := range map[string]string{"MEDIA_TOKEN": cfg.MediaToken, "TRANSCODER_TOKEN": cfg.TranscoderToken, "ML_TOKEN": cfg.MLToken} {
+		if isExample(secret) {
+			return errors.New(name + " is the example from the guide: use one of your own, such as the output of: openssl rand -hex 32")
+		}
+	}
+	return nil
+}
+
+// PlainHTTPLinks names the settings that send photos' previews, search words or a token to another
+// machine over plain HTTP. Loopback and a single-word host, which is a service in the same
+// container network, are left out.
+func (c Config) PlainHTTPLinks() []string {
+	var names []string
+	for name, address := range map[string]string{"ML_URL": c.MLURL, "TRANSCODER_URL": c.TranscoderURL} {
+		u, err := url.Parse(address)
+		if err != nil || u.Scheme != "http" {
+			continue
+		}
+		host := u.Hostname()
+		if ip, err := netip.ParseAddr(host); (err == nil && ip.IsLoopback()) || host == "localhost" || (err != nil && !strings.Contains(host, ".")) {
+			continue
+		}
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	return names
 }
