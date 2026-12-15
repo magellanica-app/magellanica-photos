@@ -6,6 +6,7 @@ import { useDisplay, useTheme } from 'vuetify'
 import logo from './assets/logo.png'
 import AppearanceMenu from './components/AppearanceMenu.vue'
 import AppToasts from './components/AppToasts.vue'
+import EmptyState from './components/EmptyState.vue'
 import UploadDialog, { type AlbumChoice } from './components/UploadDialog.vue'
 import UploadPanel from './components/UploadPanel.vue'
 import { api } from './api/client'
@@ -235,9 +236,12 @@ window.addEventListener('beforeunload', (event) => {
     </v-navigation-drawer>
 
     <v-main>
-      <div v-if="auth.unavailable" class="page-panel d-flex flex-column align-center ga-4 pa-8" role="alert">
-        <p>{{ t('common.sessionUnavailable') }}</p>
-        <v-btn :loading="retrying" @click="retrySession">{{ t('common.retry') }}</v-btn>
+      <div v-if="auth.unavailable" class="page-panel d-flex flex-column">
+        <EmptyState icon="fa-triangle-exclamation" :title="t('common.sessionUnavailable')" danger>
+          <template #actions>
+            <v-btn color="primary" :loading="retrying" @click="retrySession">{{ t('common.retry') }}</v-btn>
+          </template>
+        </EmptyState>
       </div>
       <div v-else-if="auth.user" class="page-panel">
         <router-view :key="$route.path" />
