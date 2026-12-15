@@ -4,6 +4,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- A paired phone that does not call the server for 90 days stops working; it stays in Profile → Phones, marked as expired, until it is disconnected, and an expired phone does not count towards the limit of 20. A phone that backs up is not affected. WebDAV app passwords do not expire.
+- A paired phone can take itself off the server with `DELETE /api/v1/device`, which the apps will use when the server is removed from them. The list of phones has `expiresAt` and `expired`, and `GET /me` tells a phone `deviceIdleDays`.
 - The application does not start while the password in `DATABASE_URL`, or `MEDIA_TOKEN`, `TRANSCODER_TOKEN` or `ML_TOKEN`, is still an example of the guide (it holds `change-me`). The guide now writes its examples as `<change-me-app>`, and `.env.example` leaves the three secrets empty, so that compose asks for them. On an existing installation change the database role's password too: see "Database role" in the deployment guide.
 - The application warns at start when `ML_URL` or `TRANSCODER_URL` is an `http` address of another machine, over which a token and photo previews travel unencrypted.
 - WebDAV requests are logged without their path, login and the client's agent, and ones that succeed quickly only at `debug` level.

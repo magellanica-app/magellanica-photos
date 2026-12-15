@@ -555,6 +555,8 @@ export default {
     device: 'Device',
     created: 'Created',
     lastUsed: 'Last used',
+    phoneExpires: 'Expires {date} if unused',
+    phoneExpired: 'Expired: connect the phone again',
     never: 'Never',
     noAppPasswords: 'No app passwords yet.',
     revoke: 'Revoke {name}',

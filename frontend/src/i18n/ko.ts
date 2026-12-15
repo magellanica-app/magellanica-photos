@@ -554,6 +554,8 @@ const ko: typeof en = {
     device: '기기',
     created: '생성일',
     lastUsed: '마지막 사용',
+    phoneExpires: '사용하지 않으면 {date}에 만료',
+    phoneExpired: '만료됨: 휴대전화를 다시 연결하세요',
     never: '없음',
     noAppPasswords: '아직 앱 비밀번호가 없습니다.',
     revoke: '{name} 해지',

@@ -555,6 +555,8 @@ const it: typeof en = {
     device: 'Dispositivo',
     created: 'Creata',
     lastUsed: 'Ultimo uso',
+    phoneExpires: 'Scade il {date} se non usato',
+    phoneExpired: 'Scaduto: collega di nuovo il telefono',
     never: 'Mai',
     noAppPasswords: 'Ancora nessuna password per app.',
     revoke: 'Revoca {name}',

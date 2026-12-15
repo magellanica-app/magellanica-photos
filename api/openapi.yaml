@@ -552,6 +552,21 @@ paths:
                 $ref: "#/components/schemas/DevicePairing"
         "400":
           $ref: "#/components/responses/Error"
+  /device:
+    delete:
+      operationId: leaveDevice
+      summary: A paired phone takes itself off the server
+      description: >-
+        Deletes the token that sent the request, and no other. The cookie of a
+        browser does not work here. A token that has expired still does, so that
+        a phone idle for long can still leave. A token already revoked answers 401.
+      security:
+        - device: []
+      responses:
+        "204":
+          description: The token no longer works
+        "401":
+          $ref: "#/components/responses/Error"
   /me/devices/{id}:
     parameters:
       - $ref: "#/components/parameters/Id"
@@ -3875,6 +3890,9 @@ components:
           $ref: "#/components/schemas/Role"
         disabled:
           type: boolean
+        deviceIdleDays:
+          description: Only in the answer to a paired phone. How many days without a call end its token
+          type: integer
         hasPassword:
           description: False for an account made by a sign-in through a provider, until it sets a password
           type: boolean
@@ -4561,7 +4579,7 @@ components:
           format: date-time
     Device:
       type: object
-      required: [id, name, platform, createdAt, lastUsedAt]
+      required: [id, name, platform, createdAt, lastUsedAt, expiresAt, expired]
       properties:
         id:
           type: integer
@@ -4577,6 +4595,13 @@ components:
           description: When the phone last called the server, to within a minute
           type: [string, "null"]
           format: date-time
+        expiresAt:
+          description: When the token stops working if the phone stays idle (90 days after its last call, or after pairing)
+          type: string
+          format: date-time
+        expired:
+          description: The token has stopped working. The phone stays in the list until it is disconnected
+          type: boolean
     DevicePairing:
       type: object
       required: [code, expiresAt, addresses, uri, qr]

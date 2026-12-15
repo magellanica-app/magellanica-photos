@@ -155,6 +155,7 @@ func NewHandler(deps Deps) http.Handler {
 	mux.HandleFunc("GET /api/v1/me/devices", s.authenticated(s.listDevices))
 	mux.HandleFunc("POST /api/v1/me/devices/pairing", s.authenticated(s.startPairing))
 	mux.HandleFunc("DELETE /api/v1/me/devices/{id}", s.authenticated(s.deleteDevice))
+	mux.HandleFunc("DELETE /api/v1/device", s.leaveDevice)
 	mux.HandleFunc("GET /api/v1/me/webdav-folders", s.authenticated(s.listWebDAVFolders))
 	mux.HandleFunc("GET /api/v1/me/webdav-albums", s.authenticated(s.listWebDAVAlbums))
 	mux.HandleFunc("POST /api/v1/me/webdav-albums", s.authenticated(s.createWebDAVAlbum))

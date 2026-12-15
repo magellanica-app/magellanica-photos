@@ -31,7 +31,11 @@ const (
 	pairingKey        = "pairing"
 	deviceTouchPeriod = time.Minute
 	maxCheckHashes    = 500
-	maxFileNameLen    = 255
+	// deviceIdleLimit is how long a phone may go without calling the server before its token stops
+	// working. Every call starts the time again, so a phone that backs up never meets it.
+	deviceIdleLimit = 90 * 24 * time.Hour
+	deviceIdleDays  = 90
+	maxFileNameLen  = 255
 )
 
 type deviceKey struct{}
@@ -70,6 +74,11 @@ func (s *server) deviceOrSession(next http.HandlerFunc) http.HandlerFunc {
 			internalError(w, r, err)
 			return
 		}
+		if deviceExpired(row.LastUsedAt, row.DeviceCreatedAt) {
+			// Not touched: a call that is refused does not keep the token alive.
+			writeError(w, http.StatusUnauthorized, "this phone has not connected for 90 days: connect it again")
+			return
+		}
 		if row.LastUsedAt == nil || time.Since(*row.LastUsedAt) > deviceTouchPeriod {
 			if err := s.Queries.TouchAppPassword(r.Context(), row.DeviceID); err != nil {
 				slog.Warn("record device use", "error", err)
@@ -86,10 +95,28 @@ type deviceJSON struct {
 	Platform   string     `json:"platform"`
 	CreatedAt  time.Time  `json:"createdAt"`
 	LastUsedAt *time.Time `json:"lastUsedAt"`
+	// ExpiresAt is when the token stops working if the phone stays idle; Expired says it has.
+	ExpiresAt time.Time `json:"expiresAt"`
+	Expired   bool      `json:"expired"`
 }
 
-func toDeviceJSON(p store.AppPassword) deviceJSON {
-	return deviceJSON{ID: p.ID, Name: p.Name, Platform: p.Platform, CreatedAt: p.CreatedAt, LastUsedAt: p.LastUsedAt}
+func toDeviceJSON(p store.AppPassword, now time.Time) deviceJSON {
+	expires := deviceExpiry(p.LastUsedAt, p.CreatedAt)
+	return deviceJSON{ID: p.ID, Name: p.Name, Platform: p.Platform, CreatedAt: p.CreatedAt, LastUsedAt: p.LastUsedAt,
+		ExpiresAt: expires, Expired: !now.Before(expires)}
+}
+
+// deviceExpiry is when a phone's token stops working if the phone does not call the server before.
+func deviceExpiry(lastUsed *time.Time, created time.Time) time.Time {
+	since := created
+	if lastUsed != nil {
+		since = *lastUsed
+	}
+	return since.Add(deviceIdleLimit)
+}
+
+func deviceExpired(lastUsed *time.Time, created time.Time) bool {
+	return !time.Now().Before(deviceExpiry(lastUsed, created))
 }
 
 func (s *server) listDevices(w http.ResponseWriter, r *http.Request) {
@@ -99,8 +126,9 @@ func (s *server) listDevices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := make([]deviceJSON, len(devices))
+	now := time.Now()
 	for i, d := range devices {
-		out[i] = toDeviceJSON(d)
+		out[i] = toDeviceJSON(d, now)
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -256,7 +284,8 @@ func (s *server) pairDevice(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "the code is wrong or has expired")
 		return
 	}
-	count, err := s.Queries.CountDevices(r.Context(), user.ID)
+	cutoff := time.Now().Add(-deviceIdleLimit)
+	count, err := s.Queries.CountDevices(r.Context(), store.CountDevicesParams{UserID: user.ID, Cutoff: &cutoff})
 	if err != nil {
 		internalError(w, r, err)
 		return
@@ -416,4 +445,26 @@ func (s *server) answerReceived(w http.ResponseWriter, r *http.Request, res inge
 		status = http.StatusOK
 	}
 	writeJSON(w, status, map[string]any{"photo": toPhotoJSON(res.Photo, showLocation), "duplicate": res.Duplicate, "status": "present"})
+}
+
+// leaveDevice is a phone taking itself off the server: it deletes the token that sent the request,
+// which is the only thing it can name, and so cannot touch another phone. The cookie does not reach
+// it, and a token that has expired still can, as a phone about to be removed may have been idle.
+func (s *server) leaveDevice(w http.ResponseWriter, r *http.Request) {
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok || token == "" {
+		writeError(w, http.StatusUnauthorized, "not logged in")
+		return
+	}
+	n, err := s.Queries.DeleteOwnDevice(r.Context(), auth.HashSessionToken(token))
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	if n == 0 {
+		// Already gone: revoked in the profile, or never paired.
+		writeError(w, http.StatusUnauthorized, "not logged in")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

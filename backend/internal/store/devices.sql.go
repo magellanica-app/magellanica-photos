@@ -11,11 +11,18 @@ import (
 )
 
 const countDevices = `-- name: CountDevices :one
-SELECT count(*) FROM app_passwords WHERE user_id = $1 AND kind = 'device'
+SELECT count(*) FROM app_passwords
+WHERE user_id = $1 AND kind = 'device' AND COALESCE(last_used_at, created_at) > $2
 `
 
-func (q *Queries) CountDevices(ctx context.Context, userID int64) (int64, error) {
-	row := q.db.QueryRow(ctx, countDevices, userID)
+type CountDevicesParams struct {
+	UserID int64
+	Cutoff *time.Time
+}
+
+// Phones that are idle past the cutoff stay listed, marked as expired, but are not counted against the limit.
+func (q *Queries) CountDevices(ctx context.Context, arg CountDevicesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countDevices, arg.UserID, arg.Cutoff)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -72,19 +79,34 @@ func (q *Queries) DeleteDevice(ctx context.Context, arg DeleteDeviceParams) (int
 	return result.RowsAffected(), nil
 }
 
+const deleteOwnDevice = `-- name: DeleteOwnDevice :execrows
+DELETE FROM app_passwords WHERE token_hash = $1 AND kind = 'device'
+`
+
+// A phone leaves: its own token, however long it has been idle.
+func (q *Queries) DeleteOwnDevice(ctx context.Context, tokenHash []byte) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOwnDevice, tokenHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getDeviceUser = `-- name: GetDeviceUser :one
-SELECT u.id, u.login, u.password_hash, u.role, u.disabled, u.created_at, u.shared_includes_albums, u.viewer_shows_originals, u.viewer_hidden_fields, u.navigation_hidden_on_phones, u.grid_squares, u.timeline_includes_shared, u.language, u.grid_size, u.email, u.totp_secret, u.totp_enabled, u.totp_last_step, u.albums_include_shared, u.faces_in_albums_only, p.id AS device_id, p.last_used_at
+SELECT u.id, u.login, u.password_hash, u.role, u.disabled, u.created_at, u.shared_includes_albums, u.viewer_shows_originals, u.viewer_hidden_fields, u.navigation_hidden_on_phones, u.grid_squares, u.timeline_includes_shared, u.language, u.grid_size, u.email, u.totp_secret, u.totp_enabled, u.totp_last_step, u.albums_include_shared, u.faces_in_albums_only, p.id AS device_id, p.last_used_at, p.created_at AS device_created_at
 FROM app_passwords p
 JOIN users u ON u.id = p.user_id
 WHERE p.token_hash = $1 AND p.kind = 'device' AND NOT u.disabled
 `
 
 type GetDeviceUserRow struct {
-	User       User
-	DeviceID   int64
-	LastUsedAt *time.Time
+	User            User
+	DeviceID        int64
+	LastUsedAt      *time.Time
+	DeviceCreatedAt time.Time
 }
 
+// The row is found whether or not the phone has expired: the caller tells the two apart.
 func (q *Queries) GetDeviceUser(ctx context.Context, tokenHash []byte) (GetDeviceUserRow, error) {
 	row := q.db.QueryRow(ctx, getDeviceUser, tokenHash)
 	var i GetDeviceUserRow
@@ -111,6 +133,7 @@ func (q *Queries) GetDeviceUser(ctx context.Context, tokenHash []byte) (GetDevic
 		&i.User.FacesInAlbumsOnly,
 		&i.DeviceID,
 		&i.LastUsedAt,
+		&i.DeviceCreatedAt,
 	)
 	return i, err
 }

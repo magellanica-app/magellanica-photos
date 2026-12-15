@@ -554,6 +554,8 @@ const ja: typeof en = {
     device: 'デバイス',
     created: '作成日',
     lastUsed: '最終使用',
+    phoneExpires: '使われなければ {date} に失効',
+    phoneExpired: '失効しました。電話をもう一度接続してください',
     never: 'なし',
     noAppPasswords: 'アプリパスワードはまだありません。',
     revoke: '{name} を取り消す',

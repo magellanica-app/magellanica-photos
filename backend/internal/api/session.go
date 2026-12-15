@@ -237,6 +237,9 @@ func (s *server) getMe(w http.ResponseWriter, r *http.Request) {
 	user := toUserJSON(currentUser(r))
 	if fromDevice(r) {
 		user.TimelineIncludesShared = false
+		// A phone is told its window, as it cannot be told by the server when it stays away.
+		days := deviceIdleDays
+		user.DeviceIdleDays = &days
 	}
 	writeJSON(w, http.StatusOK, user)
 }

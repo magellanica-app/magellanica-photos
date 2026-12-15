@@ -555,6 +555,8 @@ const fr: typeof en = {
     device: 'Appareil',
     created: 'Créé',
     lastUsed: 'Dernière utilisation',
+    phoneExpires: 'Expire le {date} sans utilisation',
+    phoneExpired: 'Expiré : reconnectez le téléphone',
     never: 'Jamais',
     noAppPasswords: 'Aucun mot de passe d’application pour l’instant.',
     revoke: 'Révoquer {name}',

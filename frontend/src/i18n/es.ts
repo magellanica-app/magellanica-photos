@@ -554,6 +554,8 @@ const es: typeof en = {
     device: 'Dispositivo',
     created: 'Creada',
     lastUsed: 'Último uso',
+    phoneExpires: 'Caduca el {date} si no se usa',
+    phoneExpired: 'Caducado: vuelva a conectar el teléfono',
     never: 'Nunca',
     noAppPasswords: 'Aún no hay contraseñas de aplicación.',
     revoke: 'Revocar {name}',

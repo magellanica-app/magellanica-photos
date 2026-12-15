@@ -554,6 +554,8 @@ const zh: typeof en = {
     device: '设备',
     created: '创建时间',
     lastUsed: '上次使用',
+    phoneExpires: '若不使用，将于 {date} 失效',
+    phoneExpired: '已失效：请重新连接手机',
     never: '从未',
     noAppPasswords: '还没有应用密码。',
     revoke: '撤销 {name}',

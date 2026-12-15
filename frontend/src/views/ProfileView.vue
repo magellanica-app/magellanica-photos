@@ -505,7 +505,11 @@ onMounted(() => {
               <div v-if="device.platform" class="text-caption text-medium-emphasis">{{ device.platform }}</div>
             </td>
             <td>{{ formatDate(device.createdAt) }}</td>
-            <td>{{ formatUsed(device.lastUsedAt) }}</td>
+            <td>
+              {{ formatUsed(device.lastUsedAt) }}
+              <div v-if="device.expired" class="text-caption text-error">{{ t('profile.phoneExpired') }}</div>
+              <div v-else class="text-caption text-medium-emphasis">{{ t('profile.phoneExpires', { date: formatDate(device.expiresAt) }) }}</div>
+            </td>
             <td class="text-right">
               <v-btn icon="fa-trash-can" size="small" variant="text" :aria-label="t('profile.revokePhone', { name: device.name })" @click="startDisconnect(device)" />
             </td>

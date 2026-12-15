@@ -554,6 +554,8 @@ const de: typeof en = {
     device: 'Gerät',
     created: 'Erstellt',
     lastUsed: 'Zuletzt verwendet',
+    phoneExpires: 'Läuft am {date} ab, wenn ungenutzt',
+    phoneExpired: 'Abgelaufen: Telefon erneut verbinden',
     never: 'Nie',
     noAppPasswords: 'Noch keine App-Passwörter.',
     revoke: '{name} widerrufen',

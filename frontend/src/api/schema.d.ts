@@ -366,6 +366,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * A paired phone takes itself off the server
+         * @description Deletes the token that sent the request, and no other. The cookie of a browser does not work here. A token that has expired still does, so that a phone idle for long can still leave. A token already revoked answers 401.
+         */
+        delete: operations["leaveDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/devices/{id}": {
         parameters: {
             query?: never;
@@ -2476,6 +2496,8 @@ export interface components {
             login: string;
             role: components["schemas"]["Role"];
             disabled: boolean;
+            /** @description Only in the answer to a paired phone. How many days without a call end its token */
+            deviceIdleDays?: number;
             /** @description False for an account made by a sign-in through a provider, until it sets a password */
             hasPassword: boolean;
             /** @description Whether signing in with the password asks for a code as well */
@@ -2920,6 +2942,13 @@ export interface components {
              * @description When the phone last called the server, to within a minute
              */
             lastUsedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When the token stops working if the phone stays idle (90 days after its last call, or after pairing)
+             */
+            expiresAt: string;
+            /** @description The token has stopped working. The phone stays in the list until it is disconnected */
+            expired: boolean;
         };
         DevicePairing: {
             /** @description The code to type, `xxxx-xxxx` */
@@ -3638,6 +3667,25 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+        };
+    };
+    leaveDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The token no longer works */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
         };
     };
     deleteDevice: {

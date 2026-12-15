@@ -555,6 +555,8 @@ const ru: typeof en = {
     device: 'Устройство',
     created: 'Создан',
     lastUsed: 'Последнее использование',
+    phoneExpires: 'Истекает {date}, если не пользоваться',
+    phoneExpired: 'Истёк: подключите телефон заново',
     never: 'Никогда',
     noAppPasswords: 'Паролей приложений пока нет.',
     revoke: 'Отозвать {name}',

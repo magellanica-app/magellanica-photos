@@ -7,13 +7,20 @@ RETURNING *;
 SELECT * FROM app_passwords WHERE user_id = @user_id AND kind = 'device' ORDER BY created_at, id;
 
 -- name: CountDevices :one
-SELECT count(*) FROM app_passwords WHERE user_id = @user_id AND kind = 'device';
+-- Phones that are idle past the cutoff stay listed, marked as expired, but are not counted against the limit.
+SELECT count(*) FROM app_passwords
+WHERE user_id = @user_id AND kind = 'device' AND COALESCE(last_used_at, created_at) > @cutoff;
 
 -- name: DeleteDevice :execrows
 DELETE FROM app_passwords WHERE id = @id AND user_id = @user_id AND kind = 'device';
 
+-- name: DeleteOwnDevice :execrows
+-- A phone leaves: its own token, however long it has been idle.
+DELETE FROM app_passwords WHERE token_hash = @token_hash AND kind = 'device';
+
 -- name: GetDeviceUser :one
-SELECT sqlc.embed(u), p.id AS device_id, p.last_used_at
+-- The row is found whether or not the phone has expired: the caller tells the two apart.
+SELECT sqlc.embed(u), p.id AS device_id, p.last_used_at, p.created_at AS device_created_at
 FROM app_passwords p
 JOIN users u ON u.id = p.user_id
 WHERE p.token_hash = @token_hash AND p.kind = 'device' AND NOT u.disabled;

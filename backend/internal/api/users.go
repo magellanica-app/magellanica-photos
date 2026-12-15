@@ -21,6 +21,8 @@ type userJSON struct {
 	Login    string `json:"login"`
 	Role     string `json:"role"`
 	Disabled bool   `json:"disabled"`
+	// DeviceIdleDays is only in the answer to a paired phone: how many days idle end its token.
+	DeviceIdleDays *int `json:"deviceIdleDays,omitempty"`
 	// HasPassword is false for an account made by a sign-in through a provider, until it sets one.
 	HasPassword bool `json:"hasPassword"`
 	// TwoFactor is true when signing in with the password asks for a code as well.
