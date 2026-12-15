@@ -14,12 +14,29 @@ export const useAuthStore = defineStore('auth', () => {
   // browser's language before login and after logout.
   watch(() => user.value?.language, setLanguage, { immediate: true })
 
+  // Set when the server could not say who the user is (a 5xx or no connection), as opposed to saying
+  // nobody is signed in (401): the session may be fine, so the user is not sent to the login page.
+  const unavailable = ref(false)
+
   async function load() {
     if (loaded.value) {
       return
     }
-    const { data } = await api.GET('/me')
-    user.value = data ?? null
+    try {
+      const { data, response } = await api.GET('/me')
+      if (data) {
+        user.value = data
+      } else if (response.status === 401) {
+        user.value = null
+      } else {
+        unavailable.value = true
+        return
+      }
+    } catch {
+      unavailable.value = true
+      return
+    }
+    unavailable.value = false
     loaded.value = true
   }
 
@@ -47,14 +64,23 @@ export const useAuthStore = defineStore('auth', () => {
     return null
   }
 
-  async function logout() {
-    await api.POST('/logout')
+  // False when the server did not confirm: the session is still there, so the user stays signed in.
+  async function logout(): Promise<boolean> {
+    try {
+      const { response } = await api.POST('/logout')
+      if (!response.ok && response.status !== 401) {
+        return false
+      }
+    } catch {
+      return false
+    }
     user.value = null
+    return true
   }
 
   function clear() {
     user.value = null
   }
 
-  return { user, isAdmin, load, login, loginTotp, logout, clear }
+  return { user, unavailable, isAdmin, load, login, loginTotp, logout, clear }
 })

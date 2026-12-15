@@ -59,7 +59,8 @@ router.beforeEach(async (to) => {
   const auth = useAuthStore()
   await auth.load()
 
-  if (to.meta.anyone) {
+  // The app shows a retry page instead; nothing here may decide the user is signed out.
+  if (auth.unavailable || to.meta.anyone) {
     return true
   }
   if (to.meta.public) {

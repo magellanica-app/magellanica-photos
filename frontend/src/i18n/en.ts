@@ -15,6 +15,7 @@ export default {
     rename: 'Rename',
     renameNamed: 'Rename {name}',
     retry: 'Retry',
+    sessionUnavailable: 'The server did not answer. You are still signed in; try again in a moment.',
     save: 'Save',
     sourceCode: 'Source code',
   },

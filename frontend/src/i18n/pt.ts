@@ -16,6 +16,7 @@ const pt: typeof en = {
     rename: 'Renomear',
     renameNamed: 'Renomear {name}',
     retry: 'Tentar novamente',
+    sessionUnavailable: 'O servidor não respondeu. A sessão continua iniciada; tente novamente em instantes.',
     save: 'Salvar',
     sourceCode: 'Código-fonte',
   },

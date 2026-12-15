@@ -16,6 +16,7 @@ const fr: typeof en = {
     rename: 'Renommer',
     renameNamed: 'Renommer {name}',
     retry: 'Réessayer',
+    sessionUnavailable: 'Le serveur n\'a pas répondu. Vous êtes toujours connecté ; réessayez dans un instant.',
     save: 'Enregistrer',
     sourceCode: 'Code source',
   },

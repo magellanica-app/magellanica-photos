@@ -16,6 +16,7 @@ const it: typeof en = {
     rename: 'Rinomina',
     renameNamed: 'Rinomina {name}',
     retry: 'Riprova',
+    sessionUnavailable: 'Il server non ha risposto. Hai ancora la sessione attiva; riprova tra un momento.',
     save: 'Salva',
     sourceCode: 'Codice sorgente',
   },

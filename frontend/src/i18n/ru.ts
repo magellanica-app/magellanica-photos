@@ -16,6 +16,7 @@ const ru: typeof en = {
     rename: 'Переименовать',
     renameNamed: 'Переименовать {name}',
     retry: 'Повторить',
+    sessionUnavailable: 'Сервер не ответил. Вы не вышли из аккаунта, попробуйте ещё раз через минуту.',
     save: 'Сохранить',
     sourceCode: 'Исходный код',
   },

@@ -16,6 +16,7 @@ const ja: typeof en = {
     rename: '名前を変更',
     renameNamed: '{name} の名前を変更',
     retry: '再試行',
+    sessionUnavailable: 'サーバーが応答しませんでした。サインインはそのままです。しばらくしてからもう一度お試しください。',
     save: '保存',
     sourceCode: 'ソースコード',
   },

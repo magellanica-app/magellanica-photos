@@ -16,6 +16,7 @@ const ko: typeof en = {
     rename: '이름 바꾸기',
     renameNamed: '{name} 이름 바꾸기',
     retry: '다시 시도',
+    sessionUnavailable: '서버가 응답하지 않았습니다. 로그인 상태는 그대로입니다. 잠시 후 다시 시도하세요.',
     save: '저장',
     sourceCode: '소스 코드',
   },

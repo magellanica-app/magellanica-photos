@@ -15,6 +15,7 @@ const es: typeof en = {
     rename: 'Cambiar nombre',
     renameNamed: 'Cambiar el nombre de {name}',
     retry: 'Reintentar',
+    sessionUnavailable: 'El servidor no respondió. Sigue con la sesión iniciada; inténtelo de nuevo en un momento.',
     save: 'Guardar',
     sourceCode: 'Código fuente',
   },

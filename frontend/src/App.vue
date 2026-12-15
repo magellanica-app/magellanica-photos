@@ -111,8 +111,32 @@ async function albumFor(choice: AlbumChoice): Promise<UploadAlbum | null | undef
   return { id: data.id, name: data.name }
 }
 
+const retrying = ref(false)
+
+// After the server answers again, a signed-in user stays where they were (a login page goes home) and
+// nobody goes to the login page, as the router's guard would have sent them at a fresh start.
+async function retrySession() {
+  retrying.value = true
+  try {
+    await auth.load()
+    if (auth.unavailable || route.meta.anyone) {
+      return
+    }
+    if (auth.user && route.meta.public) {
+      await router.replace('/')
+    } else if (!auth.user && !route.meta.public) {
+      await router.replace('/login')
+    }
+  } finally {
+    retrying.value = false
+  }
+}
+
 async function logout() {
-  await auth.logout()
+  if (!(await auth.logout())) {
+    useNoticesStore().notify(t('common.sessionUnavailable'), 'error')
+    return
+  }
   photos.reset()
   await router.push('/login')
 }
@@ -211,7 +235,11 @@ window.addEventListener('beforeunload', (event) => {
     </v-navigation-drawer>
 
     <v-main>
-      <div v-if="auth.user" class="page-panel">
+      <div v-if="auth.unavailable" class="page-panel d-flex flex-column align-center ga-4 pa-8" role="alert">
+        <p>{{ t('common.sessionUnavailable') }}</p>
+        <v-btn :loading="retrying" @click="retrySession">{{ t('common.retry') }}</v-btn>
+      </div>
+      <div v-else-if="auth.user" class="page-panel">
         <router-view :key="$route.path" />
       </div>
       <router-view v-else :key="$route.path" />

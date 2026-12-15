@@ -16,6 +16,7 @@ const zh: typeof en = {
     rename: '重命名',
     renameNamed: '重命名 {name}',
     retry: '重试',
+    sessionUnavailable: '服务器没有响应。您仍处于登录状态，请稍后重试。',
     save: '保存',
     sourceCode: '源代码',
   },

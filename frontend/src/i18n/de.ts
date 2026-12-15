@@ -15,6 +15,7 @@ const de: typeof en = {
     rename: 'Umbenennen',
     renameNamed: '{name} umbenennen',
     retry: 'Erneut versuchen',
+    sessionUnavailable: 'Der Server hat nicht geantwortet. Sie sind weiterhin angemeldet; versuchen Sie es gleich noch einmal.',
     save: 'Speichern',
     sourceCode: 'Quellcode',
   },
