@@ -567,6 +567,9 @@ const ko: typeof en = {
     phones: '휴대전화',
     phonesFailed: '휴대전화를 불러올 수 없습니다',
     phonesHint: 'QR 코드로 연결한 휴대전화는 앱으로 라이브러리에 사진을 업로드합니다. 계정을 변경하거나 사진을 삭제할 수 없습니다.',
+    phonesCodeHint: 'Magellanica Sync 앱에서 QR 코드를 스캔하거나 여기에 표시된 코드를 입력하세요. 아래 목록의 앱 비밀번호는 코드가 아니므로 휴대전화를 연결할 수 없습니다.',
+    appPasswordsHint:
+      'PhotoSync나 FolderSync처럼 로그인과 비밀번호를 요구하는 동기화 앱용입니다. Magellanica Sync 앱은 사용하지 않습니다. “휴대전화”에서 QR 코드나 코드로 연결하세요.',
     connectPhone: '휴대전화 연결',
     noPhones: '연결된 휴대전화가 아직 없습니다.',
     revokePhone: '{name} 연결 해제',

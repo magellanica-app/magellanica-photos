@@ -567,6 +567,9 @@ const de: typeof en = {
     phones: 'Smartphones',
     phonesFailed: 'Die Smartphones konnten nicht geladen werden',
     phonesHint: 'Ein per QR-Code verbundenes Smartphone lädt Fotos mit der App in deine Bibliothek hoch. Es kann weder dein Konto ändern noch Fotos löschen.',
+    phonesCodeHint: 'Scannen Sie in der Magellanica-Sync-App den QR-Code oder geben Sie den hier angezeigten Code ein. Ein App-Passwort aus der Liste unten ist kein Code und verbindet kein Telefon.',
+    appPasswordsHint:
+      'Für Sync-Apps, die Login und Passwort verlangen, etwa PhotoSync oder FolderSync. Die Magellanica-Sync-App braucht sie nicht: Verbinden Sie sie unter „Smartphones“ mit einem QR-Code oder einem Code.',
     connectPhone: 'Smartphone verbinden',
     noPhones: 'Noch keine Smartphones verbunden.',
     revokePhone: '{name} trennen',

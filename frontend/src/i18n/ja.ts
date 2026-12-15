@@ -567,6 +567,9 @@ const ja: typeof en = {
     phones: 'スマートフォン',
     phonesFailed: 'スマートフォンを読み込めませんでした',
     phonesHint: 'QRコードで接続したスマートフォンは、アプリからライブラリに写真をアップロードします。アカウントの変更や写真の削除はできません。',
+    phonesCodeHint: 'Magellanica Sync アプリで、QR コードを読み取るか、ここに表示されるコードを入力してください。下の一覧にあるアプリパスワードはコードではなく、スマートフォンを接続できません。',
+    appPasswordsHint:
+      'PhotoSync や FolderSync など、ログインとパスワードを求める同期アプリ用です。Magellanica Sync アプリでは使いません。「スマートフォン」で QR コードまたはコードを使って接続してください。',
     connectPhone: 'スマートフォンを接続',
     noPhones: '接続されたスマートフォンはまだありません。',
     revokePhone: '{name} を切断',

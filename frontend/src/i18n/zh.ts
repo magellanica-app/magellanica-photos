@@ -567,6 +567,9 @@ const zh: typeof en = {
     phones: '手机',
     phonesFailed: '无法加载手机列表',
     phonesHint: '通过二维码连接的手机可使用应用向你的图库上传照片，但不能更改你的账户或删除照片。',
+    phonesCodeHint: '在 Magellanica Sync 应用中，扫描二维码或输入此处显示的代码。下方列表中的应用密码不是代码，无法连接手机。',
+    appPasswordsHint:
+      '适用于需要登录名和密码的同步应用，例如 PhotoSync 或 FolderSync。Magellanica Sync 应用不使用它们：请在“手机”中用二维码或代码连接。',
     connectPhone: '连接手机',
     noPhones: '尚未连接任何手机。',
     revokePhone: '断开 {name}',

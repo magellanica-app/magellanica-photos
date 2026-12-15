@@ -568,6 +568,9 @@ const pt: typeof en = {
     phones: 'Telefones',
     phonesFailed: 'Não foi possível carregar os telefones',
     phonesHint: 'Um telefone conectado com um QR code envia fotos para a sua biblioteca pelo app. Ele não pode alterar sua conta nem apagar fotos.',
+    phonesCodeHint: 'No app Magellanica Sync, leia o código QR ou digite o código mostrado aqui. Uma senha de app da lista abaixo não é um código e não conecta um telefone.',
+    appPasswordsHint:
+      'Para apps de sincronização que pedem login e senha, como PhotoSync ou FolderSync. O app Magellanica Sync não as usa: conecte-o em «Telefones» com um código QR ou um código.',
     connectPhone: 'Conectar um telefone',
     noPhones: 'Nenhum telefone conectado ainda.',
     revokePhone: 'Desconectar {name}',

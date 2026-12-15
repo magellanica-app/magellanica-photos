@@ -568,6 +568,9 @@ export default {
     phones: 'Phones',
     phonesFailed: 'Phones could not be loaded',
     phonesHint: 'A phone connected with a QR code uploads photos to your library with the phone app. It cannot change your account or delete photos.',
+    phonesCodeHint: 'In the Magellanica Sync app, scan the QR code or type the code shown here. An app password from the list below is not a code and will not connect a phone.',
+    appPasswordsHint:
+      'For sync apps that ask for a login and a password, such as PhotoSync or FolderSync. The Magellanica Sync app does not use them: connect it under Phones with a QR code or a code.',
     connectPhone: 'Connect a phone',
     noPhones: 'No phones connected yet.',
     revokePhone: 'Disconnect {name}',

@@ -488,6 +488,7 @@ onMounted(() => {
       <h2 id="profile-phones" class="mb-2">{{ t('profile.phones') }}</h2>
       <div class="text-medium-emphasis mb-4">
         {{ t('profile.phonesHint') }}
+        {{ t('profile.phonesCodeHint') }}
       </div>
       <v-table v-if="devices.length > 0" class="mb-4">
         <thead>
@@ -541,6 +542,7 @@ onMounted(() => {
       </div>
 
       <h3 class="mb-2">{{ t('profile.appPasswords') }}</h3>
+      <div class="text-medium-emphasis mb-4">{{ t('profile.appPasswordsHint') }}</div>
       <v-table v-if="appPasswords.length > 0" class="mb-4">
         <thead>
           <tr>
