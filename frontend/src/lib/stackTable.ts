@@ -8,7 +8,7 @@ function label(el: HTMLElement) {
   for (const row of el.querySelectorAll('tbody tr')) {
     Array.from(row.children).forEach((cell, i) => {
       cell.setAttribute('data-label', headings[i] ?? '')
-      cell.toggleAttribute('data-empty', !cell.textContent?.trim())
+      cell.toggleAttribute('data-empty', !cell.textContent?.trim() && !cell.querySelector('button'))
     })
   }
 }

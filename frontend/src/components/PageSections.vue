@@ -1,159 +1,127 @@
 <script setup lang="ts">
-// Navigation among the sections of a long page, as PatternFly's jump links: a
-// list on the right of the content, which follows the scrolling. Where the page
-// is too narrow for it, a "Sections" button that stays at the top opens the list.
-import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, ref, useTemplateRef, watch } from 'vue'
+import { useRoute } from 'vue-router'
 
 import { t } from '../i18n'
+import { useSettingsSection } from '../lib/settings'
+import { useAuthStore } from '../stores/auth'
+import AppPageHeader from './AppPageHeader.vue'
+import SettingsLinks from './SettingsLinks.vue'
 
-export interface Section {
-  // The id of the element the section starts with.
-  id: string
-  title: string
-}
-
-// Only the sections the page shows now.
-const props = defineProps<{ sections: Section[] }>()
-
+const section = useSettingsSection()
 const route = useRoute()
-const router = useRouter()
-const root = useTemplateRef('root')
-const bar = useTemplateRef('bar')
-const active = ref('')
-// The section last jumped to: near the end of the page it cannot reach the top,
-// and stays marked while it is on the screen.
-let picked = ''
-let page: HTMLElement | null = null
-let settle: ResizeObserver | null = null
+const auth = useAuthStore()
+const page = useTemplateRef('page')
+const menu = ref(false)
+const admin = computed(() => route.path === '/admin')
+const breadcrumbs = computed(() => [
+  admin.value ? { title: t('admin.title'), to: '/admin' } : { title: t('nav.profile'), to: '/profile' },
+])
+const account = computed(() => auth.user && !admin.value
+  ? auth.user.login + ' · ' + (auth.isAdmin ? t('roles.admin') : t('roles.user'))
+  : undefined)
 
-const element = (id: string) => (id ? (root.value?.querySelector<HTMLElement>(`#${CSS.escape(id)}`) ?? null) : null)
-
-// The room the sticky button takes over the content.
-const covered = () => (bar.value && getComputedStyle(bar.value).display !== 'none' ? bar.value.offsetHeight : 0)
-
-function update() {
-  if (!page) return
-  const box = page.getBoundingClientRect()
-  const shown = props.sections.filter((section) => element(section.id))
-  const atEnd = page.scrollTop > 0 && page.scrollTop + page.clientHeight >= page.scrollHeight - 2
-  if (atEnd) {
-    const target = element(picked)
-    const targetTop = target?.getBoundingClientRect().top
-    const visible = targetTop !== undefined && targetTop >= box.top && targetTop < box.bottom
-    active.value = visible ? picked : (shown.at(-1)?.id ?? '')
-    return
-  }
-  const line = box.top + covered() + 48
-  const passed = shown.filter((section) => element(section.id)!.getBoundingClientRect().top <= line)
-  active.value = (passed.at(-1) ?? shown[0])?.id ?? ''
-}
-
-function scrollTo(id: string) {
-  const target = element(id)
-  if (!page || !target) return false
-  page.scrollTop += target.getBoundingClientRect().top - page.getBoundingClientRect().top - covered() - 16
-  update()
-  return true
-}
-
-function jump(id: string) {
-  release()
-  picked = id
-  scrollTo(id)
-  void router.replace({ query: route.query, hash: `#${id}` })
-}
-
-// The content of a page arrives in pieces: an address with a section keeps it in
-// place until the user does something, or the page has had time to load.
-function release() {
-  settle?.disconnect()
-  settle = null
-}
-
-let timer = 0
-
-function hold(id: string) {
-  picked = id
-  settle = new ResizeObserver(() => scrollTo(id))
-  settle.observe(root.value!)
-  timer = window.setTimeout(release, 5000)
-}
-
-const userEvents = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
-// Scrolling by hand also forgets the section jumped to; a click on another one
-// comes after its own pointerdown.
-function takeOver() {
-  release()
-  picked = ''
-}
-let resize: ResizeObserver | null = null
-
-onMounted(() => {
-  page = root.value!.closest<HTMLElement>('.page')
-  page?.addEventListener('scroll', update, { passive: true })
-  for (const name of userEvents) page?.addEventListener(name, takeOver, { passive: true })
-  resize = new ResizeObserver(update)
-  resize.observe(root.value!)
-  if (route.hash) hold(route.hash.slice(1))
-})
-
-watch(
-  () => props.sections,
-  () => void nextTick(update),
-)
-
-onBeforeUnmount(() => {
-  window.clearTimeout(timer)
-  release()
-  resize?.disconnect()
-  page?.removeEventListener('scroll', update)
-  for (const name of userEvents) page?.removeEventListener(name, takeOver)
-})
+watch(() => section.value.id, () => {
+  if (page.value) page.value.scrollTop = 0
+}, { flush: 'post' })
 </script>
 
 <template>
-  <div ref="root" class="sections">
-    <div class="sections__layout">
-      <div ref="bar" class="sections__bar">
-        <v-menu location="bottom end">
-          <template #activator="{ props: menu }">
-            <v-btn v-bind="menu" variant="elevated" color="surface-light" prepend-icon="fa-list-ul" :text="t('pageHeader.sections')" />
-          </template>
-          <v-list density="compact">
-            <v-list-item v-for="section in sections" :key="section.id" :title="section.title" :active="active === section.id" @click="jump(section.id)" />
-          </v-list>
-        </v-menu>
-      </div>
-      <nav class="sections__nav" :aria-label="t('pageHeader.sections')">
-        <v-list nav density="compact" bg-color="transparent">
-          <v-list-item
-            v-for="section in sections"
-            :key="section.id"
-            :href="`#${section.id}`"
-            :title="section.title"
-            :active="active === section.id"
-            :aria-current="active === section.id ? 'location' : undefined"
-            color="primary"
-            @click.prevent="jump(section.id)"
-          />
-        </v-list>
-      </nav>
-      <div class="sections__content">
-        <slot />
+  <div class="settings-page">
+    <div ref="page" class="page">
+      <div class="page-section">
+        <div class="sections">
+          <div class="sections__layout">
+            <div class="sections__bar">
+              <v-menu v-model="menu" location="bottom end" :close-on-content-click="false" max-width="calc(100vw - 32px)" max-height="75dvh">
+                <template #activator="{ props: activator }">
+                  <v-btn v-bind="activator" variant="elevated" color="surface-light" prepend-icon="fa-list-ul" :text="t('pageHeader.sections')" />
+                </template>
+                <v-card class="menu-links">
+                  <SettingsLinks @select="menu = false" />
+                </v-card>
+              </v-menu>
+            </div>
+            <SettingsLinks class="sections__nav" />
+            <div class="sections__content">
+              <AppPageHeader :title="section.title" :breadcrumbs="breadcrumbs" :description="account" keep-description class="px-0" />
+              <slot />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
+    <footer v-if="$slots.footer"><slot name="footer" /></footer>
   </div>
 </template>
 
 <style scoped>
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.page {
+  flex: 1;
+  min-height: 0;
+}
+
+@media (min-width: 600px) {
+  .page {
+    scrollbar-gutter: stable;
+  }
+}
+
+footer:not(:empty) {
+  padding: 12px 24px calc(12px + env(safe-area-inset-bottom));
+  background: rgb(var(--v-theme-surface));
+  border-top: 1px solid rgb(var(--v-border-color));
+}
+
+@media (max-width: 599.98px) {
+  footer:not(:empty) {
+    padding-inline: 16px;
+  }
+}
+
+.menu-links {
+  overflow-y: auto;
+  width: min(320px, calc(100vw - 32px));
+  padding: 16px;
+}
+
+.settings-page :deep(.settings-card) {
+  min-width: 0;
+  padding: clamp(16px, 3cqi, 24px);
+  border: 1px solid rgb(var(--v-border-color));
+  background: rgb(var(--v-theme-surface));
+  border-radius: var(--radius-medium);
+  margin-bottom: 16px;
+}
+
+@container (max-width: 440px) {
+  .settings-page :deep(.v-btn-toggle) {
+    max-width: 100%;
+    height: auto;
+  }
+
+  .settings-page :deep(.v-btn-toggle .v-btn) {
+    min-width: 0;
+    min-height: 40px;
+    padding: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
 /* The layout follows the width of the page, which the menu on the left changes. */
 .sections {
   container-type: inline-size;
 }
 
 .sections__content {
-  max-width: var(--sections-width, 768px);
+  max-width: 800px;
 }
 
 /* The bar is as wide as the page, but only its button takes clicks. */
@@ -187,7 +155,7 @@ onBeforeUnmount(() => {
   }
 
   .sections__content {
-    flex: 0 1 var(--sections-width, 768px);
+    flex: 0 1 800px;
     min-width: 0;
   }
 
@@ -197,13 +165,10 @@ onBeforeUnmount(() => {
     display: block;
     flex: none;
     order: 2;
-    width: 220px;
-    max-height: calc(100dvh - 120px);
+    width: 244px;
+    max-height: calc(100dvh - 186px);
+    padding: 4px;
     overflow-y: auto;
-  }
-
-  .sections__nav :deep(.v-list-item-title) {
-    white-space: normal;
   }
 }
 </style>

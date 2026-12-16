@@ -57,7 +57,6 @@ onUnmounted(() => {
 
 <template>
   <section class="queue" data-testid="queue">
-    <h2 class="mb-2">{{ t('queue.title') }}</h2>
     <p class="text-medium-emphasis mb-4">{{ t('queue.description') }}</p>
 
     <v-alert

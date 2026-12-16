@@ -145,7 +145,7 @@ const steps = {
     loggedIn = true
   },
   'an administrator keeps the media processes warm': async () => {
-    await page.goto(`${BASE}/admin`)
+    await page.goto(`${BASE}/admin#admin-media`)
     const warm = page.getByTestId('warm-media').getByRole('checkbox')
     await warm.waitFor()
     // Off by default. Without the media service there is nothing to switch.
@@ -156,6 +156,7 @@ const steps = {
     if (process.env.E2E_MEDIA_WARM !== '' && (await warm.isEnabled())) {
       await warm.check()
       await expectRequest('/settings/media', () => button('Save').click())
+      await button('Save').waitFor({ state: 'hidden' })
       await page.reload()
       await waitFor('the saved switch', () => document.querySelector('[data-testid=warm-media] input')?.checked)
     }
@@ -642,11 +643,16 @@ const steps = {
     await page.getByText('The trash is empty').first().waitFor()
   },
   'an administrator sees the job queue and changes the preview settings': async () => {
-    await page.goto(`${BASE}/admin`)
+    await page.goto(`${BASE}/admin#admin-queue`)
     // The uploads so far were processed, and the queue streams in over SSE.
     await page.getByTestId('queue').getByRole('cell', { name: 'Photo processing', exact: true }).waitFor()
+    await page.getByRole('link', { name: 'Previews', exact: true }).click()
     await page.getByLabel('Grid preview size').fill('300')
+    await page.getByRole('link', { name: 'Videos', exact: true }).click()
+    await dialog().getByRole('button', { name: 'Stay' }).click()
+    await dialog().waitFor({ state: 'hidden' })
     await expectRequest('/settings/previews', () => button('Save').click())
+    await button('Save').waitFor({ state: 'hidden' })
     await page.reload()
     await waitFor('the saved size', () => document.querySelector('[data-testid=grid-edge] input')?.value === '300')
   },
@@ -685,9 +691,10 @@ const steps = {
     if ((await location.count()) > 0) {
       throw new Error('the location is shown before an administrator allows it')
     }
-    await page.goto(`${BASE}/admin`)
+    await page.goto(`${BASE}/admin#admin-details`)
     await page.getByLabel('Show where photos were taken').check()
     await expectRequest('/settings/metadata', () => button('Save').click())
+    await button('Save').waitFor({ state: 'hidden' })
     await openRotated()
     await location.waitFor()
   },
@@ -832,7 +839,7 @@ const steps = {
       await page.setViewportSize({ width: 1280, height: 800 })
     }
 
-    await page.goto(`${BASE}/profile`)
+    await page.goto(`${BASE}/profile#profile-viewer`)
     await expectRequest('/me', () => page.getByLabel('Load originals when zooming in').click())
     await expectRequest('/me', () => page.getByLabel('Location', { exact: true }).click())
     // The large.jpg seen so far is the second user's: only its owner gets the original, so the

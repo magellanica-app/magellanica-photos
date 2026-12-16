@@ -15,8 +15,8 @@ const saving = ref(false)
 const error = ref('')
 
 onMounted(async () => {
-  const [chosen, own] = await Promise.all([api.GET('/people/scope'), api.GET('/albums')])
-  if (!chosen.data || !own.data) {
+  const [chosen, own] = await Promise.all([api.GET('/people/scope'), api.GET('/albums')]).catch(() => [])
+  if (!chosen?.data || !own?.data) {
     error.value = t('faceScope.loadFailed')
     return
   }
@@ -29,17 +29,23 @@ async function save(body: components['schemas']['FaceScope']) {
   scope.value = body
   saving.value = true
   error.value = ''
-  const { data, error: failure } = await api.PUT('/people/scope', { body })
-  saving.value = false
-  if (!data) {
+  try {
+    const { data, error: failure } = await api.PUT('/people/scope', { body })
+    if (!data) {
+      scope.value = before
+      error.value = apiError(failure, t('profile.saveFailed'))
+    }
+  } catch {
     scope.value = before
-    error.value = apiError(failure, t('profile.saveFailed'))
+    error.value = t('profile.saveFailed')
+  } finally {
+    saving.value = false
   }
 }
 </script>
 
 <template>
-  <div class="mb-6">
+  <div>
     <v-alert v-if="error" type="error" density="compact" class="mb-4" :title="error" />
     <template v-if="scope">
       <AppFormGroup v-slot="field" :label="t('faceScope.where')">

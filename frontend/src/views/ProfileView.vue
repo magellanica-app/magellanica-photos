@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import {
   api,
+  previewUrl,
   type AppPassword,
   type Device,
   type GridSize,
@@ -15,9 +16,8 @@ import {
   type WebDAVAlbum,
 } from '../api/client'
 import AppFormGroup from '../components/AppFormGroup.vue'
-import AppPageHeader from '../components/AppPageHeader.vue'
 import AppPasswordDialog from '../components/AppPasswordDialog.vue'
-import PageSections, { type Section } from '../components/PageSections.vue'
+import PageSections from '../components/PageSections.vue'
 import PairPhoneDialog from '../components/PairPhoneDialog.vue'
 import ChangePasswordDialog from '../components/ChangePasswordDialog.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
@@ -29,12 +29,22 @@ import TwoFactorDisableDialog from '../components/TwoFactorDisableDialog.vue'
 import TwoFactorSetupDialog from '../components/TwoFactorSetupDialog.vue'
 import { formatDate, languages, t } from '../i18n'
 import { apiError } from '../i18n/apiErrors'
+import { useSettingsSection } from '../lib/settings'
+import { vStackTable } from '../lib/stackTable'
 import { gridSizes } from '../lib/timeline'
 import { viewerFields } from '../lib/viewerFields'
 import { useAuthStore } from '../stores/auth'
 import { useNoticesStore } from '../stores/notices'
 
 const auth = useAuthStore()
+const section = useSettingsSection()
+const samples = ref<string[]>([])
+
+async function loadSamples() {
+  const { data } = await api.GET('/photos', { params: { query: { limit: 7 } } })
+  samples.value = (data?.items ?? []).filter((photo) => photo.status === 'ready')
+    .map((photo) => previewUrl(photo.id, 'grid', photo.previewVersion))
+}
 
 const passwordDialog = ref(false)
 const saving = ref(false)
@@ -61,13 +71,15 @@ type Changes = {
 async function save(body: Changes) {
   saving.value = true
   error.value = ''
-  const { data, error: failure } = await api.PATCH('/me', { body })
-  saving.value = false
-  if (!data) {
-    error.value = apiError(failure, t('profile.saveFailed'))
-    return
+  try {
+    const { data, error: failure } = await api.PATCH('/me', { body })
+    if (data && auth.user) auth.user = data
+    else error.value = apiError(failure, t('profile.saveFailed'))
+  } catch {
+    error.value = t('profile.saveFailed')
+  } finally {
+    saving.value = false
   }
-  auth.user = data
 }
 
 function setShown(value: ViewerField[] | null) {
@@ -83,8 +95,9 @@ const appPasswordDialog = ref(false)
 const revokeOpen = ref(false)
 const revoking = ref<AppPassword>()
 
-async function loadAppPasswords() {
-  const { data } = await api.GET('/me/app-passwords')
+async function loadAppPasswords(signal?: AbortSignal) {
+  const { data } = await api.GET('/me/app-passwords', { signal })
+  if (signal?.aborted) return
   if (!data) {
     error.value = t('profile.appPasswordsFailed')
     return
@@ -118,8 +131,9 @@ const pairDialog = ref(false)
 const disconnectOpen = ref(false)
 const disconnecting = ref<Device>()
 
-async function loadDevices() {
-  const { data } = await api.GET('/me/devices')
+async function loadDevices(signal?: AbortSignal) {
+  const { data } = await api.GET('/me/devices', { signal })
+  if (signal?.aborted) return
   if (!data) {
     error.value = t('profile.phonesFailed')
     return
@@ -151,8 +165,9 @@ const folderAlbums = ref<WebDAVAlbum[]>([])
 const folderAlbumsLoaded = ref(false)
 const folderAlbumDialog = ref(false)
 
-async function loadFolderAlbums() {
-  const { data } = await api.GET('/me/webdav-albums')
+async function loadFolderAlbums(signal?: AbortSignal) {
+  const { data } = await api.GET('/me/webdav-albums', { signal })
+  if (signal?.aborted) return
   if (!data) {
     error.value = t('profile.folderAlbumsFailed')
     return
@@ -186,8 +201,9 @@ const providers = ref<SignInOptions['providers']>([])
 const unlinkOpen = ref(false)
 const unlinking = ref<Identity>()
 
-async function loadIdentities() {
-  const [list, options] = await Promise.all([api.GET('/me/identities'), api.GET('/auth/options')])
+async function loadIdentities(signal: AbortSignal) {
+  const [list, options] = await Promise.all([api.GET('/me/identities', { signal }), api.GET('/auth/options', { signal })])
+  if (signal.aborted) return
   if (!list.data || !options.data) {
     error.value = t('profile.providersFailed')
     return
@@ -218,7 +234,6 @@ async function unlinkIdentity() {
   }
   const { error: failure } = await api.DELETE('/me/identities/{id}', { params: { path: { id: identity.id } } })
   if (failure) {
-    // The list is far down the page, so the alert at the top would not be seen.
     notices.notify(apiError(failure), 'error')
     return
   }
@@ -250,10 +265,10 @@ function showLinkOutcome() {
   }
   const code = String(route.query.error ?? '').replace(/^oidc_/, '')
   if ((linkErrors as readonly string[]).includes(code)) {
-    error.value = t(`login.oidcErrors.${code as (typeof linkErrors)[number]}`)
+    notices.notify(t(`login.oidcErrors.${code as (typeof linkErrors)[number]}`), 'error')
   }
   if (route.query.linked || route.query.error || route.query.setPassword) {
-    void router.replace({ path: route.path })
+    void router.replace({ path: route.path, hash: '#profile-password' })
   }
 }
 
@@ -261,8 +276,9 @@ const twoFactor = ref<TwoFactorStatus | null>(null)
 const twoFactorSetup = ref(false)
 const twoFactorDisable = ref(false)
 
-async function loadTwoFactor() {
-  const { data } = await api.GET('/me/2fa')
+async function loadTwoFactor(signal?: AbortSignal) {
+  const { data } = await api.GET('/me/2fa', { signal })
+  if (signal?.aborted) return
   twoFactor.value = data ?? null
 }
 
@@ -275,161 +291,162 @@ async function twoFactorChanged() {
   }
 }
 
-// The sections the template shows, under the same conditions.
-const sections = computed<Section[]>(() => [
-  { id: 'profile-language', title: t('profile.language') },
-  { id: 'profile-grid', title: t('profile.grid') },
-  { id: 'profile-faces', title: t('faceScope.title') },
-  { id: 'profile-viewer', title: t('profile.viewer') },
-  { id: 'profile-menu', title: t('profile.phone') },
-  { id: 'profile-password', title: t('profile.password') },
-  ...(auth.user?.hasPassword && twoFactor.value ? [{ id: 'profile-two-factor', title: t('twoFactor.title') }] : []),
-  ...(providers.value.length > 0 || identities.value.length > 0 ? [{ id: 'profile-providers', title: t('profile.providers') }] : []),
-  { id: 'profile-phones', title: t('profile.phones') },
-  { id: 'profile-webdav', title: t('profile.webdav') },
-])
+// Fetch only what the selected panel needs. The OIDC callback can arrive without a hash.
+watch(() => section.value.id, async (id, _, onCleanup) => {
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
+  const { signal } = controller
+  error.value = ''
+  try {
+    if (id === 'profile-language' && !samples.value.length && !route.query.setPassword && !route.query.linked && !route.query.error) await loadSamples()
+    if (id === 'profile-password') await Promise.all([loadTwoFactor(signal), loadIdentities(signal)])
+    if (id === 'profile-phones') await loadDevices(signal)
+    if (id === 'profile-webdav') await Promise.all([loadAppPasswords(signal), loadFolderAlbums(signal)])
+  } catch {
+    if (!signal.aborted && id !== 'profile-language') error.value = t('uploads.network')
+  }
+}, { immediate: true })
 
-onMounted(() => {
-  void loadTwoFactor()
-  showLinkOutcome()
-  void loadAppPasswords()
-  void loadDevices()
-  void loadFolderAlbums()
-  void loadIdentities()
-})
+onMounted(showLinkOutcome)
 </script>
 
 <template>
-  <div v-if="auth.user" class="page">
-    <AppPageHeader :title="auth.user.login" :description="auth.isAdmin ? t('roles.admin') : t('roles.user')" keep-description />
-    <div class="page-section">
-      <PageSections :sections="sections">
-
-      <v-alert v-if="error" type="error" density="compact" class="mb-4" :title="error" />
-
-      <h2 id="profile-language" class="mb-2">{{ t('profile.language') }}</h2>
-      <AppFormGroup v-slot="field" :label="t('profile.interfaceLanguage')" class="language mb-6">
-        <v-select
-          v-bind="field"
-          :model-value="auth.user.language"
-          :items="languageChoices"
-          :disabled="saving"
-          :hint="t('profile.languageHint')"
-          @update:model-value="save({ language: $event })"
-        />
-      </AppFormGroup>
-
-      <h2 id="profile-grid" class="mb-2">{{ t('profile.grid') }}</h2>
-      <v-switch
-        :model-value="auth.user.gridSquares"
-        :disabled="saving"
-        :label="t('profile.squares')"
-        :hint="t('profile.squaresHint')"
-        persistent-hint
-        color="primary"
-        density="compact"
-        class="mb-4"
-        @update:model-value="save({ gridSquares: Boolean($event) })"
-      />
-      <AppFormGroup v-slot="field" :label="t('profile.gridSize')" class="mb-6">
-        <!-- The toggle is inline; the block keeps it under the label. -->
-        <div>
-          <v-btn-toggle
+  <PageSections v-if="auth.user">
+    <v-alert v-if="error" type="error" density="compact" class="mb-4" :title="error" />
+    <template v-if="section.id === 'profile-language'">
+      <section class="settings-card">
+        <AppFormGroup v-slot="field" :label="t('profile.interfaceLanguage')" class="language mb-6">
+          <v-select
             v-bind="field"
-            :model-value="auth.user.gridSize"
-            mandatory
-            divided
-            variant="outlined"
-            density="compact"
-            role="group"
-            :aria-label="t('profile.gridSize')"
+            :model-value="auth.user.language"
+            :items="languageChoices"
             :disabled="saving"
-            data-testid="grid-size"
-            @update:model-value="save({ gridSize: $event })"
-          >
-            <v-btn v-for="size in gridSizes" :key="size" :value="size" :text="t(`profile.gridSizes.${size}`)" />
-          </v-btn-toggle>
-        </div>
-      </AppFormGroup>
-
-      <h2 id="profile-faces" class="mb-2">{{ t('faceScope.title') }}</h2>
-      <FaceScopeSettings />
-
-      <h2 id="profile-viewer" class="mb-2">{{ t('profile.viewer') }}</h2>
-      <v-switch
-        :model-value="auth.user.viewerShowsOriginals"
-        :disabled="saving"
-        :label="t('profile.originals')"
-        :hint="t('profile.originalsHint')"
-        persistent-hint
-        color="primary"
-        density="compact"
-        class="mb-4"
-        @update:model-value="save({ viewerShowsOriginals: Boolean($event) })"
-      />
-
-      <h3 class="mb-1">{{ t('profile.details') }}</h3>
-      <div class="text-medium-emphasis mb-2">
-        {{ t('profile.detailsHint') }}
-      </div>
-      <div class="fields mb-6">
-        <v-checkbox
-          v-for="field in viewerFields"
-          :key="field"
-          :model-value="shown"
-          :value="field"
-          :label="t(`viewerFields.${field}`)"
+            :hint="t('profile.languageHint')"
+            :persistent-hint="auth.user.language === 'auto'"
+            @update:model-value="save({ language: $event })"
+          />
+        </AppFormGroup>
+        <v-switch
+          :model-value="auth.user.navigationHiddenOnPhones"
           :disabled="saving"
+          :label="t('profile.hideMenu')"
+          :hint="t('profile.hideMenuHint')"
+          persistent-hint
+          color="primary"
           density="compact"
-          hide-details
-          @update:model-value="setShown"
+          @update:model-value="save({ navigationHiddenOnPhones: Boolean($event) })"
         />
-      </div>
-
-      <h2 id="profile-menu" class="mb-2">{{ t('profile.phone') }}</h2>
-      <v-switch
-        :model-value="auth.user.navigationHiddenOnPhones"
-        :disabled="saving"
-        :label="t('profile.hideMenu')"
-        :hint="t('profile.hideMenuHint')"
-        persistent-hint
-        color="primary"
-        density="compact"
-        class="mb-6"
-        @update:model-value="save({ navigationHiddenOnPhones: Boolean($event) })"
-      />
-
-      <h2 id="profile-password" class="mb-2">{{ t('profile.password') }}</h2>
-      <template v-if="!auth.user.hasPassword">
-        <div class="text-medium-emphasis mb-4">{{ t('profile.noPassword') }}</div>
-        <template v-if="providers.length > 0">
-          <div class="text-medium-emphasis mb-4">{{ t('profile.setPasswordHint') }}</div>
-          <div class="mb-6">
-            <!-- A plain link: the whole page goes to the provider, which asks for the sign-in again. -->
-            <v-btn
-              v-for="provider in providers"
-              :key="provider.id"
-              :href="`/api/v1/auth/oidc/${provider.id}/login?password=1`"
-              prepend-icon="fa-key"
-              variant="tonal"
-              class="mr-2 mb-2"
-              data-testid="set-password"
-              :text="t('profile.setPasswordVia', { name: provider.name })"
-            />
+      </section>
+      <section class="settings-card">
+        <h2 id="profile-grid" class="mb-2">{{ t('profile.grid') }}</h2>
+        <v-switch
+          :model-value="auth.user.gridSquares"
+          :disabled="saving"
+          :label="t('profile.squares')"
+          :hint="t('profile.squaresHint')"
+          persistent-hint
+          color="primary"
+          density="compact"
+          class="mb-4"
+          @update:model-value="save({ gridSquares: Boolean($event) })"
+        />
+        <AppFormGroup v-slot="field" :label="t('profile.gridSize')" class="mb-0">
+          <!-- The toggle is inline; the block keeps it under the label. -->
+          <div>
+            <v-btn-toggle
+              v-bind="field"
+              :model-value="auth.user.gridSize"
+              mandatory
+              divided
+              variant="outlined"
+              density="compact"
+              role="group"
+              :aria-label="t('profile.gridSize')"
+              :disabled="saving"
+              data-testid="grid-size"
+              @update:model-value="save({ gridSize: $event })"
+            >
+              <v-btn v-for="size in gridSizes" :key="size" :value="size" :text="t(`profile.gridSizes.${size}`)" />
+            </v-btn-toggle>
           </div>
-        </template>
-        <SetPasswordDialog v-model="setPasswordOpen" @saved="passwordSet" />
-      </template>
-      <template v-else>
-        <v-btn prepend-icon="fa-key" variant="tonal" :text="t('changePassword.title')" class="mb-6" @click="passwordDialog = true" />
-        <ChangePasswordDialog v-model="passwordDialog" />
-      </template>
+        </AppFormGroup>
+        <div v-if="samples.length" class="samples" :class="[auth.user.gridSize, { squares: auth.user.gridSquares }]" aria-hidden="true">
+          <img v-for="url in samples" :key="url" :src="url" alt="">
+        </div>
+      </section>
+    </template>
 
-      <template v-if="auth.user.hasPassword && twoFactor">
+    <section v-else-if="section.id === 'profile-faces'" class="settings-card">
+      <FaceScopeSettings />
+    </section>
+
+    <template v-else-if="section.id === 'profile-viewer'">
+      <section class="settings-card">
+        <v-switch
+          :model-value="auth.user.viewerShowsOriginals"
+          :disabled="saving"
+          :label="t('profile.originals')"
+          :hint="t('profile.originalsHint')"
+          persistent-hint
+          color="primary"
+          density="compact"
+          @update:model-value="save({ viewerShowsOriginals: Boolean($event) })"
+        />
+      </section>
+      <section class="settings-card">
+        <h2 class="mb-2">{{ t('profile.details') }}</h2>
+        <div class="text-medium-emphasis mb-2">
+          {{ t('profile.detailsHint') }}
+        </div>
+        <div class="fields">
+          <v-checkbox
+            v-for="field in viewerFields"
+            :key="field"
+            :model-value="shown"
+            :value="field"
+            :label="t(`viewerFields.${field}`)"
+            :disabled="saving"
+            density="compact"
+            hide-details
+            @update:model-value="setShown"
+          />
+        </div>
+      </section>
+    </template>
+
+    <template v-else-if="section.id === 'profile-password'">
+      <section class="settings-card">
+        <h2 id="profile-password" class="mb-2">{{ t('profile.password') }}</h2>
+        <template v-if="!auth.user.hasPassword">
+          <div class="text-medium-emphasis mb-4">{{ t('profile.noPassword') }}</div>
+          <template v-if="providers.length > 0">
+            <div class="text-medium-emphasis mb-4">{{ t('profile.setPasswordHint') }}</div>
+            <div class="mb-6">
+              <!-- A plain link: the whole page goes to the provider, which asks for the sign-in again. -->
+              <v-btn
+                v-for="provider in providers"
+                :key="provider.id"
+                :href="`/api/v1/auth/oidc/${provider.id}/login?password=1`"
+                prepend-icon="fa-key"
+                variant="tonal"
+                class="mr-2 mb-2"
+                data-testid="set-password"
+                :text="t('profile.setPasswordVia', { name: provider.name })"
+              />
+            </div>
+          </template>
+          <SetPasswordDialog v-model="setPasswordOpen" @saved="passwordSet" />
+        </template>
+        <template v-else>
+          <v-btn prepend-icon="fa-key" variant="tonal" :text="t('changePassword.title')" @click="passwordDialog = true" />
+          <ChangePasswordDialog v-model="passwordDialog" />
+        </template>
+      </section>
+      <section v-if="auth.user.hasPassword && twoFactor" class="settings-card">
         <h2 id="profile-two-factor" class="mb-2">{{ t('twoFactor.title') }}</h2>
         <div class="text-medium-emphasis mb-4">{{ t('twoFactor.hint') }}</div>
-        <div v-if="!twoFactor.available && !twoFactor.enabled" class="text-medium-emphasis mb-6">{{ t('twoFactor.unavailable') }}</div>
-        <div v-else class="mb-6">
+        <div v-if="!twoFactor.available && !twoFactor.enabled" class="text-medium-emphasis">{{ t('twoFactor.unavailable') }}</div>
+        <div v-else>
           <div class="mb-2" data-testid="two-factor-state">
             {{ twoFactor.enabled ? t('twoFactor.on') : t('twoFactor.off') }}<template v-if="twoFactor.enabled"> · {{ t('twoFactor.left', { count: twoFactor.recoveryCodesLeft }) }}</template>
           </div>
@@ -438,12 +455,11 @@ onMounted(() => {
         </div>
         <TwoFactorSetupDialog v-model="twoFactorSetup" @enabled="twoFactorChanged" />
         <TwoFactorDisableDialog v-model="twoFactorDisable" @disabled="twoFactorChanged" />
-      </template>
-
-      <template v-if="providers.length > 0 || identities.length > 0">
+      </section>
+      <section v-if="providers.length > 0 || identities.length > 0" class="settings-card">
         <h2 id="profile-providers" class="mb-2">{{ t('profile.providers') }}</h2>
         <div class="text-medium-emphasis mb-4">{{ t('profile.providersHint') }}</div>
-        <v-table v-if="identities.length > 0" class="mb-4">
+        <v-table v-stack-table v-if="identities.length > 0" class="mb-4">
           <thead>
             <tr>
               <th>{{ t('profile.provider') }}</th>
@@ -464,7 +480,7 @@ onMounted(() => {
           </tbody>
         </v-table>
         <div v-else-if="identitiesLoaded" class="text-medium-emphasis mb-4">{{ t('profile.noProviders') }}</div>
-        <div class="mb-6">
+        <div>
           <v-btn
             v-for="provider in providers"
             :key="provider.id"
@@ -483,14 +499,15 @@ onMounted(() => {
           :action="t('profile.unlinkAction')"
           @confirm="unlinkIdentity"
         />
-      </template>
+      </section>
+    </template>
 
-      <h2 id="profile-phones" class="mb-2">{{ t('profile.phones') }}</h2>
+    <section v-else-if="section.id === 'profile-phones'" class="settings-card">
       <div class="text-medium-emphasis mb-4">
         {{ t('profile.phonesHint') }}
         {{ t('profile.phonesCodeHint') }}
       </div>
-      <v-table v-if="devices.length > 0" class="mb-4">
+      <v-table v-stack-table v-if="devices.length > 0" class="mb-4">
         <thead>
           <tr>
             <th>{{ t('profile.device') }}</th>
@@ -518,7 +535,7 @@ onMounted(() => {
         </tbody>
       </v-table>
       <div v-else-if="devicesLoaded" class="text-medium-emphasis mb-4">{{ t('profile.noPhones') }}</div>
-      <v-btn prepend-icon="fa-mobile-screen" variant="tonal" :text="t('profile.connectPhone')" class="mb-6" @click="pairDialog = true" />
+      <v-btn prepend-icon="fa-mobile-screen" variant="tonal" :text="t('profile.connectPhone')" @click="pairDialog = true" />
       <PairPhoneDialog v-model="pairDialog" @closed="loadDevices" />
       <ConfirmDialog
         v-model="disconnectOpen"
@@ -527,92 +544,102 @@ onMounted(() => {
         :action="t('profile.revokePhoneAction')"
         @confirm="disconnect"
       />
+    </section>
 
-      <h2 id="profile-webdav" class="mb-2">{{ t('profile.webdav') }}</h2>
-      <div class="text-medium-emphasis mb-4">
-        {{ t('profile.webdavHint') }}
-      </div>
-      <div class="webdav-access mb-6">
-        <AppFormGroup v-slot="field" :label="t('profile.address')" class="mb-0">
-          <CopyField v-bind="field" :value="webdavAddress" :label="t('profile.addressLower')" />
-        </AppFormGroup>
-        <AppFormGroup v-slot="field" :label="t('profile.login')" class="mb-0">
-          <CopyField v-bind="field" :value="auth.user.login" :label="t('profile.loginLower')" />
-        </AppFormGroup>
-      </div>
+    <template v-else-if="section.id === 'profile-webdav'">
+      <section class="settings-card">
+        <h2 id="profile-webdav" class="mb-2">{{ t('profile.webdav') }}</h2>
+        <div class="text-medium-emphasis mb-4">
+          {{ t('profile.webdavHint') }}
+        </div>
+        <div class="webdav-access">
+          <AppFormGroup v-slot="field" :label="t('profile.address')" class="mb-0">
+            <CopyField v-bind="field" :value="webdavAddress" :label="t('profile.addressLower')" />
+          </AppFormGroup>
+          <AppFormGroup v-slot="field" :label="t('profile.login')" class="mb-0">
+            <CopyField v-bind="field" :value="auth.user.login" :label="t('profile.loginLower')" />
+          </AppFormGroup>
+        </div>
+      </section>
+      <section class="settings-card">
+        <h2 class="mb-2">{{ t('profile.appPasswords') }}</h2>
+        <div class="text-medium-emphasis mb-4">{{ t('profile.appPasswordsHint') }}</div>
+        <v-table v-stack-table v-if="appPasswords.length > 0" class="mb-4">
+          <thead>
+            <tr>
+              <th>{{ t('profile.device') }}</th>
+              <th>{{ t('profile.created') }}</th>
+              <th>{{ t('profile.lastUsed') }}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="password in appPasswords" :key="password.id">
+              <td>{{ password.name }}</td>
+              <td>{{ formatDate(password.createdAt) }}</td>
+              <td>{{ formatUsed(password.lastUsedAt) }}</td>
+              <td class="text-right">
+                <v-btn icon="fa-trash-can" size="small" variant="text" :aria-label="t('profile.revoke', { name: password.name })" @click="startRevoke(password)" />
+              </td>
+            </tr>
+          </tbody>
+        </v-table>
+        <div v-else-if="appPasswordsLoaded" class="text-medium-emphasis mb-4">{{ t('profile.noAppPasswords') }}</div>
+        <v-btn prepend-icon="fa-plus" variant="tonal" :text="t('appPassword.new')" @click="appPasswordDialog = true" />
+        <AppPasswordDialog v-model="appPasswordDialog" @created="appPasswords.push($event)" />
+        <ConfirmDialog
+          v-model="revokeOpen"
+          :title="t('profile.revokeTitle')"
+          :text="t('profile.revokeText', { name: revoking?.name })"
+          :action="t('profile.revokeAction')"
+          @confirm="revoke"
+        />
+      </section>
+      <section class="settings-card">
+        <h2 class="mb-2">{{ t('profile.folderAlbums') }}</h2>
+        <div class="text-medium-emphasis mb-2">
+          {{ t('profile.folderAlbumsHint') }}
+        </div>
+        <v-table v-stack-table v-if="folderAlbums.length > 0" class="mb-4">
+          <thead>
+            <tr>
+              <th>{{ t('folderAlbum.folder') }}</th>
+              <th>{{ t('folderAlbum.album') }}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="link in folderAlbums" :key="link.id">
+              <td>{{ link.path }}</td>
+              <td>
+                <router-link v-if="link.albumName" :to="`/albums/${link.albumId}`">{{ link.albumName }}</router-link>
+                <span v-else>{{ t('profile.folderAlbumHidden') }}</span>
+                <div v-if="!link.active" class="text-medium-emphasis">{{ t('profile.folderInactive') }}</div>
+                <div v-else-if="link.publicLink" class="text-medium-emphasis">{{ t('profile.folderPublic') }}</div>
+              </td>
+              <td class="text-right">
+                <v-btn icon="fa-link-slash" size="small" variant="text" :aria-label="t('profile.unlink', { path: link.path })" @click="unlink(link)" />
+              </td>
+            </tr>
+          </tbody>
+        </v-table>
+        <div v-else-if="folderAlbumsLoaded" class="text-medium-emphasis mb-4">{{ t('profile.noFolders') }}</div>
+        <v-btn prepend-icon="fa-link" variant="tonal" :text="t('profile.linkFolder')" @click="folderAlbumDialog = true" />
+        <FolderAlbumDialog v-model="folderAlbumDialog" @created="linked" />
+      </section>
+    </template>
 
-      <h3 class="mb-2">{{ t('profile.appPasswords') }}</h3>
-      <div class="text-medium-emphasis mb-4">{{ t('profile.appPasswordsHint') }}</div>
-      <v-table v-if="appPasswords.length > 0" class="mb-4">
-        <thead>
-          <tr>
-            <th>{{ t('profile.device') }}</th>
-            <th>{{ t('profile.created') }}</th>
-            <th>{{ t('profile.lastUsed') }}</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="password in appPasswords" :key="password.id">
-            <td>{{ password.name }}</td>
-            <td>{{ formatDate(password.createdAt) }}</td>
-            <td>{{ formatUsed(password.lastUsedAt) }}</td>
-            <td class="text-right">
-              <v-btn icon="fa-trash-can" size="small" variant="text" :aria-label="t('profile.revoke', { name: password.name })" @click="startRevoke(password)" />
-            </td>
-          </tr>
-        </tbody>
-      </v-table>
-      <div v-else-if="appPasswordsLoaded" class="text-medium-emphasis mb-4">{{ t('profile.noAppPasswords') }}</div>
-      <v-btn prepend-icon="fa-plus" variant="tonal" :text="t('appPassword.new')" @click="appPasswordDialog = true" />
-      <AppPasswordDialog v-model="appPasswordDialog" @created="appPasswords.push($event)" />
-      <ConfirmDialog
-        v-model="revokeOpen"
-        :title="t('profile.revokeTitle')"
-        :text="t('profile.revokeText', { name: revoking?.name })"
-        :action="t('profile.revokeAction')"
-        @confirm="revoke"
-      />
-
-      <h3 class="mt-6 mb-1">{{ t('profile.folderAlbums') }}</h3>
-      <div class="text-medium-emphasis mb-2">
-        {{ t('profile.folderAlbumsHint') }}
-      </div>
-      <v-table v-if="folderAlbums.length > 0" class="mb-4">
-        <thead>
-          <tr>
-            <th>{{ t('folderAlbum.folder') }}</th>
-            <th>{{ t('folderAlbum.album') }}</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="link in folderAlbums" :key="link.id">
-            <td>{{ link.path }}</td>
-            <td>
-              <router-link v-if="link.albumName" :to="`/albums/${link.albumId}`">{{ link.albumName }}</router-link>
-              <span v-else>{{ t('profile.folderAlbumHidden') }}</span>
-              <div v-if="!link.active" class="text-medium-emphasis">{{ t('profile.folderInactive') }}</div>
-              <div v-else-if="link.publicLink" class="text-medium-emphasis">{{ t('profile.folderPublic') }}</div>
-            </td>
-            <td class="text-right">
-              <v-btn icon="fa-link-slash" size="small" variant="text" :aria-label="t('profile.unlink', { path: link.path })" @click="unlink(link)" />
-            </td>
-          </tr>
-        </tbody>
-      </v-table>
-      <div v-else-if="folderAlbumsLoaded" class="text-medium-emphasis mb-4">{{ t('profile.noFolders') }}</div>
-      <v-btn prepend-icon="fa-link" variant="tonal" :text="t('profile.linkFolder')" @click="folderAlbumDialog = true" />
-      <FolderAlbumDialog v-model="folderAlbumDialog" @created="linked" />
-      </PageSections>
+    <div v-if="['profile-language', 'profile-viewer', 'profile-faces'].includes(section.id)" class="text-medium-emphasis">
+      <v-icon icon="fa-circle-check" color="success" />
+      {{ t('settings.auto') }}
     </div>
-  </div>
+  </PageSections>
 </template>
 
 <style scoped>
 .webdav-access {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: 24px 16px;
 }
 
@@ -622,6 +649,31 @@ onMounted(() => {
 
 .fields {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+}
+
+.samples {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-template-rows: auto;
+  grid-auto-rows: 0;
+  overflow: hidden;
+  column-gap: 6px;
+  margin-top: 16px;
+}
+
+.samples.small { --columns: 7; }
+.samples.medium { --columns: 5; }
+.samples.large { --columns: 3; }
+
+.samples img {
+  width: 100%;
+  aspect-ratio: 1.5;
+  object-fit: cover;
+  border-radius: var(--radius-small);
+}
+
+.samples.squares img {
+  aspect-ratio: 1;
 }
 </style>

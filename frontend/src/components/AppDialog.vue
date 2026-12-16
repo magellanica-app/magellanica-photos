@@ -40,12 +40,13 @@ function onClick() {
 <template>
   <v-dialog v-model="open" :max-width="maxWidth" :persistent="persistent">
     <v-card :title="title">
+      <template v-if="$slots.actions" #title><span class="text-wrap">{{ title }}</span></template>
       <component :is="asForm ? VForm : 'div'" @submit.prevent="emit('submit')">
         <v-card-text>
           <v-alert v-if="error" type="error" density="compact" class="mb-4" :title="error" />
           <slot />
         </v-card-text>
-        <v-card-actions>
+        <v-card-actions :class="{ 'flex-wrap': $slots.actions }">
           <v-btn
             v-if="action !== undefined"
             :type="asForm ? 'submit' : 'button'"
@@ -56,6 +57,7 @@ function onClick() {
             :disabled="disabled"
             @click="onClick"
           />
+          <slot name="actions" />
           <v-btn v-if="!persistent" variant="text" color="primary" :text="cancel ?? t('common.cancel')" @click="open = false" />
         </v-card-actions>
       </component>

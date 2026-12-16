@@ -41,7 +41,6 @@ onUnmounted(() => clearInterval(timer))
 
 <template>
   <section data-testid="ml">
-    <h2 class="mb-2">{{ t('ml.title') }}</h2>
     <p class="text-medium-emphasis mb-4">
       {{ t('ml.description') }}
     </p>
