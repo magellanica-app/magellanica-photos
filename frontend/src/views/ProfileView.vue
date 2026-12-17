@@ -357,9 +357,6 @@ onMounted(showLinkOutcome)
               v-bind="field"
               :model-value="auth.user.gridSize"
               mandatory
-              divided
-              variant="outlined"
-              density="compact"
               role="group"
               :aria-label="t('profile.gridSize')"
               :disabled="saving"

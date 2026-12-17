@@ -35,7 +35,7 @@ const icon = computed(() => {
     <v-card class="appearance-menu">
       <section>
         <h2 id="theme-title">{{ t('appearance.theme') }}</h2>
-        <v-btn-toggle v-model="appearance.variant" mandatory divided variant="outlined" aria-labelledby="theme-title">
+        <v-btn-toggle v-model="appearance.variant" mandatory aria-labelledby="theme-title">
           <v-btn v-for="item in themeVariants" :key="item" :value="item">{{ t(`appearance.themes.${item}`) }}</v-btn>
         </v-btn-toggle>
       </section>
@@ -43,14 +43,14 @@ const icon = computed(() => {
         <v-divider />
         <section>
           <h2 id="scheme-title">{{ t('appearance.scheme') }}</h2>
-          <v-btn-toggle v-model="appearance.scheme" mandatory divided variant="outlined" aria-labelledby="scheme-title">
+          <v-btn-toggle v-model="appearance.scheme" mandatory aria-labelledby="scheme-title">
             <v-btn v-for="item in schemes" :key="item" :value="item">{{ t(`appearance.schemes.${item}`) }}</v-btn>
           </v-btn-toggle>
         </section>
         <v-divider />
         <section>
           <h2 id="contrast-title">{{ t('appearance.contrast') }}</h2>
-          <v-btn-toggle v-model="appearance.contrast" mandatory divided variant="outlined" aria-labelledby="contrast-title">
+          <v-btn-toggle v-model="appearance.contrast" mandatory aria-labelledby="contrast-title">
             <v-btn v-for="item in contrasts" :key="item" :value="item">{{ t(`appearance.contrasts.${item}`) }}</v-btn>
           </v-btn-toggle>
         </section>

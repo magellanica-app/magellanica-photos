@@ -239,7 +239,7 @@ function summary(folder: LibraryFolder) {
         max-width="720"
         @update:model-value="filesOf = null"
       >
-        <v-btn-toggle :model-value="fileKind" mandatory density="compact" class="mb-4" @update:model-value="showFiles">
+        <v-btn-toggle :model-value="fileKind" mandatory class="mb-4" @update:model-value="showFiles">
           <v-btn v-for="kind in ['problems', 'duplicates', 'unsupported']" :key="kind" :value="kind" :text="t(`library.kinds.${kind}`)" />
         </v-btn-toggle>
         <p v-if="files.length === 0" class="text-medium-emphasis">{{ t('library.noFiles') }}</p>

@@ -173,7 +173,7 @@ async function save() {
     @submit="save"
   >
     <template v-if="single">
-      <v-switch v-model="everyone" :label="t('share.everyone')" color="primary" density="compact" hide-details class="mb-4" />
+      <v-switch v-model="everyone" :label="t('share.everyone')" hide-details class="mb-4" />
     </template>
     <AppFormGroup v-else v-slot="field" :label="t('share.visibility')">
       <v-select v-bind="field" v-model="visibilityChoice" variant="outlined" :items="visibilityChoices" />
@@ -182,7 +182,7 @@ async function save() {
       <AppAutocomplete v-bind="field" v-model="chosen" :items="candidates" item-title="login" item-value="id" multiple />
     </AppFormGroup>
     <template v-if="albumId !== undefined && addingChoices.length > 0">
-      <v-switch v-model="membersCanAdd" :label="t('share.membersCanAdd')" color="primary" density="compact" hide-details class="mb-4" />
+      <v-switch v-model="membersCanAdd" :label="t('share.membersCanAdd')" hide-details class="mb-4" />
       <AppFormGroup v-if="!membersCanAdd" v-slot="field" :label="t('share.canAdd')">
         <AppAutocomplete v-bind="field" v-model="allowedToAdd" :items="addingChoices" item-title="login" item-value="id" multiple />
       </AppFormGroup>

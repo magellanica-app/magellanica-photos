@@ -158,6 +158,10 @@ async function save() {
   }
 }
 
+// Kept apart from the value's validity, or the block would close under the cursor
+// as soon as a retyped value became valid.
+const advancedOpen = ref(false)
+
 const leaveOpen = ref(false)
 let finish: ((allow: boolean) => void) | undefined
 
@@ -172,9 +176,18 @@ async function saveAndLeave() {
   decide(await save())
 }
 
-function confirmLeave() {
+function confirmLeave(): boolean | Promise<boolean> {
   if (!auth.isAdmin || !dirty.value) return true
-  if (saving.value) return false
+  // Leave once the save is over, or ask if it has failed.
+  if (saving.value) {
+    return new Promise<boolean>((resolve) => {
+      const stop = watch(saving, (busy) => {
+        if (busy) return
+        stop()
+        resolve(confirmLeave())
+      })
+    })
+  }
   finish?.(false)
   leaveOpen.value = true
   return new Promise<boolean>((resolve) => { finish = resolve })
@@ -207,7 +220,6 @@ onBeforeUnmount(() => finish?.(false))
     </v-alert>
     <v-form v-else id="admin-form" :disabled="saving" @submit.prevent="save">
       <template v-if="draft.previews">
-        <p class="text-medium-emphasis mb-4">{{ t('admin.newPhotos') }}</p>
         <section class="settings-card">
           <h2 class="mb-4">{{ t('settings.sizes') }}</h2>
           <div class="dimensions">
@@ -253,9 +265,6 @@ onBeforeUnmount(() => finish?.(false))
                   :aria-label="t('admin.format')"
                   role="group"
                   mandatory
-                  divided
-                  density="compact"
-                  variant="outlined"
                 >
                   <v-btn v-for="format in formats" :key="format.value" :value="format.value" :text="format.title" />
                 </v-btn-toggle>
@@ -283,7 +292,7 @@ onBeforeUnmount(() => finish?.(false))
             </AppFormGroup>
           </div>
           <p class="text-medium-emphasis mt-2">{{ t('admin.qualityHint') }}</p>
-          <details v-if="draft.previews.format === 'webp'" class="mt-4" :open="rules.effort[0](draft.previews.webpEffort) !== true">
+          <details v-if="draft.previews.format === 'webp'" class="mt-4" :open="advancedOpen || rules.effort[0](draft.previews.webpEffort) !== true" @toggle="advancedOpen = ($event.target as HTMLDetailsElement).open">
             <summary>{{ t('settings.advanced') }}</summary>
             <AppFormGroup v-slot="field" :label="t('admin.webpEffort')" class="mt-4" required>
               <v-text-field

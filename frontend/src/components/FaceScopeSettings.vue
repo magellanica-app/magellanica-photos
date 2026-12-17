@@ -55,8 +55,6 @@ async function save(body: components['schemas']['FaceScope']) {
             :model-value="scope.albumsOnly"
             :disabled="saving"
             mandatory
-            variant="outlined"
-            color="primary"
             role="group"
             :aria-label="t('faceScope.where')"
             @update:model-value="save({ albumsOnly: $event, albums: scope!.albums })"

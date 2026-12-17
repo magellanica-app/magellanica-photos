@@ -42,6 +42,7 @@ export const profileSections = computed(() => [
 export const adminSections = computed(() => [
   {
     id: 'admin-previews', group: t('settings.processing'), icon: 'fa-images', title: t('admin.previews'),
+    description: t('admin.newPhotos'),
     terms: [t('admin.format'), t('admin.gridEdge'), t('admin.viewerEdge'), t('admin.webpQuality'), t('admin.jpegQuality'), t('admin.webpEffort')],
   },
   {

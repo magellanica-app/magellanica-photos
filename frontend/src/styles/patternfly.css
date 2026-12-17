@@ -353,8 +353,21 @@
     outline-offset: 2px;
   }
 
+  /* Off is a quiet grey, so that it does not outweigh the switches that are on. */
+  .v-selection-control:not(.v-selection-control--dirty) .v-switch__track {
+    background-color: rgb(var(--v-theme-border-control));
+    opacity: 1;
+  }
+
   .v-checkbox .v-selection-control__input > .v-icon {
     border-radius: 4px;
+  }
+
+  /* What a <details> holds does not inherit border-box through the browser's
+     own wrapper, and a field there grows by its padding. A rule of its own, as
+     a browser without the pseudo-element drops the whole selector list. */
+  details::details-content {
+    box-sizing: border-box;
   }
 
   /* Buttons */
@@ -366,6 +379,10 @@
 
   .v-btn-toggle {
     border-radius: var(--radius-small);
+  }
+
+  .v-btn-toggle > .v-btn {
+    padding-inline: 12px;
   }
 
   .v-btn-toggle .v-btn--active {
@@ -478,12 +495,36 @@
     padding: 24px 24px 8px;
   }
 
-  .v-dialog > .v-overlay__content > .v-card > .v-card-text {
+  .v-dialog > .v-overlay__content > .v-card > .v-card-text,
+  .v-dialog > .v-overlay__content > .v-card > * > .v-card-text {
     padding: 8px 24px 16px;
   }
 
-  .v-dialog > .v-overlay__content > .v-card > .v-card-actions {
+  .v-dialog > .v-overlay__content > .v-card > .v-card-actions,
+  .v-dialog > .v-overlay__content > .v-card > * > .v-card-actions {
     padding: 8px 24px 24px;
+  }
+
+  /* A dialog has one left edge: its title, its text, its fields, its buttons
+     and what its lists and tables hold. */
+  .v-dialog .v-card-text .v-list {
+    margin-inline: -16px;
+  }
+
+  .v-dialog .v-card-text .v-table :is(td, th):first-child {
+    padding-inline-start: 0;
+  }
+
+  .v-dialog .v-card-text .v-table :is(td, th):last-child {
+    padding-inline-end: 0;
+  }
+
+  /* A link button that comes first has nothing filled to show where it starts:
+     its words go on the edge, not its padding. */
+  .v-dialog .v-card-actions > .v-btn--variant-text:first-child {
+    min-width: 0;
+    margin-inline-start: -8px;
+    padding-inline: 8px;
   }
 
   .v-dialog .v-card-title {

@@ -127,9 +127,6 @@ function startDelete(album: Album) {
       <v-btn-toggle
         :model-value="withShared ? 'all' : 'mine'"
         mandatory
-        divided
-        variant="outlined"
-        density="compact"
         :disabled="savingScope"
         @update:model-value="setWithShared($event === 'all')"
       >

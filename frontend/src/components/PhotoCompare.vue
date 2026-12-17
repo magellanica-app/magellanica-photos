@@ -160,10 +160,10 @@ const zoomed = computed(() => zoom.scale.value > 1)
         <v-btn icon="fa-xmark" :aria-label="t('common.close')" @click="open = false" />
         <v-toolbar-title v-if="!xs">{{ t('compare.title') }}</v-toolbar-title>
         <v-spacer v-else />
-        <v-btn-toggle v-model="mode" mandatory density="compact" variant="outlined" divided class="mr-2">
-          <v-btn value="side" size="small" :text="t('compare.side')" />
-          <v-btn value="slider" size="small" :text="t('compare.slider')" :disabled="!pair" />
-          <v-btn value="blink" size="small" :text="t('compare.blink')" :disabled="!pair" />
+        <v-btn-toggle v-model="mode" mandatory class="mr-2">
+          <v-btn value="side" :size="xs ? 'small' : undefined" :text="t('compare.side')" />
+          <v-btn value="slider" :size="xs ? 'small' : undefined" :text="t('compare.slider')" :disabled="!pair" />
+          <v-btn value="blink" :size="xs ? 'small' : undefined" :text="t('compare.blink')" :disabled="!pair" />
         </v-btn-toggle>
         <v-btn v-if="!xs" icon="fa-minus" size="small" :aria-label="t('compare.zoomOut')" :disabled="!zoomed" @click="zoom.zoomBy(1 / 1.5)" />
         <v-btn v-if="!xs" icon="fa-plus" size="small" :aria-label="t('compare.zoomIn')" @click="zoom.zoomBy(1.5)" />

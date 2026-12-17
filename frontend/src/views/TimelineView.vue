@@ -350,9 +350,6 @@ function onTagged() {
           <v-btn-toggle
             :model-value="withShared ? 'all' : 'mine'"
             mandatory
-            divided
-            variant="outlined"
-            density="compact"
             :disabled="savingScope"
             class="scope"
             @update:model-value="setWithShared($event === 'all')"
@@ -393,9 +390,6 @@ function onTagged() {
                 v-if="xs"
                 :model-value="added ? 'added' : 'taken'"
                 mandatory
-                divided
-                variant="outlined"
-                density="compact"
                 class="wide"
                 :aria-label="t('timeline.order')"
                 @update:model-value="setFilter({ sort: $event === 'added' ? 'added' : 'taken' })"

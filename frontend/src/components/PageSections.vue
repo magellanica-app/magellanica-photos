@@ -20,6 +20,8 @@ const breadcrumbs = computed(() => [
 const account = computed(() => auth.user && !admin.value
   ? auth.user.login + ' · ' + (auth.isAdmin ? t('roles.admin') : t('roles.user'))
   : undefined)
+// An administration section may say something of its own; the profile says who is signed in.
+const description = computed(() => admin.value ? (section.value as { description?: string }).description : account.value)
 
 watch(() => section.value.id, () => {
   if (page.value) page.value.scrollTop = 0
@@ -44,7 +46,7 @@ watch(() => section.value.id, () => {
             </div>
             <SettingsLinks class="sections__nav" />
             <div class="sections__content">
-              <AppPageHeader :title="section.title" :breadcrumbs="breadcrumbs" :description="account" keep-description class="px-0" />
+              <AppPageHeader :title="section.title" :breadcrumbs="breadcrumbs" :description="description" :keep-description="!admin" class="px-0" />
               <slot />
             </div>
           </div>
@@ -108,8 +110,8 @@ footer:not(:empty) {
 
   .settings-page :deep(.v-btn-toggle .v-btn) {
     min-width: 0;
-    min-height: 40px;
-    padding: 6px;
+    min-height: 36px;
+    padding: 4px 6px;
     white-space: normal;
     overflow-wrap: anywhere;
   }
@@ -159,9 +161,12 @@ footer:not(:empty) {
     min-width: 0;
   }
 
+  /* The margin equals the sticky offset: sticking alone cannot push down a
+     list that has grown as tall as the page, as search results can. */
   .sections__nav {
     position: sticky;
     top: 16px;
+    margin-top: 16px;
     display: block;
     flex: none;
     order: 2;

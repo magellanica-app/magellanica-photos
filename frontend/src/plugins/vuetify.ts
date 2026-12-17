@@ -155,7 +155,8 @@ export const vuetify = createVuetify({
     // the outer corners of the end buttons, and the group's rounded clip then
     // cuts their border off. Without a class Vuetify's group styles square
     // the inner corners and let the end buttons inherit the outer radius.
-    VBtnToggle: { rounded: 'lg', VBtn: { rounded: undefined } },
+    // Every toggle looks the same, so a use sets none of these itself.
+    VBtnToggle: { rounded: 'lg', density: 'compact', variant: 'outlined', divided: true, VBtn: { rounded: undefined } },
     VAlert: { variant: 'outlined' },
     VTextField: field,
     VTextarea: field,
@@ -163,7 +164,7 @@ export const vuetify = createVuetify({
     VCombobox: field,
     VAutocomplete: field,
     VDateInput: field,
-    VSwitch: { color: 'primary', inset: true },
+    VSwitch: { color: 'primary', inset: true, size: 'small', density: 'compact' },
     VCheckbox: { color: 'primary' },
     // PatternFly's compact tables: 8px above and below the cell text.
     // The track takes 'border-opacity', which is 1 here, so in the bar's own
