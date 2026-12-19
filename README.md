@@ -94,6 +94,7 @@ For tens of thousands of photos, prefer copying them to the NAS and running a fo
 ## Documentation
 
 - [Architecture](docs/architecture.md): decisions, processing, data model, access control and machine learning
+- [Diagrams](docs/diagrams.md): the containers of an installation, the path of a photo from upload to search, and what leaves the machine
 - [Roadmap](docs/roadmap.md): stages and acceptance criteria
 - [Deployment](docs/deployment.md): installing and operating on the NAS
 - [Development](docs/development.md): running locally, backend, migrations, frontend and test commands
