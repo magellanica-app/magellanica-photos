@@ -4,6 +4,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-19
+
 - Profile and Administration now show one section at a time, with searchable settings and a section menu on phones. Administrators can save or cancel changes at the bottom of the screen and are prompted before leaving an edited section.
 - The Map page no longer asks OpenStreetMap for tiles when an administrator has hidden locations or the library has no located photos, and says under its title that OpenStreetMap sees the visitor's IP address and the area viewed, never which photos are there.
 - A paired phone that does not call the server for 90 days stops working; it stays in Profile → Phones, marked as expired, until it is disconnected, and an expired phone does not count towards the limit of 20. A phone that backs up is not affected. WebDAV app passwords do not expire.
