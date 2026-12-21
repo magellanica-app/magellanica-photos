@@ -4,6 +4,9 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- Fixed sign-in through a provider (such as Google) in the container image: the image had no CA certificates, so the application could not reach the provider and answered "The provider cannot be reached".
+- A demo mode (`DEMO_MODE=true`) for a public demo: every visitor signs in through a provider and gets an account of their own with at most 100 files and 300 MB, and sharing, public links and app passwords are off. See `docs/deployment.md`.
+
 ## 0.7.0 - 2026-12-19
 
 - Profile and Administration now show one section at a time, with searchable settings and a section menu on phones. Administrators can save or cancel changes at the bottom of the screen and are prompted before leaving an edited section.

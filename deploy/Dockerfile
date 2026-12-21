@@ -171,11 +171,13 @@ RUN go mod download
 COPY backend/ ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/magellanica-photos-transcoder ./cmd/magellanica-photos-transcoder
 
+# ca-certificates: sign-in through a provider fetches its address over HTTPS, which fails with
+# "certificate signed by unknown authority" without the CA bundle.
 FROM debian:trixie-slim AS runtime
 RUN --mount=type=bind,from=libraw,source=/out,target=/tmp/libraw \
     apt-get update \
     && apt-get install --yes --no-install-recommends \
-        libvips42t64 libheif-plugin-libde265 libimage-exiftool-perl libdav1d7 libzimg2 \
+        ca-certificates libvips42t64 libheif-plugin-libde265 libimage-exiftool-perl libdav1d7 libzimg2 \
         /tmp/libraw/libraw25_*.deb \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/ /usr/local/bin/
