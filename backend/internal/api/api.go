@@ -39,6 +39,8 @@ type Pinger interface {
 // Deps are the handler's dependencies.
 type Deps struct {
 	ActivityLog bool
+	// DemoMode makes the application the public demo, see demo.go.
+	DemoMode bool
 	// ResumableUploads serves the routes a phone sends a file to in pieces.
 	ResumableUploads         bool
 	ActivityMaintenanceToken string

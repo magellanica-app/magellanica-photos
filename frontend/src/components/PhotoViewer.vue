@@ -230,7 +230,7 @@ const secondaryActions = computed<ViewerAction[]>(() => [
         },
       ]
     : []),
-  ...(props.canManage ? [{ key: 'share', icon: 'fa-share-nodes', text: t('browser.share'), click: () => emit('share', props.photo) }] : []),
+  ...(props.canManage && !auth.user?.demo ? [{ key: 'share', icon: 'fa-share-nodes', text: t('browser.share'), click: () => emit('share', props.photo) }] : []),
 ])
 
 // The mark sends no event, and the photo stays in the list until the page

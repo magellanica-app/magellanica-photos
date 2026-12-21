@@ -114,7 +114,7 @@ func (s *server) loginTOTP(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toUserJSON(user))
+	writeJSON(w, http.StatusOK, s.ownJSON(user))
 }
 
 type twoFactorJSON struct {

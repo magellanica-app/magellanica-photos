@@ -40,6 +40,10 @@ func (s *server) listAppPasswords(w http.ResponseWriter, r *http.Request) {
 // createAppPassword returns the password itself only here: the server keeps
 // only its hash.
 func (s *server) createAppPassword(w http.ResponseWriter, r *http.Request) {
+	// WebDAV, which an app password opens, takes files without the demo's limits.
+	if s.refuseInDemo(w, "app passwords") {
+		return
+	}
 	name, ok := readName(w, r, maxAppPasswordNameLen)
 	if !ok {
 		return

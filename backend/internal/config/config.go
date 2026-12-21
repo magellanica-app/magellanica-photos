@@ -16,6 +16,8 @@ import (
 // Config holds the application settings.
 type Config struct {
 	ActivityLog bool
+	// DemoMode is the public demo: sign-in settings are fixed, sharing is off and accounts are limited.
+	DemoMode bool
 	// ResumableUploads lets a phone send a file in pieces.
 	ResumableUploads         bool
 	ActivityMaintenanceToken string
@@ -90,6 +92,7 @@ const maxOIDCProviders = 9
 func Load() (Config, error) {
 	cfg := Config{
 		ActivityLog:              os.Getenv("ACTIVITY_LOG") == "true",
+		DemoMode:                 os.Getenv("DEMO_MODE") == "true",
 		ResumableUploads:         os.Getenv("RESUMABLE_UPLOADS") != "false",
 		ActivityMaintenanceToken: os.Getenv("ACTIVITY_MAINTENANCE_TOKEN"),
 		HTTPAddr:                 getenv("HTTP_ADDR", ":8080"),

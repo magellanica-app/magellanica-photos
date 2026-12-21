@@ -20,6 +20,7 @@ const known: Known[] = [
   [/^a user can have at most (\d+) paired phones$/, (m) => t('apiErrors.phoneLimit', { max: m[1] })],
   [/^open this page over https, or set PUBLIC_URL/, () => t('apiErrors.pairingNeedsHttps')],
   [/^the file is too large$/, () => t('apiErrors.fileTooLarge')],
+  [/^the demo allows at most 100 files and 300 MB for each account$/, () => t('apiErrors.demoLibraryFull')],
   [/^only JPEG, PNG, WebP(?: and HEIC|, HEIC(?:, TIFF)? and camera RAW) photos and MP4 and MOV videos are supported$/, () => t('apiErrors.unsupportedFormat')],
   [/^unsupported file format$/, () => t('apiErrors.unsupportedFormat')],
   [/^a bulk action takes 1 to (\d+) photos$/, (m) => t('apiErrors.bulkLimit', { max: m[1] })],

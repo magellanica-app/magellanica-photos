@@ -42,6 +42,7 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 36 | [Resumable uploads](#36-resumable-uploads) | Built, in the server and the apps; checked on the development stack with a simulator and an emulator | S3 multipart in the apps; a check with real phones away from home |
 | 37 | [HTTPS from the application itself](#37-https-from-the-application-itself) | Built; checked in backend tests | A check with the NAS and real phones |
 | 38 | [Paired phones: leave on removal, expire when idle](#38-paired-phones-leave-on-removal-expire-when-idle) | The server is built; checked in backend tests | The apps: leave on removal, the warning, the message |
+| 39 | [Demo mode: an account for each visitor](#39-demo-mode-an-account-for-each-visitor) | Built, in the server and the web client; checked in backend tests and a type check | Turning it on at the public demo: Google client, baseline, host files; a pass in a browser |
 
 ## 1. Administration page
 
@@ -1067,4 +1068,17 @@ A device token (improvement 29) has no end: it works until the owner revokes it 
 - **Expiry by inactivity** (to decide): a token not used for a set time stops working, counted from `COALESCE(last_used_at, created_at)`. A phone that backs up regularly never meets it. The server tells a device its window in `GET /me`; the app keeps the time of its last contact and warns before the end, because a phone that cannot reach the server cannot be warned by it. The profile shows when each phone would expire. An expired or revoked phone is told to pair again; the apps already pause a storage that answers 401.
 
 Decided on 2026-12-15: the window is 90 days; only phones expire, not WebDAV app passwords, which third-party sync apps cannot be warned about; an expired token is kept and marked, answers 401 with a message that names the 90 days, and does not count towards the limit of 20 phones. The server side: `DELETE /device`, `expiresAt` and `expired` in the list of phones, `deviceIdleDays` in `GET /me` for a phone, the check in `deviceOrSession`. A refused call does not renew a token.
+
+## 39. Demo mode: an account for each visitor
+
+**Status:** built on 2026-12-21, with backend tests and a type check; not yet running on the public demo.
+
+Decided on 2026-12-21: the public demo stops sharing one account. A visitor signs in with Google (the existing OIDC sign-in, [improvement 23](#23-sign-in-with-oidc)) and gets an account of their own, so what they upload is seen by nobody else; the daily reset still wipes everything. A shared login made every upload a publication to every other visitor, which is the main exposure of an open demo. `DEMO_MODE=true` does the following, and does nothing on other installations:
+
+- **Sign-in settings fixed in code.** An account is made for anyone the provider admits, and a password opens only an administrator's account, whatever the database says. The reset restores the database from a dump, so settings kept there could silently come back.
+- **No sharing, no app passwords.** Public links, sharing with everyone or with chosen users, and app passwords (which open WebDAV, and WebDAV takes files without the limits) answer 403, and the web client hides the buttons (`demo` in the answer to `/me`). `GET /users/directory` gives a visitor only their own login, as logins come from the visitors' email addresses and names.
+- **Limits.** An account takes at most 100 files and 300 MB (the trash counts); an administrator is exempt. The check comes before each file, so uploads sent in parallel can take an account over it by the files in flight. The demo makes at most 200 accounts besides administrators and then turns newcomers away with the reason `demo_full` until the reset. The numbers are constants in `backend/internal/api/demo.go`.
+- **Not decided here:** an anonymous "try it" button instead of Google. It would need bot protection of its own; Google's sign-in gives that and a verified identity for abuse reports.
+
+The landing page text says what the demo keeps. The demo host switches over in a fixed order, so that the daily reset never meets a sign-in setting it does not know; that order is part of the operator's runbook, not of this repository.
 

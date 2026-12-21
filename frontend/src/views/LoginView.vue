@@ -14,7 +14,7 @@ const router = useRouter()
 const route = useRoute()
 
 // A sign-in through a provider that failed comes back here with the reason in the address.
-const reasons = ['expired', 'denied', 'unavailable', 'no_account', 'not_allowed', 'disabled', 'taken', 'failed'] as const
+const reasons = ['expired', 'denied', 'unavailable', 'no_account', 'not_allowed', 'demo_full', 'disabled', 'taken', 'failed'] as const
 function providerError(): string {
   const code = String(route.query.error ?? '').replace(/^oidc_/, '')
   return (reasons as readonly string[]).includes(code) ? t(`login.oidcErrors.${code as (typeof reasons)[number]}`) : ''

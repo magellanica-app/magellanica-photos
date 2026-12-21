@@ -142,7 +142,7 @@ type signInOptionsJSON struct {
 
 // listSignInOptions tells the sign-in page which providers to offer.
 func (s *server) listSignInOptions(w http.ResponseWriter, r *http.Request) {
-	settings, err := s.Queries.GetSignInSettings(r.Context())
+	settings, err := s.signInSettings(r.Context())
 	if err != nil {
 		internalError(w, r, err)
 		return
@@ -384,7 +384,7 @@ func (s *server) userForIdentity(ctx context.Context, who identity) (store.User,
 		return store.User{}, "", err
 	}
 
-	settings, err := s.Queries.GetSignInSettings(ctx)
+	settings, err := s.signInSettings(ctx)
 	if err != nil {
 		return store.User{}, "", err
 	}
@@ -393,6 +393,15 @@ func (s *server) userForIdentity(ctx context.Context, who identity) (store.User,
 	}
 	if !admitted(settings.Allowed, who.verifiedEmail()) {
 		return store.User{}, "not_allowed", nil
+	}
+	if s.DemoMode {
+		room, err := s.demoHasRoom(ctx)
+		if err != nil {
+			return store.User{}, "", err
+		}
+		if !room {
+			return store.User{}, "demo_full", nil
+		}
 	}
 	return s.createIdentityUser(ctx, who)
 }
@@ -652,7 +661,7 @@ type signInSettingsJSON struct {
 }
 
 func (s *server) getSignInSettings(w http.ResponseWriter, r *http.Request) {
-	settings, err := s.Queries.GetSignInSettings(r.Context())
+	settings, err := s.signInSettings(r.Context())
 	if err != nil {
 		internalError(w, r, err)
 		return

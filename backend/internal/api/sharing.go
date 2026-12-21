@@ -223,6 +223,9 @@ func (s *server) getPhotoSharing(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) changePhotoSharing(w http.ResponseWriter, r *http.Request) {
+	if s.refuseInDemo(w, "sharing") {
+		return
+	}
 	var req struct {
 		IDs []int64 `json:"ids"`
 		sharingChange
@@ -294,6 +297,9 @@ func (s *server) getAlbumSharing(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) changeAlbumSharing(w http.ResponseWriter, r *http.Request) {
+	if s.refuseInDemo(w, "sharing") {
+		return
+	}
 	id, ok := pathID(w, r)
 	if !ok {
 		return

@@ -375,6 +375,9 @@ func validFileName(name string) bool {
 // send straight from disk, with no multipart envelope around it. It works as a WebDAV upload
 // does: a photo the owner deleted stays deleted.
 func (s *server) receiveFile(w http.ResponseWriter, r *http.Request) {
+	if s.demoLibraryFull(w, r) {
+		return
+	}
 	user := currentUser(r)
 	var event store.RecordActivityParams
 	if s.ActivityLog {

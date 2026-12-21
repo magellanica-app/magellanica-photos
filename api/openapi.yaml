@@ -184,7 +184,7 @@ paths:
           description: >-
             Redirect to the application with the session cookie set, or to
             /login?error=oidc_<reason> with the reason expired, denied,
-            unavailable, no_account, not_allowed, disabled, taken or failed
+            unavailable, no_account, not_allowed, demo_full, disabled, taken or failed
         "404":
           $ref: "#/components/responses/Error"
   /logout:
@@ -3893,6 +3893,9 @@ components:
         deviceIdleDays:
           description: Only in the answer to a paired phone. How many days without a call end its token
           type: integer
+        demo:
+          description: Only in the answer to /me, and true on the public demo, where sharing and public links are off
+          type: boolean
         hasPassword:
           description: False for an account made by a sign-in through a provider, until it sets a password
           type: boolean

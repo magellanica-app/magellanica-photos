@@ -152,6 +152,9 @@ func (s *server) openUploads(userID int64) (count int, bytes int64, err error) {
 // /device/files does. It may be asked again after a failure of the server; once it has answered,
 // the upload is gone and the phone learns the state of its file from /photos/check.
 func (s *server) finishUpload(w http.ResponseWriter, r *http.Request) {
+	if s.demoLibraryFull(w, r) {
+		return
+	}
 	user := currentUser(r)
 	var event store.RecordActivityParams
 	if s.ActivityLog {

@@ -168,8 +168,10 @@ async function resetCover() {
                 <v-list-item :title="t('album.upload')" prepend-icon="fa-upload" @click="uploads.openDialog(uploadTarget)" />
                 <template v-if="owned">
                   <v-list-item :title="t('common.rename')" prepend-icon="fa-pen" @click="renameOpen = true" />
-                  <v-list-item :title="t('browser.share')" prepend-icon="fa-share-nodes" @click="shareOpen = true" />
-                  <v-list-item :title="t('publicLinks.title')" prepend-icon="fa-link" @click="linksOpen = true" />
+                  <template v-if="!auth.user?.demo">
+                    <v-list-item :title="t('browser.share')" prepend-icon="fa-share-nodes" @click="shareOpen = true" />
+                    <v-list-item :title="t('publicLinks.title')" prepend-icon="fa-link" @click="linksOpen = true" />
+                  </template>
                   <v-list-item
                     v-if="album.coverChosen"
                     :title="t('album.resetCover')"

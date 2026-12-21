@@ -69,6 +69,9 @@ func (s *server) listAlbumLinks(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) createAlbumLink(w http.ResponseWriter, r *http.Request) {
+	if s.refuseInDemo(w, "public links") {
+		return
+	}
 	id, ok := pathID(w, r)
 	if !ok {
 		return

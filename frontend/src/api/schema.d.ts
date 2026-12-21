@@ -2498,6 +2498,8 @@ export interface components {
             disabled: boolean;
             /** @description Only in the answer to a paired phone. How many days without a call end its token */
             deviceIdleDays?: number;
+            /** @description Only in the answer to /me, and true on the public demo, where sharing and public links are off */
+            demo?: boolean;
             /** @description False for an account made by a sign-in through a provider, until it sets a password */
             hasPassword: boolean;
             /** @description Whether signing in with the password asks for a code as well */
@@ -3227,7 +3229,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Redirect to the application with the session cookie set, or to /login?error=oidc_<reason> with the reason expired, denied, unavailable, no_account, not_allowed, disabled, taken or failed */
+            /** @description Redirect to the application with the session cookie set, or to /login?error=oidc_<reason> with the reason expired, denied, unavailable, no_account, not_allowed, demo_full, disabled, taken or failed */
             303: {
                 headers: {
                     [name: string]: unknown;

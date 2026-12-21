@@ -700,6 +700,9 @@ func parseCursor(cursor string) (time.Time, int64, error) {
 }
 
 func (s *server) uploadPhoto(w http.ResponseWriter, r *http.Request) {
+	if s.demoLibraryFull(w, r) {
+		return
+	}
 	user := currentUser(r)
 	var event store.RecordActivityParams
 	if s.ActivityLog {

@@ -330,8 +330,10 @@ const selectionActions = computed<SelectionAction[]>(() => {
           : { key: 'archive', icon: 'fa-box-archive', text: t('browser.archive'), click: () => archiveSelected(true), spins: true },
       )
     }
+    if (!auth.user?.demo) {
+      list.push({ key: 'share', icon: 'fa-share-nodes', text: t('browser.share'), click: openSelectionSharing })
+    }
     list.push(
-      { key: 'share', icon: 'fa-share-nodes', text: t('browser.share'), click: openSelectionSharing },
       { key: 'trash', icon: 'fa-trash-can', text: t('browser.moveToTrash'), click: trashSelected, spins: true },
     )
   } else {

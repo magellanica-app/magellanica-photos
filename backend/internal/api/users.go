@@ -23,6 +23,8 @@ type userJSON struct {
 	Disabled bool   `json:"disabled"`
 	// DeviceIdleDays is only in the answer to a paired phone: how many days idle end its token.
 	DeviceIdleDays *int `json:"deviceIdleDays,omitempty"`
+	// Demo is only in the answer to /me, on the public demo, where sharing is off.
+	Demo bool `json:"demo,omitempty"`
 	// HasPassword is false for an account made by a sign-in through a provider, until it sets one.
 	HasPassword bool `json:"hasPassword"`
 	// TwoFactor is true when signing in with the password asks for a code as well.
@@ -138,6 +140,11 @@ func (s *server) listUserDirectory(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		internalError(w, r, err)
 		return
+	}
+	if me := currentUser(r); s.DemoMode && me.Role != auth.RoleAdmin {
+		// Logins on the demo come from the visitors' email addresses and names, so a visitor
+		// sees no one's but their own.
+		users = slices.DeleteFunc(users, func(u store.ListUserLoginsRow) bool { return u.ID != me.ID })
 	}
 	out := make([]userRefJSON, len(users))
 	for i, u := range users {

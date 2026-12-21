@@ -157,7 +157,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "wrong login or password")
 		return
 	}
-	settings, err := s.Queries.GetSignInSettings(r.Context())
+	settings, err := s.signInSettings(r.Context())
 	if err != nil {
 		internalError(w, r, err)
 		return
@@ -189,7 +189,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toUserJSON(user))
+	writeJSON(w, http.StatusOK, s.ownJSON(user))
 }
 
 const (
@@ -234,7 +234,7 @@ func (s *server) setSessionCookie(w http.ResponseWriter, value string, expires t
 }
 
 func (s *server) getMe(w http.ResponseWriter, r *http.Request) {
-	user := toUserJSON(currentUser(r))
+	user := s.ownJSON(currentUser(r))
 	if fromDevice(r) {
 		user.TimelineIncludesShared = false
 		// A phone is told its window, as it cannot be told by the server when it stays away.
@@ -377,7 +377,7 @@ func (s *server) updateMe(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	writeJSON(w, http.StatusOK, toUserJSON(user))
+	writeJSON(w, http.StatusOK, s.ownJSON(user))
 }
 
 func (s *server) changePassword(w http.ResponseWriter, r *http.Request) {
