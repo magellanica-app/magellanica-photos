@@ -270,7 +270,7 @@ An account made through a provider can set a first password in its profile, so t
 
 ## Demo mode
 
-`DEMO_MODE=true` is for a public demo that anyone may try, not for a home installation. Every visitor signs in through a provider and gets an account of their own, so a provider must be set as above. In this mode the sign-in settings are fixed (accounts are made for anyone the provider admits, passwords only for administrators), sharing and public links are off, a visitor sees no other login, an account holds at most 100 files and 300 MB, and the instance makes at most 200 accounts besides administrators. Wipe the data on a schedule, as the demo's operator does; nothing in the application removes accounts.
+`DEMO_MODE=true` is for a public demo that anyone may try, not for a home installation. Every visitor signs in through a provider and gets an account of their own, so a provider must be set as above. In this mode the sign-in settings are fixed (accounts are made for anyone the provider admits, passwords only for administrators), sharing and public links are off, a visitor sees no other login, an account holds at most 100 files and 300 MB, and the instance makes at most 60 accounts besides administrators. Wipe the data on a schedule, as the demo's operator does; nothing in the application removes accounts.
 
 ## Public links to albums
 

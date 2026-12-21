@@ -15,7 +15,7 @@ const (
 	demoMaxFiles = 100
 	demoMaxBytes = 300 << 20
 	// demoMaxUsers counts the accounts that are not administrators.
-	demoMaxUsers = 200
+	demoMaxUsers = 60
 )
 
 // signInSettings reads the settings of sign-in. On the demo they are fixed: an account is made for
