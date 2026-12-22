@@ -499,9 +499,11 @@ function onTagged() {
   height: 40px;
 }
 
-/* Wide enough for a camera's file name. */
+/* Wide enough for a camera's file name, and narrower before the row wraps: a
+   wrapping row places items by their basis, so the basis is the least width. */
 .name-filter {
-  flex: 0 1 320px;
+  flex: 1 1 160px;
+  max-width: 320px;
   min-width: 0;
 }
 
