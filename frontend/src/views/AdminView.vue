@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 
-import { api, type FaceSettings, type MediaSettings, type MetadataSettings, type PreviewSettings, type SignInOptions, type SignInSettings, type VideoSettings } from '../api/client'
+import { api, type FaceSettings, type MediaSettings, type MetadataSettings, type PreviewSettings, type SignInOptions, type SignInSettings, type StorageSettings, type VideoSettings } from '../api/client'
 import { apiError } from '../i18n/apiErrors'
 import AppFormGroup from '../components/AppFormGroup.vue'
 import AppDialog from '../components/AppDialog.vue'
@@ -12,7 +12,7 @@ import QueueStatus from '../components/QueueStatus.vue'
 import { adminSection, useSettingsSection } from '../lib/settings'
 import { useAuthStore } from '../stores/auth'
 import { useNoticesStore } from '../stores/notices'
-import { t } from '../i18n'
+import { formatBytes, formatDate, t } from '../i18n'
 
 const formats = [
   { title: 'WebP', value: 'webp' },
@@ -53,6 +53,8 @@ type Draft = {
   previews?: PreviewSettings
   video?: VideoSettings
   media?: MediaSettings
+  // The reserve is typed in gigabytes, of 1024 megabytes as the server counts them.
+  storage?: StorageSettings & { reserveGB: number | string }
   faces?: FaceSettings
   metadata?: MetadataSettings
   signIn?: SignInSettings
@@ -84,6 +86,8 @@ async function load(id: string, signal: AbortSignal): Promise<Draft> {
       return { video: unwrap(await api.GET('/settings/video', request)) }
     case 'admin-media':
       return { media: unwrap(await api.GET('/settings/media', request)) }
+    case 'admin-storage':
+      return { storage: storageDraft(unwrap(await api.GET('/settings/storage', request))) }
     case 'admin-faces':
       return { faces: unwrap(await api.GET('/settings/faces', request)) }
     case 'admin-sign-in': {
@@ -95,6 +99,19 @@ async function load(id: string, signal: AbortSignal): Promise<Draft> {
       return {}
   }
 }
+
+const GB = 2 ** 30
+
+function storageDraft(data: StorageSettings) {
+  return { ...data, reserveGB: Math.round((data.reserveBytes / GB) * 100) / 100 }
+}
+
+const reserveRule = (value: unknown) => {
+  const min = Math.ceil(((draft.value.storage?.minReserveBytes ?? 0) / GB) * 100) / 100
+  return (value !== '' && Number(value) >= min && Number(value) <= 2 ** 20) || t('admin.range', { min, max: 2 ** 20 })
+}
+
+const volumeColors = { ok: 'success', low: 'warning', full: 'error', unknown: undefined, readonly: undefined } as const
 
 class SettingsError extends Error {}
 
@@ -127,12 +144,14 @@ const compressionValid = computed(() => {
   return !s || (rules.quality[0](s.webpQuality) === true && rules.quality[0](s.jpegQuality) === true && rules.effort[0](s.webpEffort) === true)
 })
 const valid = computed(() => {
-  const { previews, faces } = draft.value
+  const { previews, faces, storage } = draft.value
+  if (storage) return reserveRule(storage.reserveGB) === true
   if (faces) return retryScoreRule(faces.retryMinScore) === true
   return !previews || (compressionValid.value && rules.gridEdge[0](previews.gridEdge) === true && rules.viewerEdge[0](previews.viewerEdge) === true)
 })
 
-async function put({ previews, metadata, video, media, faces, signIn }: Draft): Promise<Draft> {
+async function put({ previews, metadata, video, media, storage, faces, signIn }: Draft): Promise<Draft> {
+  if (storage) return { storage: storageDraft(unwrap(await api.PUT('/settings/storage', { body: { reserveBytes: Math.round(Number(storage.reserveGB) * GB) } }))) }
   if (previews) return { previews: unwrap(await api.PUT('/settings/previews', { body: previews })) }
   if (metadata) return { metadata: unwrap(await api.PUT('/settings/metadata', { body: metadata })) }
   if (video) return { video: unwrap(await api.PUT('/settings/video', { body: { transcode: video.transcode } })) }
@@ -361,6 +380,38 @@ onBeforeUnmount(() => finish?.(false))
           density="compact"
         />
       </section>
+      <template v-else-if="draft.storage">
+        <section class="settings-card">
+          <AppFormGroup v-slot="field" :label="t('admin.reserve')" class="mb-0" required>
+            <v-text-field
+              v-bind="field"
+              v-model="draft.storage.reserveGB"
+              :rules="[reserveRule]"
+              data-testid="disk-reserve"
+              type="number"
+              step="any"
+              suffix="GB"
+              :hint="t('admin.reserveHint')"
+              persistent-hint
+            />
+          </AppFormGroup>
+        </section>
+        <section class="settings-card">
+          <div v-for="volume in draft.storage.volumes" :key="volume.components.join()" class="volume" data-testid="volume">
+            <div class="d-flex flex-wrap align-center justify-space-between ga-2">
+              <strong>{{ volume.components.map((c) => t(`admin.volume.${c}`)).join(', ') }}</strong>
+              <v-chip size="small" :color="volumeColors[volume.state]" :text="t(`admin.volumeState.${volume.state}`)" />
+            </div>
+            <template v-if="volume.freeBytes !== null && volume.totalBytes !== null">
+              <v-progress-linear class="my-2" rounded :color="volumeColors[volume.state]" :model-value="100 - (volume.freeBytes / volume.totalBytes) * 100" />
+              <div class="text-medium-emphasis">{{ t('admin.freeOf', { free: formatBytes(volume.freeBytes), total: formatBytes(volume.totalBytes) }) }}</div>
+            </template>
+            <v-alert v-if="volume.backupSkippedAt" type="warning" variant="tonal" density="compact" class="mt-2">
+              {{ t('admin.backupSkipped', { date: formatDate(volume.backupSkippedAt) }) }}
+            </v-alert>
+          </div>
+        </section>
+      </template>
       <section v-else-if="draft.faces" class="settings-card">
         <AppFormGroup v-slot="field" :label="t('admin.retryMinScore')" required>
           <v-text-field
@@ -504,6 +555,10 @@ summary {
 .save-bar span {
   flex: 1 1 220px;
   font-weight: 600;
+}
+
+.volume + .volume {
+  margin-top: 20px;
 }
 
 @media (max-width: 599.98px) {

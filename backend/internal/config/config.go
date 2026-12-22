@@ -65,6 +65,8 @@ type Config struct {
 	// CleanCacheMax bounds the space the versions of videos without metadata take in the cache, and
 	// CleanMinFree is the free space they leave on its disk. Zero means the defaults.
 	CleanCacheMax, CleanMinFree int64
+	// DiskReserve is the least free space kept on every volume, whatever the settings say.
+	DiskReserve int64
 	// PublicURL is the address people open the application at, such as https://photos.example.org.
 	// Redirect addresses for sign-in through a provider are built from it, never from request headers.
 	PublicURL string
@@ -180,6 +182,9 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	if cfg.CleanMinFree, err = parseBytes("CLEAN_MIN_FREE"); err != nil {
+		return Config{}, err
+	}
+	if cfg.DiskReserve, err = parseBytes("DISK_RESERVE"); err != nil {
 		return Config{}, err
 	}
 	workers, err := strconv.Atoi(getenv("WORKERS", "3"))

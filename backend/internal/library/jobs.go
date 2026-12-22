@@ -11,6 +11,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/magellanica-app/magellanica-photos/backend/internal/disk"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 )
 
@@ -99,6 +100,9 @@ type scanWorker struct {
 func (w *scanWorker) Timeout(*river.Job[ScanArgs]) time.Duration { return scanTimeout }
 
 func (w *scanWorker) Work(ctx context.Context, job *river.Job[ScanArgs]) error {
+	if w.service.Ingest.Disk.Full(ctx, disk.Database) {
+		return nil // The next interval tries again.
+	}
 	res, err := w.service.Scan(ctx, job.Args.FolderID)
 	switch {
 	case errors.Is(err, ErrRunning), errors.Is(err, pgx.ErrNoRows):

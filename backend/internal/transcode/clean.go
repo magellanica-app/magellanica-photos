@@ -208,7 +208,15 @@ func (s *Service) makeRoom(ctx context.Context, photoID int64, source string) (s
 	if err != nil {
 		return "", fmt.Errorf("read the free space of the cache: %w", err)
 	}
-	if minFree := cmp.Or(s.CleanMinFree, DefaultCleanMinFree); available-need < minFree {
+	minFree := cmp.Or(s.CleanMinFree, DefaultCleanMinFree)
+	if s.Disk != nil {
+		reserve, err := s.Disk.Reserve(ctx)
+		if err != nil {
+			return "", err
+		}
+		minFree = max(minFree, reserve)
+	}
+	if available-need < minFree {
 		slog.Warn("no room for a version without metadata", "photo", photoID, "bytes", need, "free", available, "keep_free", minFree)
 		return CleanNoSpace, nil
 	}

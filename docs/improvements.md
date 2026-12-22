@@ -43,6 +43,7 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 37 | [HTTPS from the application itself](#37-https-from-the-application-itself) | Built; checked in backend tests | A check with the NAS and real phones |
 | 38 | [Paired phones: leave on removal, expire when idle](#38-paired-phones-leave-on-removal-expire-when-idle) | The server is built; checked in backend tests | The apps: leave on removal, the warning, the message |
 | 39 | [Demo mode: an account for each visitor](#39-demo-mode-an-account-for-each-visitor) | Built, in the server and the web client; checked in backend tests and a type check | Turning it on at the public demo: Google client, baseline, host files; a pass in a browser |
+| 40 | [Disk space: a reserve on every volume](#40-disk-space-a-reserve-on-every-volume) | Built; checked in backend tests and the backup script against a temporary database | A check on a NAS install and on the public demo |
 
 ## 1. Administration page
 
@@ -1078,8 +1079,18 @@ Decided on 2026-12-21: the public demo stops sharing one account. A visitor sign
 - **Sign-in settings fixed in code.** An account is made for anyone the provider admits, and a password opens only an administrator's account, whatever the database says. The reset restores the database from a dump, so settings kept there could silently come back.
 - **No sharing, no app passwords.** Public links, sharing with everyone or with chosen users, and app passwords (which open WebDAV, and WebDAV takes files without the limits) answer 403, and the web client hides the buttons (`demo` in the answer to `/me`). `GET /users/directory` gives a visitor only their own login, as logins come from the visitors' email addresses and names.
 - **Limits.** An account takes at most 100 files and 300 MB (the trash counts); an administrator is exempt. The check comes before each file, so uploads sent in parallel can take an account over it by the files in flight. The demo makes at most 60 accounts besides administrators and then turns newcomers away with the reason `demo_full` until the reset. The numbers are constants in `backend/internal/api/demo.go`.
-- **Not built:** a check of free disk space that pauses uploads and sign-ups before the demo resets itself because the disk is full, which would wipe every visitor mid-use. Tracked as an issue.
+- **A full disk** pauses uploads and sign-ups before the demo resets itself, which would wipe every visitor mid-use: see improvement 40. The operator sets `DISK_RESERVE` above the reset point.
 - **Not decided here:** an anonymous "try it" button instead of Google. It would need bot protection of its own; Google's sign-in gives that and a verified identity for abuse reports.
 
 The landing page text says what the demo keeps. The demo host switches over in a fixed order, so that the daily reset never meets a sign-in setting it does not know; that order is part of the operator's runbook, not of this repository.
 
+## 40. Disk space: a reserve on every volume
+
+**Status:** built; checked in backend tests and the backup script against a temporary database. Not yet checked on a NAS install or the public demo.
+
+Decided on 2026-12-22: an install shows the free space of every volume it can measure, to administrators only, and keeps a reserve of 1 GB by default on each. Others get an error that suggests contacting the administrator. Below the reserve no new copies are made: no uploads, imports, previews, video copies or backups. A full cache volume does not refuse uploads, as the original is the thing to keep.
+
+- **One gate**, `backend/internal/disk`: a volume with no figures, or with a report older than 10 minutes, never stops anything, so an install with an older compose file keeps working.
+- **Volumes the application does not mount** (database, backups) are measured by the backup service and written to `volume_reports`. A read-only mount of an empty directory on the database's disk was chosen over mounting the database directory, which would give the service its files.
+- **Waiting work** is snoozed for 5 minutes at a time, which uses up no attempts. An import keeps its place.
+- **The environment's floor** (`DISK_RESERVE`) exists for the demo, whose reset restores the settings from a dump.

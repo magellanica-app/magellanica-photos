@@ -200,6 +200,7 @@ const de: typeof en = {
     count: '{n} ausgewählt',
   },
   uploads: {
+    waiting: '{n} gespeichert, Vorschaubilder erscheinen, sobald Platz frei ist',
     running: '{done} von {total} werden hochgeladen',
     finished: '{done} von {total} hochgeladen',
     bytes: '{sent} von {total}',
@@ -783,6 +784,13 @@ const de: typeof en = {
     permissionDeniedHelp: 'Mache den Importordner und seine Dateien für den Benutzer lesbar, unter dem die Anwendung läuft: UID 1000 mit den Compose-Dateien, apps (UID 568) auf TrueNAS. Starte dann den Scan erneut. Siehe „Importing from a folder“ in der Installationsanleitung.',
   },
   admin: {
+    storage: 'Speicherplatz',
+    reserve: 'Freizuhaltender Speicherplatz',
+    reserveHint: 'Auf einen Datenträger mit weniger freiem Platz wird nichts Neues geschrieben: keine Uploads, Importe, Vorschaubilder oder Sicherungen.',
+    volume: { library: 'Bibliothek', cache: 'Cache', import: 'Importordner', folders: 'Bibliotheksordner', database: 'Datenbank', backup: 'Sicherungen' },
+    volumeState: { ok: 'Genug Platz', low: 'Wird knapp', full: 'Voll', unknown: 'Keine Daten', readonly: 'Nur Lesen' },
+    freeOf: '{free} von {total} frei',
+    backupSkipped: 'Eine Sicherung wartet seit dem {date} auf freien Speicherplatz.',
     title: 'Verwaltung',
     description: 'Wie Fotos verarbeitet werden, welche ihrer Details Benutzer sehen, und die Hintergrundaufgaben.',
     previews: 'Vorschauen',
@@ -898,6 +906,8 @@ const de: typeof en = {
     },
   },
   apiErrors: {
+    noSpace: 'Auf dem Server ist nicht genug Speicherplatz frei. Wenden Sie sich an den Systemadministrator.',
+    demoNoSpace: 'In der Demo ist der Speicherplatz aufgebraucht. Uploads sind bis zum täglichen Zurücksetzen pausiert.',
     unknown: 'Etwas ist schiefgelaufen. Versuche es erneut.',
     wrongLogin: 'Falscher Benutzername oder falsches Passwort',
     wrongPassword: 'Das aktuelle Passwort ist falsch',

@@ -19,6 +19,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/magellanica-app/magellanica-photos/backend/internal/disk"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ingest"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/jobs"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/metadata"
@@ -782,14 +783,22 @@ func (s *server) uploadPhoto(w http.ResponseWriter, r *http.Request) {
 		if res.Duplicate {
 			status = http.StatusOK
 		}
-		writeJSON(w, status, map[string]any{"photo": toPhotoJSON(res.Photo, showLocation), "duplicate": res.Duplicate, "restored": res.Restored})
+		writeJSON(w, status, map[string]any{"photo": toPhotoJSON(res.Photo, showLocation), "duplicate": res.Duplicate, "restored": res.Restored,
+			"waiting": res.Photo.Status == "pending" && s.Disk.Full(r.Context(), disk.Cache, disk.Database)})
 		return
 	}
 }
 
+// errNoSpaceMessage answers an upload that the reserve of free disk space refuses.
+const errNoSpaceMessage = "there is not enough free disk space; contact the administrator"
+
 func uploadError(w http.ResponseWriter, r *http.Request, err error) {
 	var tooBig *http.MaxBytesError
 	switch {
+	case errors.Is(err, disk.ErrNoSpace):
+		// A browser that is still sending does not read the answer, so the rest is taken first.
+		_, _ = io.Copy(io.Discard, r.Body)
+		writeError(w, http.StatusInsufficientStorage, errNoSpaceMessage)
 	case errors.Is(err, ingest.ErrUnsupported):
 		writeError(w, http.StatusUnsupportedMediaType, ingest.ErrUnsupportedMessage)
 	case errors.Is(err, ingest.ErrTooLarge), errors.As(err, &tooBig):

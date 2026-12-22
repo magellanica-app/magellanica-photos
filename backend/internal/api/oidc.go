@@ -24,6 +24,7 @@ import (
 
 	"github.com/magellanica-app/magellanica-photos/backend/internal/auth"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/config"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/disk"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 )
 
@@ -399,7 +400,8 @@ func (s *server) userForIdentity(ctx context.Context, who identity) (store.User,
 		if err != nil {
 			return store.User{}, "", err
 		}
-		if !room {
+		// A full disk would reset the demo, so sign-ups pause before it.
+		if !room || s.Disk.Full(ctx, disk.Library, disk.Cache, disk.Database) {
 			return store.User{}, "demo_full", nil
 		}
 	}

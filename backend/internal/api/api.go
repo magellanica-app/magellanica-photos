@@ -20,6 +20,7 @@ import (
 
 	"github.com/magellanica-app/magellanica-photos/backend/internal/auth"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/config"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/disk"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ingest"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/jobs"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/library"
@@ -38,6 +39,8 @@ type Pinger interface {
 
 // Deps are the handler's dependencies.
 type Deps struct {
+	// Disk refuses uploads below the reserve of free space.
+	Disk        *disk.Monitor
 	ActivityLog bool
 	// DemoMode makes the application the public demo, see demo.go.
 	DemoMode bool
@@ -262,6 +265,8 @@ func NewHandler(deps Deps) http.Handler {
 	mux.HandleFunc("PUT /api/v1/settings/metadata", s.admin(s.updateMetadataSettings))
 	mux.HandleFunc("GET /api/v1/settings/sign-in", s.admin(s.getSignInSettings))
 	mux.HandleFunc("PUT /api/v1/settings/sign-in", s.admin(s.updateSignInSettings))
+	mux.HandleFunc("GET /api/v1/settings/storage", s.admin(s.getStorageSettings))
+	mux.HandleFunc("PUT /api/v1/settings/storage", s.admin(s.updateStorageSettings))
 	mux.HandleFunc("GET /api/v1/settings/media", s.admin(s.getMediaSettings))
 	mux.HandleFunc("PUT /api/v1/settings/media", s.admin(s.updateMediaSettings))
 	mux.HandleFunc("GET /api/v1/settings/video", s.admin(s.getVideoSettings))

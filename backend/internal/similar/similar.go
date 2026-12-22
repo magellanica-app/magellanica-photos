@@ -20,6 +20,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/magellanica-app/magellanica-photos/backend/internal/disk"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ml"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/parse"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
@@ -83,6 +84,8 @@ type Service struct {
 	Pool   *pgxpool.Pool
 	// Parser reads the previews.
 	Parser parse.Parser
+	// Disk stops the work while the database is below its reserve.
+	Disk *disk.Monitor
 }
 
 // FindSimilarArgs queues a run over the photos that have not been looked at.
@@ -130,6 +133,9 @@ type worker struct {
 func (w *worker) Timeout(*river.Job[FindSimilarArgs]) time.Duration { return jobTimeout }
 
 func (w *worker) Work(ctx context.Context, _ *river.Job[FindSimilarArgs]) error {
+	if w.service.Disk.Full(ctx, disk.Database) {
+		return nil
+	}
 	return w.service.Run(ctx, runLength)
 }
 

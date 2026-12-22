@@ -2,6 +2,7 @@
 // matched by the server's message, and the server's message for the rest. Keep the patterns in step
 // with the backend's messages: a changed message falls back to English rather than failing.
 import { t } from '.'
+import { useAuthStore } from '../stores/auth'
 
 type Known = [RegExp, (match: RegExpMatchArray) => string]
 
@@ -20,6 +21,8 @@ const known: Known[] = [
   [/^a user can have at most (\d+) paired phones$/, (m) => t('apiErrors.phoneLimit', { max: m[1] })],
   [/^open this page over https, or set PUBLIC_URL/, () => t('apiErrors.pairingNeedsHttps')],
   [/^the file is too large$/, () => t('apiErrors.fileTooLarge')],
+  // The demo has no administrator a visitor could ask: its reset makes room.
+  [/^there is not enough free disk space/, () => t(useAuthStore().user?.demo ? 'apiErrors.demoNoSpace' : 'apiErrors.noSpace')],
   [/^the demo allows at most 100 files and 300 MB for each account$/, () => t('apiErrors.demoLibraryFull')],
   [/^only JPEG, PNG, WebP(?: and HEIC|, HEIC(?:, TIFF)? and camera RAW) photos and MP4 and MOV videos are supported$/, () => t('apiErrors.unsupportedFormat')],
   [/^unsupported file format$/, () => t('apiErrors.unsupportedFormat')],

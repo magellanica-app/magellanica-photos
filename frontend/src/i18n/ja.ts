@@ -201,6 +201,7 @@ const ja: typeof en = {
     count: '{n} 件を選択中',
   },
   uploads: {
+    waiting: '{n} 件を保存しました。空き容量ができるとプレビューが表示されます',
     running: '{total} 件中 {done} 件をアップロード中',
     finished: '{total} 件中 {done} 件をアップロードしました',
     bytes: '{sent} / {total}',
@@ -783,6 +784,13 @@ const ja: typeof en = {
     permissionDeniedHelp: 'インポートフォルダとそのファイルを、アプリを実行するユーザー (compose ファイルでは UID 1000、TrueNAS では apps (UID 568)) が読み取れるようにしてから、スキャンをやり直してください。導入ガイドの「Importing from a folder」を参照してください。',
   },
   admin: {
+    storage: 'ディスク容量',
+    reserve: '確保する空き容量',
+    reserveHint: '空き容量がこれより少ないディスクには新しいデータを書き込みません。アップロード、インポート、プレビュー作成、バックアップを行いません。',
+    volume: { library: 'ライブラリ', cache: 'キャッシュ', import: 'インポートフォルダー', folders: 'ライブラリフォルダー', database: 'データベース', backup: 'バックアップ' },
+    volumeState: { ok: '空き容量は十分', low: '残りわずか', full: '満杯', unknown: 'データなし', readonly: '読み取り専用' },
+    freeOf: '{total} 中 {free} が空き',
+    backupSkipped: '{date} からバックアップが空き容量を待っています。',
     title: '管理',
     description: '写真の処理方法、ユーザーに表示する写真の詳細、バックグラウンドジョブ。',
     previews: 'プレビュー',
@@ -898,6 +906,8 @@ const ja: typeof en = {
     },
   },
   apiErrors: {
+    noSpace: 'サーバーのディスク容量が足りません。システム管理者に連絡してください。',
+    demoNoSpace: 'デモのディスク容量がなくなりました。毎日のリセットまでアップロードを停止しています。',
     unknown: '問題が発生しました。もう一度お試しください。',
     wrongLogin: 'ログイン名またはパスワードが違います',
     wrongPassword: '現在のパスワードが違います',

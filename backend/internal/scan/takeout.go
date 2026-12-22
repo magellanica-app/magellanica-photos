@@ -20,6 +20,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/magellanica-app/magellanica-photos/backend/internal/disk"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ingest"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 )
@@ -369,6 +370,8 @@ func (s *Service) importEntry(ctx context.Context, run store.ImportRun, e entry,
 	switch {
 	case errors.Is(err, ingest.ErrUnsupported):
 		params.Outcome = "unsupported"
+	case errors.Is(err, disk.ErrNoSpace):
+		return err // The entry is read again once there is room.
 	case err != nil && ctx.Err() != nil:
 		return ctx.Err()
 	case err != nil:

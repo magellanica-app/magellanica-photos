@@ -164,6 +164,24 @@ const steps = {
     await page.goto(BASE)
     await button('Upload').waitFor()
   },
+  'an administrator sees the free space and changes the reserve': async () => {
+    await page.goto(`${BASE}/admin#admin-storage`)
+    await page.getByTestId('volume').first().waitFor()
+    if (process.env.E2E_SHOT) await page.screenshot({ path: process.env.E2E_SHOT, fullPage: true })
+    const reserve = page.getByTestId('disk-reserve').locator('input')
+    for (const gigabytes of ['2', '1']) {
+      await reserve.fill(gigabytes)
+      await expectRequest('/settings/storage', () => button('Save').click())
+      await button('Save').waitFor({ state: 'hidden' })
+      await page.reload()
+      await page.getByTestId('volume').first().waitFor()
+      if ((await reserve.inputValue()) !== gigabytes) {
+        throw new Error('the reserve was not saved')
+      }
+    }
+    await page.goto(BASE)
+    await button('Upload').waitFor()
+  },
   'upload photos and get previews': async () => {
     await button('Upload').click()
     await chooseFiles(PHOTOS)

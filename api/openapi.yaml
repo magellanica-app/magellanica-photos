@@ -3107,6 +3107,45 @@ paths:
           $ref: "#/components/responses/Error"
         "403":
           $ref: "#/components/responses/Error"
+  /settings/storage:
+    get:
+      operationId: getStorageSettings
+      summary: The free space of the volumes and the reserve kept on them (administrators only)
+      responses:
+        "200":
+          description: The current state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageSettings"
+        "403":
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: updateStorageSettings
+      summary: Change the reserve of free disk space (administrators only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reserveBytes]
+              properties:
+                reserveBytes:
+                  type: integer
+                  format: int64
+                  minimum: 0
+      responses:
+        "200":
+          description: The saved state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageSettings"
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
   /settings/media:
     get:
       operationId: getMediaSettings
@@ -3495,6 +3534,45 @@ components:
         retryFloor:
           description: The least score the ML service reports for faces of its contrast retry. Null when the service has not answered or its retry is off
           type: [number, "null"]
+    StorageSettings:
+      type: object
+      required: [reserveBytes, minReserveBytes, volumes]
+      properties:
+        reserveBytes:
+          description: Nothing new is written to a volume with less free space than this
+          type: integer
+          format: int64
+        minReserveBytes:
+          description: The reserve set in the environment, which the setting cannot go below
+          type: integer
+          format: int64
+        volumes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Volume"
+    Volume:
+      description: One filesystem and the components that use it
+      type: object
+      required: [components, freeBytes, totalBytes, state, backupSkippedAt]
+      properties:
+        components:
+          type: array
+          items:
+            type: string
+            enum: [library, cache, import, folders, database, backup]
+        freeBytes:
+          type: [integer, "null"]
+          format: int64
+        totalBytes:
+          type: [integer, "null"]
+          format: int64
+        state:
+          description: low is less than twice the reserve free, full is below the reserve, readonly is only read
+          type: string
+          enum: [ok, low, full, unknown, readonly]
+        backupSkippedAt:
+          type: [string, "null"]
+          format: date-time
     MediaSettings:
       type: object
       required: [warm, available]
@@ -4506,7 +4584,7 @@ components:
         format: int64
     UploadResult:
       type: object
-      required: [photo, duplicate, restored]
+      required: [photo, duplicate, restored, waiting]
       properties:
         photo:
           $ref: "#/components/schemas/Photo"
@@ -4514,6 +4592,9 @@ components:
           type: boolean
         restored:
           description: The user had this photo in the trash, and it has been restored
+          type: boolean
+        waiting:
+          description: The file is saved, but its previews are made only once there is free disk space again
           type: boolean
     Album:
       type: object

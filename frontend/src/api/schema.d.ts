@@ -1993,6 +1993,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The free space of the volumes and the reserve kept on them (administrators only) */
+        get: operations["getStorageSettings"];
+        /** Change the reserve of free disk space (administrators only) */
+        put: operations["updateStorageSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/media": {
         parameters: {
             query?: never;
@@ -2206,6 +2224,34 @@ export interface components {
             retryMinScore: number;
             /** @description The least score the ML service reports for faces of its contrast retry. Null when the service has not answered or its retry is off */
             retryFloor: number | null;
+        };
+        StorageSettings: {
+            /**
+             * Format: int64
+             * @description Nothing new is written to a volume with less free space than this
+             */
+            reserveBytes: number;
+            /**
+             * Format: int64
+             * @description The reserve set in the environment, which the setting cannot go below
+             */
+            minReserveBytes: number;
+            volumes: components["schemas"]["Volume"][];
+        };
+        /** @description One filesystem and the components that use it */
+        Volume: {
+            components: ("library" | "cache" | "import" | "folders" | "database" | "backup")[];
+            /** Format: int64 */
+            freeBytes: number | null;
+            /** Format: int64 */
+            totalBytes: number | null;
+            /**
+             * @description low is less than twice the reserve free, full is below the reserve, readonly is only read
+             * @enum {string}
+             */
+            state: "ok" | "low" | "full" | "unknown" | "readonly";
+            /** Format: date-time */
+            backupSkippedAt: string | null;
         };
         MediaSettings: {
             /** @description Whether each replica of the media service keeps processes loaded, which read files faster and take more memory */
@@ -2885,6 +2931,8 @@ export interface components {
             duplicate: boolean;
             /** @description The user had this photo in the trash, and it has been restored */
             restored: boolean;
+            /** @description The file is saved, but its previews are made only once there is free disk space again */
+            waiting: boolean;
         };
         Album: {
             /** Format: int64 */
@@ -6442,6 +6490,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MetadataSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getStorageSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The current state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageSettings"];
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    updateStorageSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    reserveBytes: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageSettings"];
                 };
             };
             400: components["responses"]["Error"];

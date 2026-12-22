@@ -201,6 +201,7 @@ const ko: typeof en = {
     count: '{n}개 선택됨',
   },
   uploads: {
+    waiting: '{n}개 저장됨. 여유 공간이 생기면 미리보기가 표시됩니다',
     running: '{total}개 중 {done}개 업로드 중',
     finished: '{total}개 중 {done}개 업로드됨',
     bytes: '{sent} / {total}',
@@ -783,6 +784,13 @@ const ko: typeof en = {
     permissionDeniedHelp: '가져오기 폴더와 그 파일을 앱이 실행되는 사용자(compose 파일은 UID 1000, TrueNAS는 apps(UID 568))가 읽을 수 있게 한 뒤 스캔을 다시 시작하세요. 배포 가이드의 “Importing from a folder”를 참고하세요.',
   },
   admin: {
+    storage: '디스크 공간',
+    reserve: '남겨 둘 여유 공간',
+    reserveHint: '여유 공간이 이보다 적은 디스크에는 새 데이터를 쓰지 않습니다. 업로드, 가져오기, 미리보기, 백업이 중지됩니다.',
+    volume: { library: '라이브러리', cache: '캐시', import: '가져오기 폴더', folders: '라이브러리 폴더', database: '데이터베이스', backup: '백업' },
+    volumeState: { ok: '공간 충분', low: '공간 부족 임박', full: '가득 참', unknown: '데이터 없음', readonly: '읽기 전용' },
+    freeOf: '{total} 중 {free} 남음',
+    backupSkipped: '{date}부터 백업이 여유 공간을 기다리고 있습니다.',
     title: '관리',
     description: '사진 처리 방식, 사용자에게 보이는 사진 세부 정보, 백그라운드 작업.',
     previews: '미리보기',
@@ -898,6 +906,8 @@ const ko: typeof en = {
     },
   },
   apiErrors: {
+    noSpace: '서버의 디스크 공간이 부족합니다. 시스템 관리자에게 문의하세요.',
+    demoNoSpace: '데모의 디스크 공간이 모두 찼습니다. 매일 초기화할 때까지 업로드가 중지됩니다.',
     unknown: '문제가 발생했습니다. 다시 시도하세요.',
     wrongLogin: '아이디 또는 비밀번호가 올바르지 않습니다',
     wrongPassword: '현재 비밀번호가 올바르지 않습니다',

@@ -78,6 +78,7 @@ services:
       # Room for the videos played without their metadata. See "Public links to albums" in docs/deployment.md.
       CLEAN_CACHE_MAX: ${CLEAN_CACHE_MAX:-}
       CLEAN_MIN_FREE: ${CLEAN_MIN_FREE:-}
+      DISK_RESERVE: ${DISK_RESERVE:-}
       ML_URL: ${ML_URL:-}
       ML_TOKEN: ${ML_TOKEN:-}
     # Only Caddy, on the host network, reaches the application.
@@ -157,27 +158,76 @@ services:
       BACKUP_TIME: ${BACKUP_TIME:-03:00}
       BACKUP_KEEP: ${BACKUP_KEEP:-14}
       TZ: ${TZ:-UTC}
+      DISK_RESERVE: ${DISK_RESERVE:-}
     volumes:
       - ${BACKUP_DIR:-./data/backups}:/backups
+      # An empty directory on the database's disk, which the backup service measures.
+      # It gives no access to the database files.
+      - ${POSTGRES_DIR:-./data/postgres}/space-probe:/pgspace:ro
     entrypoint: [sh, -c]
     command:
       - |
         trap 'exit 0' TERM INT
         echo "backup: every day at $$BACKUP_TIME $$TZ, keeping $$BACKUP_KEEP dumps"
+        floor=$$(numfmt --from=iec "$$(echo "$${DISK_RESERVE:-0}" | tr a-z A-Z)" 2>/dev/null) || floor=0
+        query() { psql -qAtX -v ON_ERROR_STOP=1 -c "$$1" 2>/dev/null; }
+        next_run() {
+          at=$$(date -d "today $$BACKUP_TIME" +%s) || exit 1
+          [ "$$at" -gt "$$(date +%s)" ] || at=$$(date -d "tomorrow $$BACKUP_TIME" +%s)
+          echo "$$at"
+        }
+        # Tells the application the free space of a volume it does not mount. It fails
+        # harmlessly until the application has made the table.
+        report() {
+          set -- "$$1" "$$2" "$$3" $$(stat -f -c '%a %b %S' "$$2") "$$(stat -c %d "$$2")"
+          query "INSERT INTO volume_reports (component, device, free_bytes, total_bytes, reported_at, skipped_at)
+            VALUES ('$$1', '$$7', $$(($$4 * $$6)), $$(($$5 * $$6)), now(), $$3)
+            ON CONFLICT (component) DO UPDATE SET device = excluded.device, free_bytes = excluded.free_bytes,
+            total_bytes = excluded.total_bytes, reported_at = now(), skipped_at = excluded.skipped_at" >/dev/null || true
+        }
+        # Whether a dump as large as the last one still leaves the reserve free.
+        room() {
+          reserve=$$(query 'SELECT reserve_bytes FROM storage_settings') || reserve=0
+          [ "$${reserve:-0}" -gt "$$floor" ] || reserve=$$floor
+          set -- $$(stat -f -c '%a %S' /backups)
+          last=$$(ls -1 /backups/photos-*.dump 2>/dev/null | tail -n 1)
+          size=0
+          [ -z "$$last" ] || size=$$(stat -c %s "$$last")
+          [ $$(($$1 * $$2 - size)) -ge "$$reserve" ]
+        }
+        next=$$(next_run) || exit 1
+        # A dump that waits for room is kept in the database, so a restart does not forget it.
+        waiting=$$(query "SELECT extract(epoch FROM skipped_at)::bigint FROM volume_reports WHERE component = 'backup'") || waiting=
+        due=
+        [ -z "$$waiting" ] || due=1
         while true; do
-          now=$$(date +%s)
-          next=$$(date -d "today $$BACKUP_TIME" +%s) || exit 1
-          [ "$$next" -gt "$$now" ] || next=$$(date -d "tomorrow $$BACKUP_TIME" +%s)
-          sleep $$((next - now)) & wait $$!
-          name=photos-$$(date +%Y-%m-%d-%H%M).dump
-          if pg_dump --format=custom --file=/backups/.partial; then
-            mv /backups/.partial "/backups/$$name"
-            echo "backup: wrote $$name, $$(du -h "/backups/$$name" | cut -f1)"
-            ls -1 /backups/photos-*.dump | head -n -"$$BACKUP_KEEP" | xargs -r rm -v
-          else
-            echo "backup: pg_dump failed" >&2
-            rm -f /backups/.partial
+          if [ "$$(date +%s)" -ge "$$next" ]; then
+            due=1
+            next=$$(next_run) || exit 1
           fi
+          if [ -n "$$due" ]; then
+            if room; then
+              due=
+              waiting=
+              name=photos-$$(date +%Y-%m-%d-%H%M).dump
+              if pg_dump --format=custom --file=/backups/.partial; then
+                mv /backups/.partial "/backups/$$name"
+                echo "backup: wrote $$name, $$(du -h "/backups/$$name" | cut -f1)"
+                ls -1 /backups/photos-*.dump | head -n -"$$BACKUP_KEEP" | xargs -r rm -v
+              else
+                echo "backup: pg_dump failed" >&2
+                rm -f /backups/.partial
+              fi
+            elif [ -z "$$waiting" ]; then
+              waiting=$$(date +%s)
+              echo "backup: not enough free disk space, the dump waits for room" >&2
+            fi
+          fi
+          skipped=NULL
+          [ -z "$$waiting" ] || skipped="to_timestamp($$waiting)"
+          report backup /backups "$$skipped"
+          [ ! -d /pgspace ] || report database /pgspace NULL
+          sleep 60 & wait $$!
         done
 
   caddy:

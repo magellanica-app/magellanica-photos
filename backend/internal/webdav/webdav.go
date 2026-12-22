@@ -29,6 +29,7 @@ import (
 	dav "golang.org/x/net/webdav"
 
 	"github.com/magellanica-app/magellanica-photos/backend/internal/auth"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/disk"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ingest"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
@@ -235,6 +236,9 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, fs *fileSystem) {
 	res, err := h.Ingest.Receive(ctx, fs.userID, body, path.Base(name))
 	var tooBig *http.MaxBytesError
 	switch {
+	case errors.Is(err, disk.ErrNoSpace):
+		http.Error(w, "there is not enough free disk space; contact the administrator", http.StatusInsufficientStorage)
+		return
 	case errors.Is(err, ingest.ErrUnsupported):
 		http.Error(w, ingest.ErrUnsupportedMessage, http.StatusUnsupportedMediaType)
 		return

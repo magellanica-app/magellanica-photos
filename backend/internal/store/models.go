@@ -332,6 +332,11 @@ type SimilarPair struct {
 	CreatedAt    time.Time
 }
 
+type StorageSetting struct {
+	ID           int16
+	ReserveBytes int64
+}
+
 type Tag struct {
 	ID        int64
 	OwnerID   int64
@@ -404,6 +409,15 @@ type VisiblePhotoFace struct {
 	Embedding interface{}
 	OwnerID   int64
 	Model     string
+}
+
+type VolumeReport struct {
+	Component  string
+	Device     string
+	FreeBytes  int64
+	TotalBytes int64
+	ReportedAt time.Time
+	SkippedAt  *time.Time
 }
 
 type WebdavAlbum struct {

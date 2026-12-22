@@ -41,6 +41,8 @@ export const useUploadsStore = defineStore('uploads', () => {
   const done = ref(0)
   const duplicates = ref(0)
   const restored = ref(0)
+  // Files saved whose previews wait for free disk space on the server.
+  const waiting = ref(0)
   // Bytes of every file added since the panel was last empty, and of the
   // files that are finished or failed. sending holds the bytes sent so far of
   // each file on its way, so that the bar moves within a large file too.
@@ -91,6 +93,7 @@ export const useUploadsStore = defineStore('uploads', () => {
       done.value = 0
       duplicates.value = 0
       restored.value = 0
+      waiting.value = 0
       totalBytes.value = 0
       endedBytes.value = 0
       skipped.value = []
@@ -141,6 +144,9 @@ export const useUploadsStore = defineStore('uploads', () => {
           restored.value++
         } else if (result.duplicate) {
           duplicates.value++
+        }
+        if (result.waiting) {
+          waiting.value++
         }
         ended([upload])
         done.value++
@@ -201,7 +207,8 @@ export const useUploadsStore = defineStore('uploads', () => {
       throw new AlbumGoneError(t('uploads.albumGone', { album: album.name }))
     }
     const message = await errorMessage(response)
-    throw response.status >= 500 ? new RetryableError(message) : new Error(message)
+    // 507 is a full disk: trying again at once would send the file for nothing.
+    throw response.status >= 500 && response.status !== 507 ? new RetryableError(message) : new Error(message)
   }
 
   function post(url: string, body: FormData, onProgress: (loaded: number) => void) {
@@ -263,6 +270,7 @@ export const useUploadsStore = defineStore('uploads', () => {
     done,
     duplicates,
     restored,
+    waiting,
     skipped,
     failures,
     running,

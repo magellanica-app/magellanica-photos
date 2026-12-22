@@ -201,6 +201,7 @@ const it: typeof en = {
     count: '{n} selezionate',
   },
   uploads: {
+    waiting: '{n} salvati, le anteprime appariranno quando ci sarà spazio',
     running: 'Caricamento di {done} su {total}',
     finished: 'Caricate {done} su {total}',
     bytes: '{sent} di {total}',
@@ -784,6 +785,13 @@ const it: typeof en = {
     permissionDeniedHelp: 'Rendi la cartella di importazione e i suoi file leggibili dall’utente con cui gira l’applicazione: UID 1000 con i file compose, apps (UID 568) su TrueNAS. Poi avvia di nuovo la scansione. Vedi «Importing from a folder» nella guida all’installazione.',
   },
   admin: {
+    storage: 'Spazio su disco',
+    reserve: 'Spazio libero da mantenere',
+    reserveHint: 'Su un disco con meno spazio libero non viene scritto nulla di nuovo: né caricamenti, né importazioni, né anteprime, né backup.',
+    volume: { library: 'Libreria', cache: 'Cache', import: 'Cartella di importazione', folders: 'Cartelle della libreria', database: 'Database', backup: 'Backup' },
+    volumeState: { ok: 'Spazio sufficiente', low: 'In esaurimento', full: 'Pieno', unknown: 'Nessun dato', readonly: 'Sola lettura' },
+    freeOf: '{free} liberi su {total}',
+    backupSkipped: 'Un backup attende spazio libero dal {date}.',
     title: 'Amministrazione',
     description: 'Come vengono elaborate le foto, quali dettagli vedono gli utenti e le attività in background.',
     previews: 'Anteprime',
@@ -899,6 +907,8 @@ const it: typeof en = {
     },
   },
   apiErrors: {
+    noSpace: 'Sul server non c’è abbastanza spazio libero. Contatta l’amministratore di sistema.',
+    demoNoSpace: 'La demo ha esaurito lo spazio. I caricamenti sono sospesi fino al ripristino giornaliero.',
     unknown: 'Qualcosa è andato storto. Riprova.',
     wrongLogin: 'Nome utente o password errati',
     wrongPassword: 'La password attuale è errata',

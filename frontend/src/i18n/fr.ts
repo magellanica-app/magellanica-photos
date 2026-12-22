@@ -201,6 +201,7 @@ const fr: typeof en = {
     count: '{n} sélectionnée(s)',
   },
   uploads: {
+    waiting: '{n} enregistrés, les aperçus apparaîtront dès qu’il y aura de la place',
     running: 'Importation de {done} sur {total}',
     finished: '{done} sur {total} importées',
     bytes: '{sent} sur {total}',
@@ -784,6 +785,13 @@ const fr: typeof en = {
     permissionDeniedHelp: 'Rendez le dossier d’import et ses fichiers lisibles par l’utilisateur sous lequel tourne l’application : UID 1000 avec les fichiers compose, apps (UID 568) sur TrueNAS. Puis relancez l’analyse. Voir « Importing from a folder » dans le guide de déploiement.',
   },
   admin: {
+    storage: 'Espace disque',
+    reserve: 'Espace libre à conserver',
+    reserveHint: 'Rien de nouveau n’est écrit sur un disque ayant moins d’espace libre : ni envois, ni importations, ni aperçus, ni sauvegardes.',
+    volume: { library: 'Bibliothèque', cache: 'Cache', import: 'Dossier d’importation', folders: 'Dossiers de bibliothèque', database: 'Base de données', backup: 'Sauvegardes' },
+    volumeState: { ok: 'Espace suffisant', low: 'Bientôt plein', full: 'Plein', unknown: 'Aucune donnée', readonly: 'Lecture seule' },
+    freeOf: '{free} libres sur {total}',
+    backupSkipped: 'Une sauvegarde attend de l’espace libre depuis le {date}.',
     title: 'Administration',
     description: 'Le traitement des photos, les détails que voient les utilisateurs et les tâches en arrière-plan.',
     previews: 'Aperçus',
@@ -899,6 +907,8 @@ const fr: typeof en = {
     },
   },
   apiErrors: {
+    noSpace: 'L’espace disque du serveur est insuffisant. Contactez l’administrateur du système.',
+    demoNoSpace: 'La démo n’a plus d’espace disque. Les envois sont suspendus jusqu’à la réinitialisation quotidienne.',
     unknown: 'Une erreur s’est produite. Réessayez.',
     wrongLogin: 'Identifiant ou mot de passe incorrect',
     wrongPassword: 'Le mot de passe actuel est incorrect',

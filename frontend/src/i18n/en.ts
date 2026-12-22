@@ -200,6 +200,7 @@ export default {
     count: '{n} selected',
   },
   uploads: {
+    waiting: '{n} saved, previews appear once there is free space',
     running: 'Uploading {done} of {total}',
     finished: 'Uploaded {done} of {total}',
     bytes: '{sent} of {total}',
@@ -784,6 +785,13 @@ export default {
     permissionDeniedHelp: 'Make the import folder and its files readable by the user the application runs as: UID 1000 with the compose files, apps (UID 568) on TrueNAS. Then start the scan again. See “Importing from a folder” in the deployment guide.',
   },
   admin: {
+    storage: 'Disk space',
+    reserve: 'Free space to keep',
+    reserveHint: 'Nothing new is written to a disk with less free space than this: no uploads, imports, previews or backups.',
+    volume: { library: 'Library', cache: 'Cache', import: 'Import folder', folders: 'Library folders', database: 'Database', backup: 'Backups' },
+    volumeState: { ok: 'Enough space', low: 'Running low', full: 'Full', unknown: 'No data', readonly: 'Read only' },
+    freeOf: '{free} free of {total}',
+    backupSkipped: 'A backup has been waiting for free space since {date}.',
     title: 'Administration',
     description: 'How photos are processed, which of their details users see, and the background jobs.',
     previews: 'Previews',
@@ -899,6 +907,8 @@ export default {
     },
   },
   apiErrors: {
+    noSpace: 'There is not enough free disk space on the server. Contact the system administrator.',
+    demoNoSpace: 'The demo is out of disk space. Uploads are paused until the daily reset.',
     unknown: 'Something went wrong. Try again.',
     wrongLogin: 'Wrong login or password',
     wrongPassword: 'The current password is wrong',

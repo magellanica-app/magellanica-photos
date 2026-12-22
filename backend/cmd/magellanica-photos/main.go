@@ -23,6 +23,7 @@ import (
 	"github.com/magellanica-app/magellanica-photos/backend/internal/api"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/auth"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/config"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/disk"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ingest"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/jobs"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/library"
@@ -157,6 +158,9 @@ func createAdmin(ctx context.Context, pool *pgxpool.Pool, login string) error {
 
 func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 	layout := storage.Layout{Library: cfg.LibraryDir, Cache: cfg.CacheDir, Folders: cfg.FoldersDir}
+	monitor := &disk.Monitor{Queries: store.New(pool), MinReserve: cfg.DiskReserve, Paths: map[string]string{
+		disk.Library: cfg.LibraryDir, disk.Cache: cfg.CacheDir, disk.Import: cfg.ImportDir, disk.Folders: cfg.FoldersDir,
+	}}
 	if err := layout.Ensure(); err != nil {
 		return err
 	}
@@ -171,12 +175,12 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 	}
 	defer closeParser()
 
-	copies := &transcode.Service{Queries: store.New(pool), Layout: layout, CleanMax: cfg.CleanCacheMax, CleanMinFree: cfg.CleanMinFree, Parser: parser}
+	copies := &transcode.Service{Queries: store.New(pool), Layout: layout, CleanMax: cfg.CleanCacheMax, CleanMinFree: cfg.CleanMinFree, Parser: parser, Disk: monitor}
 	if cfg.TranscoderURL != "" {
 		copies.Backend = transcoder.NewClient(cfg.TranscoderURL, cfg.TranscoderToken)
 	}
 
-	ingester := &ingest.Service{Pool: pool, Layout: layout}
+	ingester := &ingest.Service{Pool: pool, Layout: layout, Disk: monitor}
 	scanner := &scan.Service{Ingest: ingester, Dir: cfg.ImportDir, Stable: cfg.ImportStable}
 	libraries := &library.Service{Ingest: ingester, Stable: cfg.ImportStable}
 	var mlClient *ml.Client
@@ -184,22 +188,24 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 		mlClient = ml.NewClient(cfg.MLURL, cfg.MLToken)
 	}
 	embedder := &ml.Service{
+		Disk:    monitor,
 		Monitor: ml.NewMonitor(mlClient, cfg.MLModel),
 		Client:  mlClient,
 		Model:   cfg.MLModel,
 		Layout:  layout,
 		Queries: store.New(pool),
 	}
-	similarity := &similar.Service{Model: cfg.MLModel, Layout: layout, Pool: pool, Parser: parser}
+	similarity := &similar.Service{Model: cfg.MLModel, Layout: layout, Pool: pool, Parser: parser, Disk: monitor}
 	jobClient, err := jobs.NewClient(pool, jobs.Config{
 		Layout:  layout,
 		Parser:  parser,
 		Workers: cfg.Workers,
+		Disk:    monitor,
 		Register: func(workers *river.Workers) {
 			scanner.Register(workers)
 			libraries.Register(workers)
 			embedder.Register(workers)
-			river.AddWorker(workers, &ml.FaceWorker{Client: mlClient, Monitor: embedder.Monitor, Pool: pool, Layout: layout})
+			river.AddWorker(workers, &ml.FaceWorker{Client: mlClient, Monitor: embedder.Monitor, Pool: pool, Layout: layout, Disk: monitor})
 			river.AddWorker(workers, &ml.RegroupWorker{Pool: pool})
 			similarity.Register(workers)
 			copies.Register(workers)
@@ -284,6 +290,7 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 		Ingest:                   ingester,
 		Scan:                     scanner,
 		Library:                  libraries,
+		Disk:                     monitor,
 		Layout:                   layout,
 		Parser:                   parser,
 		Warm:                     warmSwitch,

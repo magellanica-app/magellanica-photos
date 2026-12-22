@@ -4,6 +4,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- A reserve of free disk space, 1 GB by default, changed in **Administration → Disk space**, which shows the free space of every volume. Below it uploads and imports are refused, previews and video copies wait, and the nightly dump is put off until there is room. `DISK_RESERVE` sets a floor the setting cannot go below. An install with its own compose file or TrueNAS YAML needs the new `backup` service from the deployment guide, or the database and backup volumes show no figures.
 - Fixed sign-in through a provider (such as Google) in the container image: the image had no CA certificates, so the application could not reach the provider and answered "The provider cannot be reached".
 - A demo mode (`DEMO_MODE=true`) for a public demo: every visitor signs in through a provider and gets an account of their own with at most 100 files and 300 MB, and sharing, public links and app passwords are off. See `docs/deployment.md`.
 

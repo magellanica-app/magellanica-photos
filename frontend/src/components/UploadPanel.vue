@@ -28,6 +28,9 @@ const lines = computed(() => {
   if (uploads.restored) {
     parts.push(t('uploads.restored', { n: uploads.restored }))
   }
+  if (uploads.waiting) {
+    parts.push(t('uploads.waiting', { n: uploads.waiting }))
+  }
   return parts
 })
 

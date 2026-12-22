@@ -40,6 +40,7 @@ flowchart TB
   transcoder -->|"reads originals, writes copies"| files
   app -->|"OpenID Connect"| idp
   backup --> pg
+  backup -->|reports free space| pg
   backup -->|writes dumps| dumps
 
   classDef optional stroke-dasharray: 5 5

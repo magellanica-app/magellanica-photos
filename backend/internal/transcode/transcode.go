@@ -17,6 +17,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/magellanica-app/magellanica-photos/backend/internal/disk"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/media"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/parse"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
@@ -85,6 +86,8 @@ type Service struct {
 	// defaults to storage.FreeSpace; tests replace it.
 	CleanMax, CleanMinFree int64
 	FreeSpace              func(dir string) (int64, error)
+	// Disk makes copies wait while the cache is below its reserve.
+	Disk *disk.Monitor
 
 	mu          sync.Mutex
 	hardware    *vaapi.Hardware
@@ -328,6 +331,9 @@ func (w *worker) Timeout(*river.Job[Args]) time.Duration { return jobTimeout }
 
 func (w *worker) Work(ctx context.Context, job *river.Job[Args]) error {
 	s := w.service
+	if s.Disk.Full(ctx, disk.Cache, disk.Database) {
+		return river.JobSnooze(disk.Retry)
+	}
 	mode, err := s.Mode(ctx)
 	if err != nil || mode == ModeOff {
 		// The item waits until copies are made again.
@@ -363,6 +369,16 @@ func (w *worker) Work(ctx context.Context, job *river.Job[Args]) error {
 		return err
 	}
 
+	// A copy is rarely larger than its video, and must not eat into the reserve.
+	if info, statErr := os.Stat(source); statErr == nil {
+		room, err := s.Disk.Room(ctx, disk.Cache, disk.Database)
+		if errors.Is(err, disk.ErrNoSpace) || err == nil && info.Size() > room {
+			return river.JobSnooze(disk.Retry)
+		}
+		if err != nil {
+			return err
+		}
+	}
 	state, err := s.makeCopy(ctx, photo.ID, source)
 	if errors.Is(err, parse.ErrNoReplica) {
 		return river.JobSnooze(parse.ReplicaWait)

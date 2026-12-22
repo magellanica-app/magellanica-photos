@@ -201,6 +201,7 @@ const zh: typeof en = {
     count: '已选择 {n} 项',
   },
   uploads: {
+    waiting: '{n} 个已保存，有可用空间后将生成预览',
     running: '正在上传 {done}/{total}',
     finished: '已上传 {done}/{total}',
     bytes: '{sent} / {total}',
@@ -783,6 +784,13 @@ const zh: typeof en = {
     permissionDeniedHelp: '请让运行应用的用户能够读取导入文件夹及其中的文件：使用 compose 文件时为 UID 1000，在 TrueNAS 上为 apps（UID 568）。然后重新开始扫描。请参阅部署指南中的“Importing from a folder”。',
   },
   admin: {
+    storage: '磁盘空间',
+    reserve: '保留的可用空间',
+    reserveHint: '当磁盘的可用空间低于此值时，不再写入任何新内容：不接受上传和导入，不生成预览，也不备份。',
+    volume: { library: '图库', cache: '缓存', import: '导入文件夹', folders: '图库文件夹', database: '数据库', backup: '备份' },
+    volumeState: { ok: '空间充足', low: '空间不足', full: '已满', unknown: '无数据', readonly: '只读' },
+    freeOf: '可用 {free}，共 {total}',
+    backupSkipped: '自 {date} 起，备份一直在等待可用空间。',
     title: '管理',
     description: '照片的处理方式、用户能看到的照片详情，以及后台任务。',
     previews: '预览图',
@@ -898,6 +906,8 @@ const zh: typeof en = {
     },
   },
   apiErrors: {
+    noSpace: '服务器磁盘空间不足。请联系系统管理员。',
+    demoNoSpace: '演示站点的磁盘空间已用完。上传暂停，每日重置后恢复。',
     unknown: '出了点问题。请重试。',
     wrongLogin: '用户名或密码错误',
     wrongPassword: '当前密码错误',

@@ -54,6 +54,10 @@ export const adminSections = computed(() => [
     terms: [t('admin.warm'), t('admin.warmHint')],
   },
   {
+    id: 'admin-storage', group: t('settings.processing'), icon: 'fa-database', title: t('admin.storage'),
+    terms: [t('admin.reserve'), t('admin.reserveHint')],
+  },
+  {
     id: 'admin-faces', group: t('settings.processing'), icon: 'fa-users', title: t('admin.faces'),
     terms: [t('admin.retryMinScore'), t('faceScope.title')],
   },

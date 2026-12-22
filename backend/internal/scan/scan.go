@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/riverqueue/river"
 
+	"github.com/magellanica-app/magellanica-photos/backend/internal/disk"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ingest"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/jobs"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
@@ -246,6 +247,10 @@ func (s *Service) wanted(kind, p, name string) bool {
 
 func (w *worker) Work(ctx context.Context, job *river.Job[Args]) error {
 	wait, more, err := w.service.step(ctx, job.Args.RunID, workSlice)
+	if errors.Is(err, disk.ErrNoSpace) {
+		// The run keeps its place and goes on once there is room.
+		return river.JobSnooze(disk.Retry)
+	}
 	if err != nil {
 		if job.Attempt < job.MaxAttempts {
 			return err
@@ -469,6 +474,8 @@ func (s *Service) importFile(ctx context.Context, root *os.Root, run store.Impor
 	switch {
 	case errors.Is(err, ingest.ErrUnsupported):
 		return finish("unsupported")
+	case errors.Is(err, disk.ErrNoSpace):
+		return err // The file stays pending.
 	case err != nil:
 		return failed(err)
 	case res.Purged:

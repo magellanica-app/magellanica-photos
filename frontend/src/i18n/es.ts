@@ -200,6 +200,7 @@ const es: typeof en = {
     count: '{n} seleccionadas',
   },
   uploads: {
+    waiting: '{n} guardados; las vistas previas aparecerán cuando haya espacio libre',
     running: 'Subiendo {done} de {total}',
     finished: 'Subidas {done} de {total}',
     bytes: '{sent} de {total}',
@@ -783,6 +784,13 @@ const es: typeof en = {
     permissionDeniedHelp: 'Haz que la carpeta de importación y sus archivos sean legibles para el usuario con el que se ejecuta la aplicación: UID 1000 con los archivos compose, apps (UID 568) en TrueNAS. Luego vuelve a iniciar el análisis. Consulta «Importing from a folder» en la guía de despliegue.',
   },
   admin: {
+    storage: 'Espacio en disco',
+    reserve: 'Espacio libre que se conserva',
+    reserveHint: 'En un disco con menos espacio libre no se escribe nada nuevo: ni subidas, ni importaciones, ni vistas previas, ni copias de seguridad.',
+    volume: { library: 'Biblioteca', cache: 'Caché', import: 'Carpeta de importación', folders: 'Carpetas de la biblioteca', database: 'Base de datos', backup: 'Copias de seguridad' },
+    volumeState: { ok: 'Espacio suficiente', low: 'Queda poco', full: 'Lleno', unknown: 'Sin datos', readonly: 'Solo lectura' },
+    freeOf: '{free} libres de {total}',
+    backupSkipped: 'Una copia de seguridad espera espacio libre desde el {date}.',
     title: 'Administración',
     description: 'Cómo se procesan las fotos, qué detalles ven los usuarios y las tareas en segundo plano.',
     previews: 'Vistas previas',
@@ -898,6 +906,8 @@ const es: typeof en = {
     },
   },
   apiErrors: {
+    noSpace: 'No hay suficiente espacio libre en el servidor. Contacte con el administrador del sistema.',
+    demoNoSpace: 'La demo se ha quedado sin espacio. Las subidas están en pausa hasta el reinicio diario.',
     unknown: 'Algo salió mal. Inténtalo de nuevo.',
     wrongLogin: 'Usuario o contraseña incorrectos',
     wrongPassword: 'La contraseña actual es incorrecta',

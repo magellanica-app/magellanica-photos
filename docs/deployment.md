@@ -36,6 +36,7 @@ Edit `deploy/.env`:
 | `ML_URL` | empty | The ML service, for example `http://mac.local:8090`. See [Search and people](#search-and-people) |
 | `ML_TOKEN` | empty | Token the application sends to the ML service. People need it |
 | `MAX_MEGAPIXELS` | `250` | The largest picture that is decoded, from 1 to 1000. A larger one is kept and marked as failed. Lower it where memory is short |
+| `DISK_RESERVE` | empty | The least free space kept on every volume, such as `5G`, whatever is set in the application. See [Disk space](#disk-space) |
 | `RESUMABLE_UPLOADS` | on | `false` turns off [uploads in pieces](#uploads-in-pieces) |
 | `CLIENT_IP_HEADER` | empty | Header in which a trusted proxy gives the client's address. See [Wrong passwords](#wrong-passwords) |
 | `HTTP_PORT` | `80` | HTTP port on the host |
@@ -329,6 +330,23 @@ It applies to the password form only. A sign-in through a provider is not asked 
 ## Uploads in pieces
 
 A phone can send a large file in several requests and go on after a broken connection (the [tus protocol](https://tus.io), under `/api/v1/device/uploads`). Until the file is complete it waits in `LIBRARY_DIR/tmp/uploads`; a daily job removes what had nothing sent to it for 14 days, and one user can have at most 20 unfinished uploads of 20 GB together. Where a limit on the size of a request is what keeps large files out, as on a public demo behind Cloudflare, set `RESUMABLE_UPLOADS=false`. A reverse proxy in front of the application has to pass the `PATCH` and `HEAD` methods and the `Upload-` and `Tus-` headers.
+
+## Disk space
+
+The application keeps a reserve of free space on its volumes, 1 GB by default. Administrators change it in **Administration → Disk space**, which also shows the free space of each volume and what uses it. `DISK_RESERVE` sets a floor the setting cannot go below; set it in the environment of both `app` and `backup`. A volume is marked as running low when less than twice the reserve is free.
+
+Below the reserve:
+
+| Volume | What waits or is refused |
+|---|---|
+| `LIBRARY_DIR` | Uploads, over the web, WebDAV and from a phone, are refused; imports pause |
+| `CACHE_DIR` | Uploads are accepted, but their previews and video copies are made only once there is room. Until then a new photo does not show in the lists |
+| `BACKUP_DIR` | The nightly dump is made once there is room, counting a dump as large as the last one |
+| `POSTGRES_DIR` | Uploads, imports and background work |
+
+Deleting permanently and emptying the trash work all the time. The import and library folders are only read, so they are shown and never stop anything.
+
+The `backup` service measures `BACKUP_DIR`, and the database's disk through an empty directory, `space-probe`, inside `POSTGRES_DIR`, which gives it no access to the database files. It reports every minute; without a recent report a volume shows no data and stops nothing.
 
 ## Backups
 
@@ -722,25 +740,73 @@ services:
       TZ: Europe/Moscow
     volumes:
       - /mnt/pool/magellanica/backups:/backups
+      # An empty directory on the database's disk, which the backup service measures.
+      # It gives no access to the database files.
+      - /mnt/pool/magellanica/postgres/space-probe:/pgspace:ro
     entrypoint: [sh, -c]
     command:
       - |
         trap 'exit 0' TERM INT
         echo "backup: every day at $$BACKUP_TIME $$TZ, keeping $$BACKUP_KEEP dumps"
+        floor=$$(numfmt --from=iec "$$(echo "$${DISK_RESERVE:-0}" | tr a-z A-Z)" 2>/dev/null) || floor=0
+        query() { psql -qAtX -v ON_ERROR_STOP=1 -c "$$1" 2>/dev/null; }
+        next_run() {
+          at=$$(date -d "today $$BACKUP_TIME" +%s) || exit 1
+          [ "$$at" -gt "$$(date +%s)" ] || at=$$(date -d "tomorrow $$BACKUP_TIME" +%s)
+          echo "$$at"
+        }
+        # Tells the application the free space of a volume it does not mount. It fails
+        # harmlessly until the application has made the table.
+        report() {
+          set -- "$$1" "$$2" "$$3" $$(stat -f -c '%a %b %S' "$$2") "$$(stat -c %d "$$2")"
+          query "INSERT INTO volume_reports (component, device, free_bytes, total_bytes, reported_at, skipped_at)
+            VALUES ('$$1', '$$7', $$(($$4 * $$6)), $$(($$5 * $$6)), now(), $$3)
+            ON CONFLICT (component) DO UPDATE SET device = excluded.device, free_bytes = excluded.free_bytes,
+            total_bytes = excluded.total_bytes, reported_at = now(), skipped_at = excluded.skipped_at" >/dev/null || true
+        }
+        # Whether a dump as large as the last one still leaves the reserve free.
+        room() {
+          reserve=$$(query 'SELECT reserve_bytes FROM storage_settings') || reserve=0
+          [ "$${reserve:-0}" -gt "$$floor" ] || reserve=$$floor
+          set -- $$(stat -f -c '%a %S' /backups)
+          last=$$(ls -1 /backups/photos-*.dump 2>/dev/null | tail -n 1)
+          size=0
+          [ -z "$$last" ] || size=$$(stat -c %s "$$last")
+          [ $$(($$1 * $$2 - size)) -ge "$$reserve" ]
+        }
+        next=$$(next_run) || exit 1
+        # A dump that waits for room is kept in the database, so a restart does not forget it.
+        waiting=$$(query "SELECT extract(epoch FROM skipped_at)::bigint FROM volume_reports WHERE component = 'backup'") || waiting=
+        due=
+        [ -z "$$waiting" ] || due=1
         while true; do
-          now=$$(date +%s)
-          next=$$(date -d "today $$BACKUP_TIME" +%s) || exit 1
-          [ "$$next" -gt "$$now" ] || next=$$(date -d "tomorrow $$BACKUP_TIME" +%s)
-          sleep $$((next - now)) & wait $$!
-          name=photos-$$(date +%Y-%m-%d-%H%M).dump
-          if pg_dump --format=custom --file=/backups/.partial; then
-            mv /backups/.partial "/backups/$$name"
-            echo "backup: wrote $$name, $$(du -h "/backups/$$name" | cut -f1)"
-            ls -1 /backups/photos-*.dump | head -n -"$$BACKUP_KEEP" | xargs -r rm -v
-          else
-            echo "backup: pg_dump failed" >&2
-            rm -f /backups/.partial
+          if [ "$$(date +%s)" -ge "$$next" ]; then
+            due=1
+            next=$$(next_run) || exit 1
           fi
+          if [ -n "$$due" ]; then
+            if room; then
+              due=
+              waiting=
+              name=photos-$$(date +%Y-%m-%d-%H%M).dump
+              if pg_dump --format=custom --file=/backups/.partial; then
+                mv /backups/.partial "/backups/$$name"
+                echo "backup: wrote $$name, $$(du -h "/backups/$$name" | cut -f1)"
+                ls -1 /backups/photos-*.dump | head -n -"$$BACKUP_KEEP" | xargs -r rm -v
+              else
+                echo "backup: pg_dump failed" >&2
+                rm -f /backups/.partial
+              fi
+            elif [ -z "$$waiting" ]; then
+              waiting=$$(date +%s)
+              echo "backup: not enough free disk space, the dump waits for room" >&2
+            fi
+          fi
+          skipped=NULL
+          [ -z "$$waiting" ] || skipped="to_timestamp($$waiting)"
+          report backup /backups "$$skipped"
+          [ ! -d /pgspace ] || report database /pgspace NULL
+          sleep 60 & wait $$!
         done
 
 volumes:

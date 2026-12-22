@@ -16,12 +16,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
+	"github.com/magellanica-app/magellanica-photos/backend/internal/disk"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/jobs"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
@@ -65,6 +67,13 @@ type Service struct {
 	// Limits of uploads in bytes. Zero means MaxPhotoBytes and MaxVideoBytes;
 	// tests set smaller ones.
 	PhotoLimit, VideoLimit int64
+	// Disk refuses a file that would take the library below its reserve, with disk.ErrNoSpace.
+	Disk *disk.Monitor
+}
+
+// room is how large a file the library and the database may still take.
+func (s *Service) room(ctx context.Context) (int64, error) {
+	return s.Disk.Room(ctx, disk.Library, disk.Database)
 }
 
 // limit returns the largest upload allowed for a MIME type.
@@ -138,6 +147,11 @@ func (s *Service) ReceiveFile(ctx context.Context, ownerID int64, path, name str
 	if size > s.limit(mime) {
 		return Result{}, ErrTooLarge
 	}
+	// The file is on the library's disk and only moves, so that disk needs no room for it.
+	// Refusing it would leave it there, keeping the disk below its reserve.
+	if _, err := s.Disk.Room(ctx, disk.Database); err != nil {
+		return Result{}, err
+	}
 	// The bytes arrived over several requests, none of which waited for the disk.
 	if err := file.Sync(); err != nil {
 		return Result{}, fmt.Errorf("flush upload: %w", err)
@@ -178,7 +192,12 @@ func (s *Service) ingest(ctx context.Context, ownerID int64, r io.Reader, name s
 		// One byte past the limit tells a file of exactly the limit from a larger one.
 		src = io.LimitReader(buffered, limit+1)
 	}
-	tmp, sum, size, err := s.writeTemp(src)
+	room, err := s.room(ctx)
+	if err != nil {
+		return Result{}, err
+	}
+	// A request may not say how long it is, so the bytes are counted as they arrive.
+	tmp, sum, size, err := s.writeTemp(&roomReader{r: src, left: room})
 	if err != nil {
 		return Result{}, err
 	}
@@ -218,7 +237,8 @@ func (s *Service) Import(ctx context.Context, ownerID int64, file io.ReadSeeker,
 		return Result{}, fmt.Errorf("read file: %w", err)
 	}
 	hash := sha256.New()
-	if _, err := io.Copy(hash, file); err != nil {
+	length, err := io.Copy(hash, file)
+	if err != nil {
 		return Result{}, fmt.Errorf("read file: %w", err)
 	}
 	queries := store.New(s.Pool)
@@ -232,6 +252,13 @@ func (s *Service) Import(ctx context.Context, ownerID int64, file io.ReadSeeker,
 
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return Result{}, fmt.Errorf("read file: %w", err)
+	}
+	room, err := s.room(ctx)
+	if err != nil {
+		return Result{}, err
+	}
+	if length > room {
+		return Result{}, disk.ErrNoSpace
 	}
 	tmp, sum, size, err := s.writeTemp(file)
 	if err != nil {
@@ -366,6 +393,9 @@ func (s *Service) writeTemp(r io.Reader) (path string, sum []byte, size int64, e
 
 	hash := sha256.New()
 	size, err = io.Copy(io.MultiWriter(tmp, hash), r)
+	if errors.Is(err, syscall.ENOSPC) {
+		return "", nil, 0, fmt.Errorf("write upload: %w", disk.ErrNoSpace)
+	}
 	if err != nil {
 		return "", nil, 0, fmt.Errorf("write upload: %w", err)
 	}
@@ -609,4 +639,19 @@ func cleanName(name string) string {
 		name = string([]rune(name)[:255])
 	}
 	return name
+}
+
+// roomReader fails with disk.ErrNoSpace once more than left bytes have come.
+type roomReader struct {
+	r    io.Reader
+	left int64
+}
+
+func (r *roomReader) Read(p []byte) (int, error) {
+	n, err := r.r.Read(p)
+	if int64(n) > r.left {
+		return 0, disk.ErrNoSpace
+	}
+	r.left -= int64(n)
+	return n, err
 }

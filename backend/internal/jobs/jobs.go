@@ -18,6 +18,7 @@ import (
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/magellanica-app/magellanica-photos/backend/internal/disk"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/media"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/metadata"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/parse"
@@ -59,6 +60,7 @@ type processPhotoWorker struct {
 	queries *store.Queries
 	layout  storage.Layout
 	parser  parse.Parser
+	disk    *disk.Monitor
 	// processed is Config.Processed.
 	processed func(ctx context.Context, photoID int64, video, motion bool)
 }
@@ -68,6 +70,9 @@ func (w *processPhotoWorker) Timeout(*river.Job[ProcessPhotoArgs]) time.Duration
 }
 
 func (w *processPhotoWorker) Work(ctx context.Context, job *river.Job[ProcessPhotoArgs]) error {
+	if w.disk.Full(ctx, disk.Cache, disk.Database) {
+		return river.JobSnooze(disk.Retry) // The previews are made once there is room.
+	}
 	photo, err := w.queries.GetPhoto(ctx, job.Args.PhotoID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil // Deleted while waiting in the queue.
@@ -440,9 +445,13 @@ type renderGridWorker struct {
 	queries *store.Queries
 	layout  storage.Layout
 	parser  parse.Parser
+	disk    *disk.Monitor
 }
 
 func (w *renderGridWorker) Work(ctx context.Context, job *river.Job[RenderGridArgs]) error {
+	if w.disk.Full(ctx, disk.Cache, disk.Database) {
+		return river.JobSnooze(disk.Retry)
+	}
 	photo, err := w.queries.GetPhoto(ctx, job.Args.PhotoID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -547,6 +556,9 @@ func (w *renderPreviewsWorker) Timeout(*river.Job[RenderPreviewsArgs]) time.Dura
 }
 
 func (w *renderPreviewsWorker) Work(ctx context.Context, job *river.Job[RenderPreviewsArgs]) error {
+	if w.process.disk.Full(ctx, disk.Cache, disk.Database) {
+		return river.JobSnooze(disk.Retry)
+	}
 	photo, err := w.process.queries.GetPhoto(ctx, job.Args.PhotoID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -620,6 +632,9 @@ func (w *backfillMotionWorker) Timeout(*river.Job[BackfillMotionArgs]) time.Dura
 }
 
 func (w *backfillMotionWorker) Work(ctx context.Context, _ *river.Job[BackfillMotionArgs]) error {
+	if w.process.disk.Full(ctx, disk.Cache, disk.Database) {
+		return river.JobSnooze(disk.Retry)
+	}
 	queries, layout := w.process.queries, w.process.layout
 	var after int64
 	for {
@@ -668,6 +683,7 @@ type backfillVideoHDRWorker struct {
 	queries *store.Queries
 	layout  storage.Layout
 	parser  parse.Parser
+	disk    *disk.Monitor
 }
 
 // Timeout leaves room for a library with many videos; ffprobe reads only the
@@ -677,6 +693,9 @@ func (w *backfillVideoHDRWorker) Timeout(*river.Job[BackfillVideoHDRArgs]) time.
 }
 
 func (w *backfillVideoHDRWorker) Work(ctx context.Context, _ *river.Job[BackfillVideoHDRArgs]) error {
+	if w.disk.Full(ctx, disk.Database) {
+		return river.JobSnooze(disk.Retry)
+	}
 	var after int64
 	for {
 		videos, err := w.queries.ListVideosMissingHDR(ctx, store.ListVideosMissingHDRParams{AfterID: after, MaxRows: 100})
@@ -838,6 +857,8 @@ type Config struct {
 	PeriodicJobs []*river.PeriodicJob
 	// Queues are added to the default and import queues, such as the ML queue.
 	Queues map[string]river.QueueConfig
+	// Disk makes jobs wait while a volume they write to is below its reserve.
+	Disk *disk.Monitor
 	// Processed is called after processing has made an item ready: a video,
 	// or a photo that has or may get motion, such as one of a Live Photo.
 	Processed func(ctx context.Context, photoID int64, video, motion bool)
@@ -852,14 +873,14 @@ func NewClient(pool *pgxpool.Pool, cfg Config) (*river.Client[pgx.Tx], error) {
 	queries := store.New(pool)
 
 	workers := river.NewWorkers()
-	process := &processPhotoWorker{pool: pool, queries: queries, layout: cfg.Layout, parser: cfg.Parser, processed: cfg.Processed}
+	process := &processPhotoWorker{pool: pool, queries: queries, layout: cfg.Layout, parser: cfg.Parser, processed: cfg.Processed, disk: cfg.Disk}
 	river.AddWorker(workers, process)
 	river.AddWorker(workers, &renderPreviewsWorker{process: process})
-	river.AddWorker(workers, &renderGridWorker{queries: queries, layout: cfg.Layout, parser: cfg.Parser})
+	river.AddWorker(workers, &renderGridWorker{queries: queries, layout: cfg.Layout, parser: cfg.Parser, disk: cfg.Disk})
 	river.AddWorker(workers, &cleanupWorker{queries: queries, layout: cfg.Layout})
 	river.AddWorker(workers, &backfillMotionWorker{process: process})
 	river.AddWorker(workers, &pairLivePhotosWorker{pool: pool})
-	river.AddWorker(workers, &backfillVideoHDRWorker{queries: queries, layout: cfg.Layout, parser: cfg.Parser})
+	river.AddWorker(workers, &backfillVideoHDRWorker{queries: queries, layout: cfg.Layout, parser: cfg.Parser, disk: cfg.Disk})
 	if cfg.Register != nil {
 		cfg.Register(workers)
 	}

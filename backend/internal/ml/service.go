@@ -14,6 +14,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/magellanica-app/magellanica-photos/backend/internal/disk"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 )
@@ -43,6 +44,8 @@ type Service struct {
 	Model   string
 	Layout  storage.Layout
 	Queries *store.Queries
+	// Disk stops the work while the database is below its reserve.
+	Disk *disk.Monitor
 	// Jobs queues regroupings of faces. It is set once the job client exists.
 	Jobs *river.Client[pgx.Tx]
 }
@@ -129,6 +132,9 @@ type embedWorker struct {
 func (w *embedWorker) Timeout(*river.Job[EmbedPhotosArgs]) time.Duration { return jobTimeout }
 
 func (w *embedWorker) Work(ctx context.Context, _ *river.Job[EmbedPhotosArgs]) error {
+	if w.service.Disk.Full(ctx, disk.Database) {
+		return nil
+	}
 	done, err := w.service.embedPending(ctx, runLength)
 	if errors.Is(err, ErrUnavailable) {
 		if done == 0 {

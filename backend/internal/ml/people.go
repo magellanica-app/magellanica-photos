@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
+	"github.com/magellanica-app/magellanica-photos/backend/internal/disk"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
 )
 
@@ -44,6 +45,7 @@ type FaceWorker struct {
 	Monitor *Monitor
 	Pool    *pgxpool.Pool
 	Layout  storage.Layout
+	Disk    *disk.Monitor
 }
 
 // faceScanEligible is the photos, as p, whose faces are looked for. The last
@@ -117,7 +119,7 @@ func (w *FaceWorker) Work(ctx context.Context, job *river.Job[FaceScanArgs]) err
 		}
 		return nil
 	}
-	if w.Client == nil || w.Client.token == "" {
+	if w.Client == nil || w.Client.token == "" || w.Disk.Full(ctx, disk.Database) {
 		return skip()
 	}
 	health, err := w.health(ctx)
