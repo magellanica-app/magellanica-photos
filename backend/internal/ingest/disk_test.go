@@ -18,3 +18,17 @@ func TestRoomReader(t *testing.T) {
 		t.Errorf("one byte too many: %v", err)
 	}
 }
+
+// Another upload may fill the disk while a long one goes on.
+func TestRoomReaderLooksAgain(t *testing.T) {
+	reader := &roomReader{r: io.LimitReader(zeros{}, 3*roomAgain), left: 1 << 40,
+		measure: func() (int64, error) { return 0, disk.ErrNoSpace }}
+	n, err := io.Copy(io.Discard, reader)
+	if !errors.Is(err, disk.ErrNoSpace) || n > roomAgain+1<<20 {
+		t.Errorf("read %d, %v", n, err)
+	}
+}
+
+type zeros struct{}
+
+func (zeros) Read(p []byte) (int, error) { clear(p); return len(p), nil }

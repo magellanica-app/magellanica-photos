@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -105,6 +106,8 @@ func (s *server) roomForPiece(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		room, err := s.Disk.Room(r.Context(), disk.Library, disk.Database)
 		if errors.Is(err, disk.ErrNoSpace) || err == nil && r.ContentLength > room {
+			// As uploadError does: a client that is still sending does not read the answer.
+			_, _ = io.Copy(io.Discard, r.Body)
 			writeError(w, http.StatusInsufficientStorage, errNoSpaceMessage)
 			return
 		}

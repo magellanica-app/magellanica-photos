@@ -249,3 +249,58 @@ func TestDeviceUploadsOnAFullDisk(t *testing.T) {
 		t.Errorf("check = %s", body)
 	}
 }
+
+type countingReader struct {
+	r io.Reader
+	n int
+}
+
+func (c *countingReader) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n += n
+	return n, err
+}
+
+// A large refused request is read whole, or the client gets a broken connection instead of the
+// answer and does not learn that the disk is full.
+func TestRefusedLargeRequestsAreReadWhole(t *testing.T) {
+	disks := &fakeDisks{library: 100 * testReserve, cache: 100 * testReserve}
+	e := setupDisk(t, disks, 0)
+	e.addUser("anna", auth.RoleUser)
+	anna := e.loggedIn("anna")
+	phone := pairPhone(t, e, anna, "iPhone")
+	password := decode[struct {
+		Password string `json:"password"`
+	}](t, anna.json(http.MethodPost, "/api/v1/me/app-passwords", map[string]string{"name": "sync"})).Password
+	const size = 8 << 20
+	upload := phone.newUpload(size)
+	disks.library = 0
+
+	// A JPEG's first bytes, so that the file is taken for one.
+	data := append([]byte{0xff, 0xd8, 0xff, 0xe0}, make([]byte, size-4)...)
+	body := &countingReader{r: bytes.NewReader(data)}
+	res, err := phone.tus(http.MethodPatch, upload, body, size, map[string]string{
+		"Upload-Offset": "0", "Content-Type": "application/offset+octet-stream",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantStatus(t, res, http.StatusInsufficientStorage)
+	if body.n != size {
+		t.Errorf("PATCH: read %d of %d", body.n, size)
+	}
+
+	body = &countingReader{r: bytes.NewReader(data)}
+	req, _ := http.NewRequest(http.MethodPut, e.server.URL+"/webdav/big.jpg", body)
+	req.ContentLength = size
+	req.SetBasicAuth("anna", password)
+	res, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	wantStatus(t, res, http.StatusInsufficientStorage)
+	if body.n != size {
+		t.Errorf("WebDAV: read %d of %d", body.n, size)
+	}
+}

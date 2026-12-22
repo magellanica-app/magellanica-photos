@@ -197,7 +197,7 @@ func (s *Service) ingest(ctx context.Context, ownerID int64, r io.Reader, name s
 		return Result{}, err
 	}
 	// A request may not say how long it is, so the bytes are counted as they arrive.
-	tmp, sum, size, err := s.writeTemp(&roomReader{r: src, left: room})
+	tmp, sum, size, err := s.writeTemp(&roomReader{r: src, left: room, measure: func() (int64, error) { return s.room(ctx) }})
 	if err != nil {
 		return Result{}, err
 	}
@@ -641,17 +641,33 @@ func cleanName(name string) string {
 	return name
 }
 
-// roomReader fails with disk.ErrNoSpace once more than left bytes have come.
+// roomAgain is how many bytes may come before the room is measured again: other uploads
+// write to the same disk meanwhile.
+const roomAgain = 64 << 20
+
+// roomReader fails with disk.ErrNoSpace once more than left bytes have come, or the disk
+// has meanwhile filled up to its reserve.
 type roomReader struct {
 	r    io.Reader
 	left int64
+	// measure returns the room there is now; since counts the bytes since it was asked.
+	measure func() (int64, error)
+	since   int64
 }
 
 func (r *roomReader) Read(p []byte) (int, error) {
+	if r.measure != nil && r.since >= roomAgain {
+		room, err := r.measure()
+		if err != nil {
+			return 0, err
+		}
+		r.left, r.since = min(r.left, room), 0
+	}
 	n, err := r.r.Read(p)
 	if int64(n) > r.left {
 		return 0, disk.ErrNoSpace
 	}
 	r.left -= int64(n)
+	r.since += int64(n)
 	return n, err
 }

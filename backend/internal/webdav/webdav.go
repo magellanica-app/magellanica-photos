@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -237,6 +238,8 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, fs *fileSystem) {
 	var tooBig *http.MaxBytesError
 	switch {
 	case errors.Is(err, disk.ErrNoSpace):
+		// A client that is still sending does not read the answer, so the rest is taken first.
+		_, _ = io.Copy(io.Discard, body)
 		http.Error(w, "there is not enough free disk space; contact the administrator", http.StatusInsufficientStorage)
 		return
 	case errors.Is(err, ingest.ErrUnsupported):
