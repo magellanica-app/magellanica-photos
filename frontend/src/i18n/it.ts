@@ -76,7 +76,6 @@ const it: typeof en = {
     login: 'Nome utente',
     password: 'Password',
     submit: 'Accedi',
-    subtitle: 'Accedi alla tua libreria',
     or: 'oppure',
     continueWith: 'Continua con {name}',
     passwordAdminsOnly: 'Solo gli amministratori accedono con la password. Gli altri usano un provider.',

@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import logo from '../assets/logo.png'
+import BrandName from '../components/BrandName.vue'
 import { api, type SignInOptions } from '../api/client'
 import { useAuthStore } from '../stores/auth'
 import { APP_VERSION, SOURCE_URL } from '../lib/source'
@@ -71,9 +71,9 @@ function back() {
 
 <template>
   <v-container class="fill-height justify-center loginForm">
-    <v-card class="loginForm__card" title="Magellanica Photos" :subtitle="t('login.subtitle')">
-      <template #prepend>
-        <v-avatar :image="logo" size="48" />
+    <v-card class="loginForm__card">
+      <template #title>
+        <BrandName :size="48" />
       </template>
       <v-form v-if="token" @submit.prevent="submitCode">
         <v-card-text>
@@ -145,5 +145,12 @@ function back() {
 .loginForm__card {
   max-width: 380px;
   width: calc(100% - 20px);
+}
+
+/* The title clips what sticks out of it, which cut the flower and its ring. */
+.loginForm__card :deep(.v-card-item__content),
+.loginForm__card :deep(.v-card-title) {
+  overflow: visible;
+  padding-block: 6px;
 }
 </style>

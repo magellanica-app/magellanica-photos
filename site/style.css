@@ -4,12 +4,22 @@ html{background:var(--bg)}
 body{margin:0;font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(ellipse 80% 480px at 50% -80px,rgba(192,38,211,.28),transparent),var(--bg);background-repeat:no-repeat;color:var(--fg)}
 a{color:var(--accent)}
 .wrap{max-width:1040px;margin:0 auto;padding:0 20px}
-header.top{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
-header.top .brand{display:flex;align-items:center;gap:10px;font-weight:650;color:var(--fg);text-decoration:none}
-header.top img{width:34px;height:34px}
-nav a{margin-left:18px;color:var(--muted);text-decoration:none;font-size:15px}
+header.top nav a:last-child{margin-right:0}
+header.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:18px 0}
+header.top .brand{white-space:nowrap;display:flex;align-items:center;gap:10px;font-weight:650;color:var(--fg);text-decoration:none}
+header.top img{width:34px;height:34px;border-radius:50%;box-shadow:0 0 0 2px rgba(240,171,252,.35)}
+@font-face{font-family:"Red Hat Display";src:url(fonts/red-hat-display-latin-wght-normal.woff2) format("woff2");font-weight:300 900;font-display:swap}
+header.top .brand,.hero h1{font-family:"Red Hat Display",system-ui,sans-serif}
+.name{color:#f0abfc}
+nav a{margin-right:18px;color:var(--muted);text-decoration:none;font-size:15px}
 nav a:hover{color:var(--accent)}
-.hero{padding:56px 0 24px;text-align:center}
+.hero{padding:16px 0 24px;text-align:center}
+.plaque{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:20px 36px;padding:44px 24px;margin-bottom:48px;border-radius:20px;text-align:left;color:#fff;background:radial-gradient(circle at 15% 0,rgba(240,171,252,.22),transparent 45%),radial-gradient(circle at 85% 100%,rgba(162,28,175,.55),transparent 55%),#241c2c}
+.plaque img{width:clamp(110px,22vw,190px);height:auto;border-radius:50%;box-shadow:0 0 0 7px rgba(255,255,255,.12),0 8px 24px rgba(0,0,0,.35)}
+.plaque p{margin:0}
+.plaque .title{font:600 clamp(32px,6.4vw,68px)/1.15 "Red Hat Display",system-ui,sans-serif}
+.plaque .sub{font-size:clamp(15px,2.2vw,22px);color:#d9d0de}
+@media(max-width:600px){.plaque{text-align:center}}
 .hero h1{font-size:clamp(34px,6vw,58px);line-height:1.08;margin:0 0 16px;letter-spacing:-.025em}
 .hero p.lead{font-size:20px;color:var(--muted);max-width:620px;margin:0 auto 28px}
 .btn{display:inline-block;padding:12px 24px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid var(--accent);margin:4px}

@@ -75,7 +75,6 @@ const es: typeof en = {
     login: 'Usuario',
     password: 'Contraseña',
     submit: 'Iniciar sesión',
-    subtitle: 'Inicia sesión en tu biblioteca',
     or: 'o',
     continueWith: 'Continuar con {name}',
     passwordAdminsOnly: 'Solo los administradores inician sesión con contraseña. Los demás usan un proveedor.',

@@ -75,7 +75,6 @@ export default {
     login: 'Login',
     password: 'Password',
     submit: 'Log in',
-    subtitle: 'Log in to your library',
     or: 'or',
     continueWith: 'Continue with {name}',
     passwordAdminsOnly: 'Only administrators can log in with a password. Everyone else uses a provider.',

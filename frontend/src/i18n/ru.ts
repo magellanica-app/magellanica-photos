@@ -76,7 +76,6 @@ const ru: typeof en = {
     login: 'Логин',
     password: 'Пароль',
     submit: 'Войти',
-    subtitle: 'Вход в библиотеку',
     or: 'или',
     continueWith: 'Продолжить через {name}',
     passwordAdminsOnly: 'По паролю входят только администраторы. Остальные входят через провайдера.',

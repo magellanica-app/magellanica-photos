@@ -76,7 +76,6 @@ const ko: typeof en = {
     login: '아이디',
     password: '비밀번호',
     submit: '로그인',
-    subtitle: '라이브러리에 로그인',
     or: '또는',
     continueWith: '{name}(으)로 계속',
     passwordAdminsOnly: '비밀번호로 로그인할 수 있는 사람은 관리자뿐입니다. 나머지는 제공자를 사용합니다.',

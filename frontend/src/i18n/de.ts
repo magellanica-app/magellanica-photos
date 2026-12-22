@@ -75,7 +75,6 @@ const de: typeof en = {
     login: 'Benutzername',
     password: 'Passwort',
     submit: 'Anmelden',
-    subtitle: 'Bei deiner Bibliothek anmelden',
     or: 'oder',
     continueWith: 'Weiter mit {name}',
     passwordAdminsOnly: 'Nur Administratoren melden sich mit einem Passwort an. Alle anderen nutzen einen Anbieter.',

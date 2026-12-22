@@ -76,7 +76,6 @@ const zh: typeof en = {
     login: '用户名',
     password: '密码',
     submit: '登录',
-    subtitle: '登录你的图库',
     or: '或',
     continueWith: '使用 {name} 继续',
     passwordAdminsOnly: '只有管理员可以用密码登录，其他人请使用提供方登录。',

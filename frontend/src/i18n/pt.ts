@@ -76,7 +76,6 @@ const pt: typeof en = {
     login: 'Usuário',
     password: 'Senha',
     submit: 'Entrar',
-    subtitle: 'Entre na sua biblioteca',
     or: 'ou',
     continueWith: 'Continuar com {name}',
     passwordAdminsOnly: 'Só os administradores entram com senha. Os demais usam um provedor.',

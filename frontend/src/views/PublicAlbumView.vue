@@ -4,9 +4,9 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
-import logo from '../assets/logo.png'
 import { api, type PublicAlbum, type PublicPhoto } from '../api/client'
 import { apiError } from '../i18n/apiErrors'
+import BrandName from '../components/BrandName.vue'
 import { SOURCE_URL } from '../lib/source'
 import AppFormGroup from '../components/AppFormGroup.vue'
 import { t } from '../i18n'
@@ -136,8 +136,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="publicAlbum">
     <header class="publicAlbum__bar">
-      <img :src="logo" alt="" width="28" height="28" />
-      <span class="publicAlbum__brand">Magellanica Photos</span>
+      <BrandName :size="28" />
       <v-spacer />
       <a :href="SOURCE_URL" target="_blank" rel="noopener">{{ t('common.sourceCode') }}</a>
     </header>
@@ -209,10 +208,6 @@ onBeforeUnmount(() => {
   gap: 10px;
   padding: 10px 16px;
   border-bottom: 1px solid rgb(var(--v-theme-on-surface), 0.12);
-}
-
-.publicAlbum__brand {
-  font-weight: 500;
 }
 
 .publicAlbum__preparing {

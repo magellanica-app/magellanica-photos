@@ -3,9 +3,9 @@ import { computed, provide, ref, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay, useTheme } from 'vuetify'
 
-import logo from './assets/logo.png'
 import AppearanceMenu from './components/AppearanceMenu.vue'
 import AppToasts from './components/AppToasts.vue'
+import BrandName from './components/BrandName.vue'
 import EmptyState from './components/EmptyState.vue'
 import UploadDialog, { type AlbumChoice } from './components/UploadDialog.vue'
 import UploadPanel from './components/UploadPanel.vue'
@@ -161,8 +161,7 @@ window.addEventListener('beforeunload', (event) => {
       </template>
       <v-app-bar-title>
         <router-link to="/" class="brand">
-          <img :src="logo" alt="" class="brand-logo" />
-          <span class="brand-name">Magellanica Photos</span>
+          <BrandName />
         </router-link>
       </v-app-bar-title>
 
@@ -275,15 +274,10 @@ html {
   outline-offset: -2px;
 }
 
-.brand-logo {
-  width: 32px;
-  height: 32px;
-}
-
 /* Beside the app bar's buttons a phone has no room for the whole name: only the
    logo shows, and the name still labels the link. */
 @media (max-width: 479.98px) {
-  .brand-name {
+  .brand .brandName__text {
     position: absolute;
     width: 1px;
     height: 1px;

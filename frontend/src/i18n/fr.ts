@@ -76,7 +76,6 @@ const fr: typeof en = {
     login: 'Identifiant',
     password: 'Mot de passe',
     submit: 'Se connecter',
-    subtitle: 'Connectez-vous à votre bibliothèque',
     or: 'ou',
     continueWith: 'Continuer avec {name}',
     passwordAdminsOnly: 'Seuls les administrateurs se connectent avec un mot de passe. Les autres passent par un fournisseur.',

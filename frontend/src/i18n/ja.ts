@@ -76,7 +76,6 @@ const ja: typeof en = {
     login: 'ログイン名',
     password: 'パスワード',
     submit: 'ログイン',
-    subtitle: 'ライブラリにログイン',
     or: 'または',
     continueWith: '{name} で続行',
     passwordAdminsOnly: 'パスワードでログインできるのは管理者だけです。ほかの人はプロバイダーを使います。',
