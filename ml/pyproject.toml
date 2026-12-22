@@ -9,7 +9,7 @@ dependencies = [
     "pillow>=13.0.0",
     "python-multipart>=0.0.33",
     "torch>=2.15.0",
-    "transformers>=5.22.2",
+    "transformers>=5.25.0",
     "uvicorn>=0.54.0",
 ]
 
