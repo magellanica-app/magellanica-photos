@@ -1093,4 +1093,5 @@ Decided on 2026-12-22: an install shows the free space of every volume it can me
 - **One gate**, `backend/internal/disk`: a volume with no figures, or with a report older than 10 minutes, never stops anything, so an install with an older compose file keeps working.
 - **Volumes the application does not mount** (database, backups) are measured by the backup service and written to `volume_reports`. A read-only mount of an empty directory on the database's disk was chosen over mounting the database directory, which would give the service its files.
 - **Waiting work** is snoozed for 5 minutes at a time, which uses up no attempts. An import keeps its place.
+- **Known limit:** a piece of a resumable upload is measured only when it starts, so pieces sent at once can together go a little into the reserve.
 - **The environment's floor** (`DISK_RESERVE`) exists for the demo, whose reset restores the settings from a dump.
