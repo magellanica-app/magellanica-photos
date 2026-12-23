@@ -1084,6 +1084,8 @@ Decided on 2026-12-21: the public demo stops sharing one account. A visitor sign
 
 The landing page text says what the demo keeps. The demo host switches over in a fixed order, so that the daily reset never meets a sign-in setting it does not know; that order is part of the operator's runbook, not of this repository.
 
+**An account for app store reviews** (2026-12-23). A store asks for a login and a password to try a mobile app, and on the demo only an administrator has one; an administrator's account is not to be handed out. `DEMO_REVIEWER` names one ordinary account that signs in with a password and may make app passwords. It is set in the environment, so the reset does not undo it, and no sign-in through a provider is given that login. Chosen over a separate server for reviews.
+
 ## 40. Disk space: a reserve on every volume
 
 **Status:** built; checked in backend tests and the backup script against a temporary database. Not yet checked on a NAS install or the public demo.

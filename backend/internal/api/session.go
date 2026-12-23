@@ -162,7 +162,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
-	if settings.PasswordAdminsOnly && user.Role != auth.RoleAdmin {
+	if settings.PasswordAdminsOnly && user.Role != auth.RoleAdmin && !s.isDemoReviewer(user.Login) {
 		s.loginFailed(address, from, req.Login)
 		writeError(w, http.StatusUnauthorized, "wrong login or password")
 		return

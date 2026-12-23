@@ -12,10 +12,53 @@ import (
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 )
 
-func setupDemo(t *testing.T, fp *fakeProvider) *env {
+// The account DEMO_REVIEWER names signs in with a password and makes app passwords, and is a
+// visitor in everything else. No visitor can be given its login.
+func TestDemoReviewer(t *testing.T) {
+	fp := newFakeProvider(t)
+	e := setupDemo(t, fp, func(d *Deps) { d.DemoReviewer = "Store-Check" })
+
+	// The account does not exist yet, and a visitor whose name matches it gets another login.
+	_, taker := visitor(t, fp, e, "store-check")
+	if strings.EqualFold(taker.Login, "store-check") {
+		t.Fatalf("a visitor was given the reviewer's login %q", taker.Login)
+	}
+
+	e.addUser("store-check", auth.RoleUser)
+	e.addUser("bob", auth.RoleUser)
+	wantStatus(t, e.browser().json(http.MethodPost, "/api/v1/login", map[string]string{"login": "bob", "password": "password bob"}), http.StatusUnauthorized)
+	b := e.loggedIn("store-check")
+
+	wantStatus(t, b.json(http.MethodPost, "/api/v1/me/app-passwords", map[string]string{"name": "phone"}), http.StatusCreated)
+	visitorBrowser, _ := visitor(t, fp, e, "alice")
+	wantStatus(t, visitorBrowser.json(http.MethodPost, "/api/v1/me/app-passwords", map[string]string{"name": "phone"}), http.StatusForbidden)
+
+	me := decode[userJSON](t, b.get("/api/v1/me"))
+	if !me.Demo || me.Role != auth.RoleUser {
+		t.Errorf("me = %+v, want a user of the demo", me)
+	}
+	wantStatus(t, b.json(http.MethodPost, "/api/v1/albums/1/links", map[string]any{}), http.StatusForbidden)
+}
+
+// Outside the demo the setting does nothing: there is no login to keep from a new account.
+func TestDemoReviewerNeedsDemoMode(t *testing.T) {
+	s := &server{Deps: Deps{DemoReviewer: "store-check"}}
+	if s.isDemoReviewer("store-check") {
+		t.Error("a reviewer outside the demo")
+	}
+	s.DemoMode, s.DemoReviewer = true, ""
+	if s.isDemoReviewer("") {
+		t.Error("a reviewer with none named")
+	}
+}
+
+func setupDemo(t *testing.T, fp *fakeProvider, more ...func(*Deps)) *env {
 	t.Helper()
 	return setupWith(t, func(d *Deps) {
 		d.DemoMode = true
+		for _, set := range more {
+			set(d)
+		}
 		if fp == nil {
 			return
 		}

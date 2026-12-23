@@ -282,6 +282,7 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 	handler := api.NewHandler(api.Deps{
 		ActivityLog:              cfg.ActivityLog,
 		DemoMode:                 cfg.DemoMode,
+		DemoReviewer:             cfg.DemoReviewer,
 		ResumableUploads:         cfg.ResumableUploads,
 		ActivityMaintenanceToken: cfg.ActivityMaintenanceToken,
 		DB:                       pool,

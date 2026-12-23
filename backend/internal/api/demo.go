@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"github.com/magellanica-app/magellanica-photos/backend/internal/auth"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
@@ -17,6 +18,15 @@ const (
 	// demoMaxUsers counts the accounts that are not administrators.
 	demoMaxUsers = 60
 )
+
+// isDemoReviewer reports whether a login is the one DEMO_REVIEWER names. An app store reviewer
+// needs a login and a password to try the mobile apps, so that account signs in with a password
+// and may make app passwords; sharing and the limits on uploads are as for any visitor, though
+// WebDAV, which an app password opens, has no such limits. An administrator makes the account.
+// Logins are compared without case, as in the database.
+func (s *server) isDemoReviewer(login string) bool {
+	return s.DemoMode && s.DemoReviewer != "" && strings.EqualFold(login, s.DemoReviewer)
+}
 
 // signInSettings reads the settings of sign-in. On the demo they are fixed: an account is made for
 // anyone who signs in through a provider, and a password only opens an administrator's account. The

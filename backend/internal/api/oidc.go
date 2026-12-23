@@ -432,6 +432,10 @@ func (s *server) createIdentityUser(ctx context.Context, who identity) (store.Us
 	login := ""
 	for attempt := range 50 {
 		candidate := suggestLogin(who.claims, attempt)
+		// The reviewer's login opens more than a visitor gets, so no visitor is given it.
+		if s.isDemoReviewer(candidate) {
+			continue
+		}
 		if _, err := q.GetUserByLogin(ctx, candidate); errors.Is(err, pgx.ErrNoRows) {
 			login = candidate
 			break

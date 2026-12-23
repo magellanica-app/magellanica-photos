@@ -44,6 +44,8 @@ type Deps struct {
 	ActivityLog bool
 	// DemoMode makes the application the public demo, see demo.go.
 	DemoMode bool
+	// DemoReviewer is the login of the demo's account for app store reviews, see demo.go.
+	DemoReviewer string
 	// ResumableUploads serves the routes a phone sends a file to in pieces.
 	ResumableUploads         bool
 	ActivityMaintenanceToken string
