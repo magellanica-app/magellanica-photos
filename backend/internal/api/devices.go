@@ -52,7 +52,8 @@ func fromDevice(r *http.Request) bool {
 // deviceOrSession serves a route that a paired phone may call as well as a signed-in browser. A
 // request that carries a Bearer token is judged by it alone, so a wrong token is never saved by
 // a cookie. Every other route stays cookie-only through authenticated: a stolen phone can add
-// photos, not change the account or delete anything.
+// photos, arrange its owner's ones and move them to the trash, which keeps them, but cannot
+// change the account, share anything or delete for good.
 func (s *server) deviceOrSession(next http.HandlerFunc) http.HandlerFunc {
 	session := s.authenticated(next)
 	return func(w http.ResponseWriter, r *http.Request) {

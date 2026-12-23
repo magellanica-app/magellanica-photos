@@ -102,7 +102,7 @@ Keep `TLS_DIR` as you keep the data: a new certificate has a new fingerprint, an
 
 To pair a phone, open the web interface over this address. The QR code then carries the certificate's fingerprint, for apps that read it. Behind a proxy it carries none; point a proxy at the HTTP listener (`HTTP_ADDR`), not at this one, or the code would name a certificate the phone never sees. Browsers warn about a self-signed certificate.
 
-**A phone that is lost or no longer used.** Under Profile → Phones the owner sees each paired phone with its name, platform and last use, and disconnects it there; it stops working at once. A phone that stays away from the server for 90 days stops working by itself; it stays in the list, marked as expired, until it is disconnected, and the app asks to connect it again. A phone that backs up never meets this. Removing the server in the app disconnects the phone too, if the server can be reached then.
+**A phone that is lost or no longer used.** Under Profile → Phones the owner sees each paired phone with its name, platform and last use, and disconnects it there; it stops working at once. Until then a lost phone can read its owner's photos, add more, tag them, rearrange the owner's albums and move photos to the trash, from which they can be restored. A phone that stays away from the server for 90 days stops working by itself; it stays in the list, marked as expired, until it is disconnected, and the app asks to connect it again. A phone that backs up never meets this. Removing the server in the app disconnects the phone too, if the server can be reached then.
 
 ## Operations
 

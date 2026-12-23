@@ -4,6 +4,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- A paired phone can tag its owner's photos, add them to the owner's albums or take them out, and move them to the trash, which keeps them until the owner deletes them for good. Restoring, deleting for good, sharing and the account stay with the browser.
 - `DEMO_REVIEWER` names one account of the demo that signs in with a password and may make app passwords, for an app store review.
 - A reserve of free disk space, 1 GB by default, changed in **Administration → Disk space**, which shows the free space of every volume. Below it uploads and imports are refused, previews and video copies wait, and the nightly dump is put off until there is room. `DISK_RESERVE` sets a floor the setting cannot go below. An install with its own compose file or TrueNAS YAML needs the new `backup` service from the deployment guide, or the database and backup volumes show no figures.
 - Fixed sign-in through a provider (such as Google) in the container image: the image had no CA certificates, so the application could not reach the provider and answered "The provider cannot be reached".

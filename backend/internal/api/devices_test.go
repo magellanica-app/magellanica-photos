@@ -159,14 +159,17 @@ func TestDevicePairing(t *testing.T) {
 	wantStatus(t, iphone.get("/api/v1/albums"), http.StatusOK)
 	wantStatus(t, iphone.json(http.MethodPost, "/api/v1/albums", map[string]string{"name": "From phone"}), http.StatusCreated)
 
-	// Nothing else: a stolen phone adds photos and cannot change the account or delete.
+	// Nothing else: a stolen phone cannot change the account, share or delete for good.
 	outside := []struct{ method, path string }{
 		{http.MethodPatch, "/api/v1/photos/1"},
 		{http.MethodPost, "/api/v1/photos/1/rotate"},
 		{http.MethodPost, "/api/v1/photos/sharing"},
 		{http.MethodDelete, "/api/v1/albums/1"},
-		{http.MethodPost, "/api/v1/photos/trash"},
+		{http.MethodPost, "/api/v1/photos/restore"},
 		{http.MethodPost, "/api/v1/photos/purge"},
+		{http.MethodPost, "/api/v1/photos/trash/empty"},
+		{http.MethodPatch, "/api/v1/tags/1"},
+		{http.MethodDelete, "/api/v1/tags/1"},
 		{http.MethodPatch, "/api/v1/me"},
 		{http.MethodPost, "/api/v1/me/password"},
 		{http.MethodPost, "/api/v1/me/app-passwords"},
@@ -527,11 +530,9 @@ func TestDeviceReads(t *testing.T) {
 		{http.MethodPost, path + "/rotate"},
 		{http.MethodPost, path + "/copy"},
 		{http.MethodGet, path + "/sharing"},
-		{http.MethodGet, path + "/tags"},
 		{http.MethodGet, "/api/v1/photos/trash"},
 		{http.MethodGet, "/api/v1/photos/events"},
 		{http.MethodGet, "/api/v1/albums/" + itoa(album) + "/sharing"},
-		{http.MethodPost, "/api/v1/photos/trash"},
 		{http.MethodPost, "/api/v1/people"},
 		{http.MethodGet, "/api/v1/people/scope"},
 	} {
@@ -549,6 +550,51 @@ func TestDeviceReads(t *testing.T) {
 	wantStatus(t, anna.json(http.MethodDelete, "/api/v1/me/devices/"+itoa(devices[0].ID), nil), http.StatusNoContent)
 	wantStatus(t, annaPhone.get("/api/v1/photos"), http.StatusUnauthorized)
 	wantStatus(t, annaPhone.get(path+"/original"), http.StatusUnauthorized)
+}
+
+// A phone arranges its owner's photos: tags, albums and the trash. Another user's are out of
+// its reach, even when the phone is an administrator's.
+func TestDeviceArranges(t *testing.T) {
+	e := setup(t)
+	e.addUser("anna", auth.RoleUser)
+	e.addUser("root", auth.RoleAdmin)
+	anna, root := e.loggedIn("anna"), e.loggedIn("root")
+	annaPhone, rootPhone := pairPhone(t, e, anna, "Anna's iPhone"), pairPhone(t, e, root, "Root's iPhone")
+
+	photo := anna.addPhoto("landscape.png")
+	markReady(t, e, photo)
+	path := "/api/v1/photos/" + itoa(photo)
+	album := anna.newAlbum(t, "Trip")
+	albumPath := "/api/v1/albums/" + itoa(album) + "/photos"
+
+	res := annaPhone.json(http.MethodPost, "/api/v1/tags", map[string]string{"name": "Sea"})
+	wantStatus(t, res, http.StatusCreated)
+	tag := decode[tagRefJSON](t, res).ID
+	change := map[string]any{"ids": []int64{photo}, "add": []int64{tag}}
+	wantStatus(t, annaPhone.json(http.MethodPost, "/api/v1/photos/tags", change), http.StatusNoContent)
+	if got := decode[[]tagRefJSON](t, annaPhone.get(path+"/tags")); len(got) != 1 || got[0].ID != tag {
+		t.Errorf("tags on the phone = %+v", got)
+	}
+	if got := decode[[]tagJSON](t, annaPhone.get("/api/v1/tags")); len(got) != 1 {
+		t.Errorf("the phone's tag list = %+v", got)
+	}
+	wantStatus(t, annaPhone.json(http.MethodPost, albumPath, ids(photo)), http.StatusNoContent)
+	wantIDs(t, anna.photoIDs("/api/v1/photos?album="+itoa(album)), photo)
+
+	wantStatus(t, rootPhone.get(path+"/tags"), http.StatusNotFound)
+	wantStatus(t, rootPhone.json(http.MethodPost, "/api/v1/photos/tags", map[string]any{"ids": []int64{photo}, "remove": []int64{tag}}), http.StatusNoContent)
+	wantStatus(t, rootPhone.json(http.MethodPost, albumPath, ids(photo)), http.StatusNotFound)
+	wantStatus(t, rootPhone.json(http.MethodPost, albumPath+"/remove", ids(photo)), http.StatusNotFound)
+	wantStatus(t, rootPhone.json(http.MethodPost, "/api/v1/photos/trash", ids(photo)), http.StatusNoContent)
+	wantIDs(t, anna.photoIDs("/api/v1/photos?album="+itoa(album)), photo)
+	if got := decode[[]tagRefJSON](t, anna.get(path+"/tags")); len(got) != 1 {
+		t.Errorf("another phone changed the tags: %+v", got)
+	}
+
+	wantStatus(t, annaPhone.json(http.MethodPost, albumPath+"/remove", ids(photo)), http.StatusNoContent)
+	wantIDs(t, anna.photoIDs("/api/v1/photos?album="+itoa(album)))
+	wantStatus(t, annaPhone.json(http.MethodPost, "/api/v1/photos/trash", ids(photo)), http.StatusNoContent)
+	wantIDs(t, anna.photoIDs("/api/v1/photos/trash"), photo)
 }
 
 // The fingerprint goes into the QR only when the pairing reached the application's own HTTPS:

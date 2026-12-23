@@ -603,13 +603,15 @@ func (s *server) trashPhotos(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := currentUser(r)
+	// A phone moves only its owner's photos, an administrator's phone too.
+	admin := isAdmin(user) && !fromDevice(r)
 	ctx := r.Context()
 	err := pgx.BeginFunc(ctx, s.Ingest.Pool, func(tx pgx.Tx) error {
 		queries := store.New(tx)
 		if err := queries.LockPhotoLinks(ctx); err != nil {
 			return err
 		}
-		return queries.TrashPhotos(ctx, store.TrashPhotosParams{Ids: ids, ActorID: user.ID, ActorIsAdmin: isAdmin(user)})
+		return queries.TrashPhotos(ctx, store.TrashPhotosParams{Ids: ids, ActorID: user.ID, ActorIsAdmin: admin})
 	})
 	if err != nil {
 		internalError(w, r, err)
