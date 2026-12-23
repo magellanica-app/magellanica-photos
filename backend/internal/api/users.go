@@ -87,6 +87,11 @@ func toUserJSON(u store.User) userJSON {
 // languages are the interface languages a user can choose; auto follows the browser.
 var languages = []string{"auto", "en", "ru", "zh", "es", "pt", "de", "fr", "ja", "ko", "it"}
 
+// Languages returns the languages of the interface.
+func Languages() []string {
+	return slices.DeleteFunc(slices.Clone(languages), func(l string) bool { return l == "auto" })
+}
+
 // gridSizes are the sizes of grid tiles a user can choose.
 var gridSizes = []string{"small", "medium", "large"}
 

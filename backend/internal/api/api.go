@@ -265,6 +265,8 @@ func NewHandler(deps Deps) http.Handler {
 	mux.HandleFunc("PUT /api/v1/settings/previews", s.admin(s.updatePreviewSettings))
 	mux.HandleFunc("GET /api/v1/settings/metadata", s.admin(s.getMetadataSettings))
 	mux.HandleFunc("PUT /api/v1/settings/metadata", s.admin(s.updateMetadataSettings))
+	mux.HandleFunc("GET /api/v1/settings/places", s.admin(s.getPlaces))
+	mux.HandleFunc("POST /api/v1/settings/places/load", s.admin(s.loadPlaces))
 	mux.HandleFunc("GET /api/v1/settings/sign-in", s.admin(s.getSignInSettings))
 	mux.HandleFunc("PUT /api/v1/settings/sign-in", s.admin(s.updateSignInSettings))
 	mux.HandleFunc("GET /api/v1/settings/storage", s.admin(s.getStorageSettings))

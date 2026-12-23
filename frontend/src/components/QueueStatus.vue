@@ -17,6 +17,8 @@ const kinds = [
   'scan_people',
   'regroup_people',
   'find_similar',
+  'assign_places',
+  'load_places',
   'transcode_video',
   'clean_video',
   'queue_transcodes',

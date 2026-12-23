@@ -11,7 +11,7 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 5 | [PatternFly look](#5-patternfly-look) | Done | |
 | 6 | [Finding the same object or place](#6-finding-the-same-object-or-place-experiment) | Planned | The whole experiment |
 | 7 | [Interface language](#7-interface-language) | Done | |
-| 8 | [Place names in the viewer](#8-place-names-in-the-viewer) | Planned | Everything |
+| 8 | [Place names in the viewer](#8-place-names-in-the-viewer) | Done | |
 | 9 | [OPPO motion photos and older Huawei moving pictures](#9-oppo-motion-photos-and-older-huawei-moving-pictures) | Planned | A real OPPO file; a backfill for old Huawei photos |
 | 10 | [Import from Google Takeout and iCloud](#10-import-from-google-takeout-and-icloud) | Takeout done, iCloud plan drafted | iCloud: a real export from the library's owner (step 0), then the build |
 | 11 | [Grid tile size](#11-grid-tile-size) | Done | |
@@ -146,18 +146,12 @@ Done:
 
 ## 8. Place names in the viewer
 
-**Status:** planned, not started.
+**Status:** done on 2026-12-23.
 
-The viewer shows the name of the place where a photo was taken in place of its coordinates. Decisions are in the [architecture](architecture.md#decisions).
+The viewer shows the name of the place where a photo was taken in place of its coordinates. Decisions are in the [architecture](architecture.md#decisions), and the command in the [deployment guide](deployment.md#place-names).
 
-Plan:
-
-1. A table of populated places from the GeoNames `cities1000` dump, with their names in English and Russian from the alternate names, loaded by a command or a migration. GeoNames asks for attribution under CC BY 4.0, so the documentation and the interface credit it.
-2. Processing finds the nearest place to the photo's location and keeps its identifier with the photo. A periodic job does the same for photos processed before, as the embedding job does.
-3. The API returns the place with the location, in the language of the request, under the same administrator setting. The interface shows "Town, region, country" with the map link on it, and hides it with the location.
-4. Backend tests: the nearest place, the language fallback, and no place name when locations are hidden.
-
-The user's interface language is stored with the user (improvement 7), so the API can pick the language of a name from it, and from the browser's `Accept-Language` when it is automatic.
+- Decided on 2026-12-23: district and city rather than the town alone, as almost every photo of a large city would otherwise read the same; every language of the interface; the server downloads the data, on a button in Administration or a command, rather than shipping it in the image.
+- GeoNames stays over Overture Maps and Who's On First, which have boundaries but are far larger to load (decided on 2026-12-23). Its translations are uneven: of 172 000 places about 41% have a Russian name and 5% a Korean one. Wikidata could fill gaps later, as GeoNames links about a quarter of the places to it.
 
 ## 9. OPPO motion photos and older Huawei moving pictures
 

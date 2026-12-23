@@ -279,7 +279,12 @@ const location = computed(() => {
   }
   const lat = l.latitude.toFixed(5)
   const lon = l.longitude.toFixed(5)
-  return { text: `${lat}, ${lon}`, to: { path: '/map', query: { lat, lon, zoom: '15' } } }
+  // The name of the place, once the server has one, or else the coordinates.
+  const p = l.place
+  const text = p
+    ? [p.district, p.city, p.region, new Intl.DisplayNames([intlLocale.value], { type: 'region' }).of(p.country)].filter(Boolean).join(', ')
+    : `${lat}, ${lon}`
+  return { text, to: { path: '/map', query: { lat, lon, zoom: '15' } } }
 })
 
 // Formats the shooting details the way cameras show them, such as

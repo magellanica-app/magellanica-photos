@@ -119,7 +119,7 @@ func (s *server) listSimilar(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, g := range groups {
-			out = append(out, similarGroupJSON{Photos: toPhotosJSON(g, showLocation)})
+			out = append(out, similarGroupJSON{Photos: s.withPlaces(r, toPhotosJSON(g, showLocation))})
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"groups": out, "total": total})

@@ -449,7 +449,7 @@ func (s *server) answerReceived(w http.ResponseWriter, r *http.Request, res inge
 	if res.Duplicate {
 		status = http.StatusOK
 	}
-	writeJSON(w, status, map[string]any{"photo": toPhotoJSON(res.Photo, showLocation), "duplicate": res.Duplicate, "status": "present"})
+	writeJSON(w, status, map[string]any{"photo": s.withPlace(r, toPhotoJSON(res.Photo, showLocation)), "duplicate": res.Duplicate, "status": "present"})
 }
 
 // leaveDevice is a phone taking itself off the server: it deletes the token that sent the request,

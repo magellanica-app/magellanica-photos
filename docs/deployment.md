@@ -141,6 +141,20 @@ docker compose -f deploy/compose.yaml exec app magellanica-photos render-grid
 
 The running server makes them in the background, from the viewer previews, after any new photos waiting for processing. Each photo keeps its preview format. Running the command again while jobs are waiting does not queue a photo twice. An open timeline picks up the new previews without reloading.
 
+## Place names
+
+The viewer shows coordinates until the places are loaded. An administrator presses **Load place names** under **Administration → Photo metadata**, or runs once:
+
+```sh
+docker compose -f deploy/compose.yaml exec app magellanica-photos load-places
+```
+
+Running from an image, use your compose file in place of `deploy/compose.yaml`. On TrueNAS, open the shell of the app's `app` container and run `magellanica-photos load-places`.
+
+It downloads about 220 MB from [geonames.org](https://www.geonames.org) (data licensed CC BY 4.0) into the cache volume, removes the files afterwards, and takes a few minutes. No coordinates are sent. The photos get their names within a few minutes, and new ones about a minute after processing; reload an open page to see them. Run it again to update the data, or after a release adds a language to the interface.
+
+Without internet on the server, download `cities1000.zip`, `admin1CodesASCII.txt` and `alternateNamesV2.zip` from <https://download.geonames.org/export/dump/> elsewhere, put them in one folder the container can read, such as the import folder, and give it: `load-places /data/import/geonames`.
+
 ## Importing from a folder
 
 For large collections, this is faster than uploading through the browser.

@@ -8,6 +8,7 @@ import AppFormGroup from '../components/AppFormGroup.vue'
 import AppDialog from '../components/AppDialog.vue'
 import MLStatus from '../components/MLStatus.vue'
 import PageSections from '../components/PageSections.vue'
+import PlacesStatus from '../components/PlacesStatus.vue'
 import QueueStatus from '../components/QueueStatus.vue'
 import { adminSection, useSettingsSection } from '../lib/settings'
 import { useAuthStore } from '../stores/auth'
@@ -335,6 +336,7 @@ onBeforeUnmount(() => finish?.(false))
           color="primary"
           density="compact"
         />
+        <PlacesStatus class="mt-6" />
       </section>
       <section v-else-if="draft.video" class="settings-card">
         <v-alert

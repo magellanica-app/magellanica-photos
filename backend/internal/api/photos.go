@@ -94,8 +94,8 @@ type photoJSON struct {
 	// The description everyone who can see the photo sees; empty for none.
 	Description string `json:"description"`
 
-	Camera   *metadata.Camera   `json:"camera"`
-	Location *metadata.Location `json:"location"`
+	Camera   *metadata.Camera `json:"camera"`
+	Location *locationJSON    `json:"location"`
 }
 
 // maxDescription is the longest description, in characters.
@@ -115,8 +115,9 @@ func toPhotoJSON(p store.Photo, showLocation bool) photoJSON {
 	if location == nil && p.ImportedLatitude != nil && p.ImportedLongitude != nil {
 		location = &metadata.Location{Latitude: *p.ImportedLatitude, Longitude: *p.ImportedLongitude}
 	}
-	if !showLocation {
-		location = nil
+	var at *locationJSON
+	if location != nil && showLocation {
+		at = &locationJSON{Location: *location}
 	}
 	return photoJSON{
 		ID:             p.ID,
@@ -134,7 +135,7 @@ func toPhotoJSON(p store.Photo, showLocation bool) photoJSON {
 		DeletedAt:      p.DeletedAt,
 		Camera:         camera,
 		PreviewVersion: p.PreviewVersion,
-		Location:       location,
+		Location:       at,
 		Duration:       p.Duration,
 		HasMotion:      p.HasMotion,
 		HasRAW:         p.HasRaw || storage.IsRAW(p.Mime),
@@ -495,7 +496,7 @@ func (s *server) writePageBy(w http.ResponseWriter, r *http.Request, photos []st
 		last := photos[len(photos)-1]
 		next = cursorFor(cursorTime(last), last.ID)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": toPhotosJSON(photos, showLocation), "nextCursor": next})
+	writeJSON(w, http.StatusOK, map[string]any{"items": s.withPlaces(r, toPhotosJSON(photos, showLocation)), "nextCursor": next})
 }
 
 func (s *server) listTrash(w http.ResponseWriter, r *http.Request) {
@@ -527,7 +528,7 @@ func (s *server) listTrash(w http.ResponseWriter, r *http.Request) {
 		last := photos[len(photos)-1]
 		next = cursorFor(*last.DeletedAt, last.ID)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": toPhotosJSON(photos, showLocation), "nextCursor": next})
+	writeJSON(w, http.StatusOK, map[string]any{"items": s.withPlaces(r, toPhotosJSON(photos, showLocation)), "nextCursor": next})
 }
 
 func pageSize(w http.ResponseWriter, r *http.Request) (int32, bool) {
@@ -785,7 +786,7 @@ func (s *server) uploadPhoto(w http.ResponseWriter, r *http.Request) {
 		if res.Duplicate {
 			status = http.StatusOK
 		}
-		writeJSON(w, status, map[string]any{"photo": toPhotoJSON(res.Photo, showLocation), "duplicate": res.Duplicate, "restored": res.Restored,
+		writeJSON(w, status, map[string]any{"photo": s.withPlace(r, toPhotoJSON(res.Photo, showLocation)), "duplicate": res.Duplicate, "restored": res.Restored,
 			"waiting": res.Photo.Status == "pending" && s.Disk.Full(r.Context(), disk.Cache, disk.Database)})
 		return
 	}
@@ -850,7 +851,7 @@ func (s *server) getPhoto(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
-	out := toPhotoJSON(photo, showLocation)
+	out := s.withPlace(r, toPhotoJSON(photo, showLocation))
 	favorite, err := s.Queries.IsFavorite(r.Context(), store.IsFavoriteParams{UserID: currentUser(r).ID, PhotoID: photo.ID})
 	if err != nil {
 		internalError(w, r, err)
@@ -1051,7 +1052,7 @@ func (s *server) updatePhoto(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toPhotoJSON(photo, showLocation))
+	writeJSON(w, http.StatusOK, s.withPlace(r, toPhotoJSON(photo, showLocation)))
 }
 
 // changeFavorites marks photos the current user can see as the user's

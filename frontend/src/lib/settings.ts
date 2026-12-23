@@ -67,7 +67,7 @@ export const adminSections = computed(() => [
   },
   {
     id: 'admin-details', group: t('settings.access'), icon: 'fa-map-location-dot', title: t('viewerFields.location'),
-    terms: [t('admin.showLocation'), t('nav.map'), 'GPS'],
+    terms: [t('admin.showLocation'), t('places.title'), 'GeoNames', t('nav.map'), 'GPS'],
   },
   {
     id: 'admin-ml', group: t('settings.status'), icon: 'fa-microchip', title: t('ml.title'),

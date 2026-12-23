@@ -29,6 +29,7 @@ import (
 	"github.com/magellanica-app/magellanica-photos/backend/internal/library"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ml"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/parse"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/places"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/scan"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/servertls"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/similar"
@@ -50,6 +51,8 @@ commands:
                         settings; a running server makes them
   render-previews       queue new grid and viewer previews of all photos from
                         their originals, as after a restore
+  load-places [dir]     download the GeoNames places (about 220 MB, CC BY 4.0), or read
+                        them from dir, so that photos are named after their places
   db-role-sql           print the SQL that gives the application a database role
                         without SUPERUSER, to run with psql as the superuser`
 
@@ -83,6 +86,7 @@ func run(args []string) error {
 	case command == "create-admin" && len(args) == 2:
 	case command == "render-grid" && len(args) == 1:
 	case command == "render-previews" && len(args) == 1:
+	case command == "load-places" && len(args) <= 2:
 	default:
 		fmt.Fprintln(os.Stderr, usage)
 		os.Exit(2)
@@ -127,7 +131,30 @@ func run(args []string) error {
 			return err
 		}
 		fmt.Fprintf(os.Stderr, "Queued new previews of %d photos\n", count)
+	case "load-places":
+		return loadPlaces(ctx, cfg, pool, args[1:])
 	}
+	return nil
+}
+
+// loadPlaces fills the places from the files in the directory given, or from
+// downloaded ones.
+func loadPlaces(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, args []string) error {
+	report := func(step string) { fmt.Fprintln(os.Stderr, step) }
+	var count int
+	var err error
+	if len(args) == 1 {
+		report("Loading the places, which takes a few minutes")
+		count, err = places.Load(ctx, pool, args[0], api.Languages())
+	} else {
+		monitor := &disk.Monitor{Queries: store.New(pool), MinReserve: cfg.DiskReserve, Paths: map[string]string{disk.Cache: cfg.CacheDir}}
+		fetcher := places.Fetcher{Pool: pool, CacheDir: cfg.CacheDir, Languages: api.Languages(), Disk: monitor}
+		count, err = fetcher.Run(ctx, report)
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(os.Stderr, "Loaded %d places; a running server names the photos within a few minutes\n", count)
 	return nil
 }
 
@@ -208,6 +235,8 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 			river.AddWorker(workers, &ml.FaceWorker{Client: mlClient, Monitor: embedder.Monitor, Pool: pool, Layout: layout, Disk: monitor})
 			river.AddWorker(workers, &ml.RegroupWorker{Pool: pool})
 			similarity.Register(workers)
+			river.AddWorker(workers, &places.Worker{Pool: pool, Disk: monitor})
+			river.AddWorker(workers, &places.LoadWorker{Fetcher: places.Fetcher{Pool: pool, CacheDir: layout.Cache, Languages: api.Languages(), Disk: monitor}})
 			copies.Register(workers)
 		},
 		Queues: map[string]river.QueueConfig{
@@ -221,6 +250,7 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 			ml.PeriodicJob(embedder.Monitor),
 			ml.PeopleJob(embedder.Monitor),
 			similar.PeriodicJob(),
+			places.PeriodicJob(),
 			transcode.PeriodicJob(),
 			library.PeriodicJob(),
 		},

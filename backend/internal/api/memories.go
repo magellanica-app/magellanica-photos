@@ -99,7 +99,7 @@ func (s *server) listMemories(w http.ResponseWriter, r *http.Request) {
 				YearsAgo: today.Year() - year,
 				Date:     day.Format(time.DateOnly),
 				Exact:    exact,
-				Photos:   toPhotosJSON(chosen, showLocation),
+				Photos:   s.withPlaces(r, toPhotosJSON(chosen, showLocation)),
 			})
 		}
 	}

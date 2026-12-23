@@ -114,7 +114,7 @@ func (s *server) writeSearchResults(w http.ResponseWriter, r *http.Request, phot
 		internalError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, searchResultsJSON{Items: toPhotosJSON(photos, showLocation), Distances: distances})
+	writeJSON(w, http.StatusOK, searchResultsJSON{Items: s.withPlaces(r, toPhotosJSON(photos, showLocation)), Distances: distances})
 }
 
 func searchLimit(w http.ResponseWriter, r *http.Request) (int32, bool) {

@@ -1975,6 +1975,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The GeoNames places that name where photos were taken (administrators only) */
+        get: operations["getPlaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/places/load": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download the places from geonames.org and load them, in the background (administrators only) */
+        post: operations["loadPlaces"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/metadata": {
         parameters: {
             query?: never;
@@ -2146,7 +2180,7 @@ export interface components {
         };
         /** @description Jobs of one kind. Finished jobs are kept for a day, so the finished counts cover a day at most */
         JobKindStats: {
-            /** @description process_photo, render_grid, render_previews, folder_scan, library_scan, library_due, embed_photos, scan_people, regroup_people, find_similar, transcode_video, queue_transcodes, clean_video, backfill_motion, backfill_video_hdr, pair_live_photos or cleanup */
+            /** @description process_photo, render_grid, render_previews, folder_scan, library_scan, library_due, embed_photos, scan_people, regroup_people, find_similar, assign_places, load_places, transcode_video, queue_transcodes, clean_video, backfill_motion, backfill_video_hdr, pair_live_photos or cleanup */
             kind: string;
             /** Format: int64 */
             waiting: number;
@@ -2748,6 +2782,27 @@ export interface components {
             latitude: number;
             /** @description Degrees, negative to the west */
             longitude: number;
+            place?: components["schemas"]["Place"];
+        };
+        /** @description The town or district where the photo was taken, from GeoNames (CC BY 4.0), in the language of the user, or of the request when that is automatic. Absent until places are loaded and the photo has been looked at, and when nothing is near. */
+        Place: {
+            /** @description A section of a large city */
+            district?: string;
+            city: string;
+            /** @description The first-level division of the country, when its name differs from the city's */
+            region?: string;
+            /** @description ISO 3166-1 alpha-2 code */
+            country: string;
+        };
+        PlacesState: {
+            /** @description Places loaded, 0 before the first load */
+            places: number;
+            /** Format: date-time */
+            loadedAt: string | null;
+            /** @description A load waits or runs */
+            loading: boolean;
+            /** @description Why the latest load failed, if it did */
+            error: string | null;
         };
         CameraLists: {
             cameras: components["schemas"]["NameCount"][];
@@ -6446,6 +6501,46 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getPlaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What is loaded and how the latest load went */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacesState"];
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    loadPlaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A load is queued, or one already waits or runs */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             403: components["responses"]["Error"];
         };
     };

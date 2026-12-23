@@ -3074,6 +3074,28 @@ paths:
           $ref: "#/components/responses/Error"
         "403":
           $ref: "#/components/responses/Error"
+  /settings/places:
+    get:
+      operationId: getPlaces
+      summary: The GeoNames places that name where photos were taken (administrators only)
+      responses:
+        "200":
+          description: What is loaded and how the latest load went
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlacesState"
+        "403":
+          $ref: "#/components/responses/Error"
+  /settings/places/load:
+    post:
+      operationId: loadPlaces
+      summary: Download the places from geonames.org and load them, in the background (administrators only)
+      responses:
+        "202":
+          description: A load is queued, or one already waits or runs
+        "403":
+          $ref: "#/components/responses/Error"
   /settings/metadata:
     get:
       operationId: getMetadataSettings
@@ -3420,7 +3442,7 @@ components:
       properties:
         kind:
           description: >-
-            process_photo, render_grid, render_previews, folder_scan, library_scan, library_due, embed_photos, scan_people, regroup_people, find_similar, transcode_video, queue_transcodes, clean_video, backfill_motion, backfill_video_hdr, pair_live_photos or
+            process_photo, render_grid, render_previews, folder_scan, library_scan, library_due, embed_photos, scan_people, regroup_people, find_similar, assign_places, load_places, transcode_video, queue_transcodes, clean_video, backfill_motion, backfill_video_hdr, pair_live_photos or
             cleanup
           type: string
         waiting:
@@ -4291,6 +4313,43 @@ components:
         longitude:
           description: Degrees, negative to the west
           type: number
+        place:
+          $ref: "#/components/schemas/Place"
+    Place:
+      type: object
+      description: >-
+        The town or district where the photo was taken, from GeoNames (CC BY 4.0), in the language of the user, or of
+        the request when that is automatic. Absent until places are loaded and the photo has been looked at, and
+        when nothing is near.
+      required: [city, country]
+      properties:
+        district:
+          description: A section of a large city
+          type: string
+        city:
+          type: string
+        region:
+          description: The first-level division of the country, when its name differs from the city's
+          type: string
+        country:
+          description: ISO 3166-1 alpha-2 code
+          type: string
+    PlacesState:
+      type: object
+      required: [places, loadedAt, loading, error]
+      properties:
+        places:
+          description: Places loaded, 0 before the first load
+          type: integer
+        loadedAt:
+          type: [string, "null"]
+          format: date-time
+        loading:
+          description: A load waits or runs
+          type: boolean
+        error:
+          description: Why the latest load failed, if it did
+          type: [string, "null"]
     CameraLists:
       type: object
       required: [cameras, lenses, kinds]

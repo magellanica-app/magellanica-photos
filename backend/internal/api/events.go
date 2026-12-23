@@ -65,7 +65,7 @@ func (s *server) photoEvents(w http.ResponseWriter, r *http.Request) {
 			payload, err := json.Marshal(map[string]any{
 				"pending": counts.Pending,
 				"failed":  counts.Failed,
-				"photos":  changedPhotosJSON(changed, showLocation),
+				"photos":  s.withPlaces(r, changedPhotosJSON(changed, showLocation)),
 			})
 			if err != nil {
 				return
