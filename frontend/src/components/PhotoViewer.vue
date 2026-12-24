@@ -3,9 +3,10 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useDisplay } from 'vuetify'
 
 import { api, copyUrl, downloadUrl, isVideo, motionUrl, originalUrl, previewUrl, videoUrl, type Camera, type Photo, type ViewerField } from '../api/client'
-import { formatDateTime, intlLocale, t } from '../i18n'
+import { formatDateTime, t } from '../i18n'
 import { apiError } from '../i18n/apiErrors'
 import { formatDuration } from '../lib/duration'
+import { aperture, cameraName, exposureTime, placeText, round } from '../lib/photoText'
 import { rawFormats } from '../lib/rawFormats'
 import { useAuthStore } from '../stores/auth'
 import { useNoticesStore } from '../stores/notices'
@@ -279,11 +280,7 @@ const location = computed(() => {
   }
   const lat = l.latitude.toFixed(5)
   const lon = l.longitude.toFixed(5)
-  // The name of the place, once the server has one, or else the coordinates.
-  const p = l.place
-  const text = p
-    ? [p.district, p.city, p.region, new Intl.DisplayNames([intlLocale.value], { type: 'region' }).of(p.country)].filter(Boolean).join(', ')
-    : `${lat}, ${lon}`
+  const text = placeText(l)
   return { text, to: { path: '/map', query: { lat, lon, zoom: '15' } } }
 })
 
@@ -295,7 +292,7 @@ function describeCamera(c: Camera) {
     ['camera', cameraName(c)],
     ['lens', c.lens],
     ['focalLength', c.focalLength && focalLength(c.focalLength, c.focalLength35mm)],
-    ['aperture', c.fNumber && `ƒ/${round(c.fNumber)}`],
+    ['aperture', c.fNumber && aperture(c.fNumber)],
     ['exposureTime', c.exposureTime && exposureTime(c.exposureTime)],
     ['iso', c.iso && `ISO ${c.iso}`],
     ['exposureCompensation', c.exposureCompensation && `${c.exposureCompensation > 0 ? '+' : '−'}${round(Math.abs(c.exposureCompensation))} EV`],
@@ -307,34 +304,9 @@ function describeCamera(c: Camera) {
     .join(' · ')
 }
 
-// Many cameras repeat the maker in the model, as in "Canon" and "Canon EOS R5".
-function cameraName(c: Camera) {
-  if (!c.make || !c.model) {
-    return c.model ?? c.make
-  }
-  const maker = c.make.split(' ')[0].toLowerCase()
-  return c.model.toLowerCase().startsWith(maker) ? c.model : `${c.make} ${c.model}`
-}
-
 function focalLength(mm: number, mm35?: number) {
   const text = t('viewer.mm', { value: round(mm) })
   return mm35 && Math.abs(mm35 - mm) >= 1 ? t('viewer.equivalent', { focal: text, value: Math.round(mm35) }) : text
-}
-
-// Short exposures are fractions such as 1/250, longer ones decimals such as 0.8 or 2.
-// Phones write exposures such as 0.002481 that are no exact fraction, and
-// rounding them to a tenth of a second would show 0, so anything shorter than
-// a quarter of a second is a fraction.
-function exposureTime(seconds: number) {
-  const inverse = 1 / seconds
-  const fraction = seconds < 0.25 || (seconds < 1 && Math.abs(inverse - Math.round(inverse)) < 0.05)
-  const value = fraction ? `1/${Math.round(inverse)}` : round(seconds)
-  return t('viewer.seconds', { value })
-}
-
-// One decimal place, with the decimal separator of the interface language.
-function round(n: number) {
-  return (Math.round(n * 10) / 10).toLocaleString(intlLocale.value)
 }
 
 // Chosen in the profile: whether zooming in loads the original. Otherwise the

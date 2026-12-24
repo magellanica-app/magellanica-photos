@@ -11,6 +11,10 @@ export type Contrast = 'system' | 'default' | 'high' | 'glass'
 // The tint of the glass background, one of the presets in patternfly.css.
 export type GlassColor = 'fuchsia' | 'orchid' | 'raspberry' | 'twilight' | 'rose' | 'plum'
 
+// How the timeline shows photos.
+export type TimelineView = 'grid' | 'list'
+
+const timelineViews: TimelineView[] = ['grid', 'list']
 const schemes: Scheme[] = ['system', 'light', 'dark']
 const contrasts: Contrast[] = ['system', 'default', 'high', 'glass']
 export const glassColors: GlassColor[] = ['fuchsia', 'orchid', 'raspberry', 'twilight', 'rose', 'plum']
@@ -68,12 +72,14 @@ export const useAppearanceStore = defineStore('appearance', () => {
   const scheme = ref(stored('scheme', schemes))
   const contrast = ref(stored('contrast', contrasts))
   const glassColor = ref(stored('glassColor', glassColors))
+  const timelineView = ref(stored('timelineView', timelineViews))
   const systemDark = ref(prefersDark.matches)
   const systemMore = ref(prefersMoreContrast.matches)
 
   prefersDark.addEventListener('change', (event) => (systemDark.value = event.matches))
   prefersMoreContrast.addEventListener('change', (event) => (systemMore.value = event.matches))
 
+  watch(timelineView, (value) => localStorage.setItem('timelineView', value))
   watch(variant, (value) => localStorage.setItem('themeVariant', value))
   watch(scheme, (value) => localStorage.setItem('scheme', value))
   watch(contrast, (value) => localStorage.setItem('contrast', value))
@@ -86,5 +92,5 @@ export const useAppearanceStore = defineStore('appearance', () => {
 
   const theme = computed(() => themeName(variant.value, scheme.value, contrast.value, systemDark.value, systemMore.value))
 
-  return { variant, scheme, contrast, glassColor, theme }
+  return { variant, scheme, contrast, glassColor, timelineView, theme }
 })

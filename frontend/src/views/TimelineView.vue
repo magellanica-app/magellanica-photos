@@ -12,6 +12,7 @@ import PhotoBrowser from '../components/PhotoBrowser.vue'
 import UploadDropZone from '../components/UploadDropZone.vue'
 import { formatDate, t } from '../i18n'
 import { apiError } from '../i18n/apiErrors'
+import { useAppearanceStore } from '../stores/appearance'
 import { useAuthStore } from '../stores/auth'
 import { listFilters, usePhotosStore, type PhotoQuery } from '../stores/photos'
 import { useTagsStore } from '../stores/tags'
@@ -21,6 +22,7 @@ const route = useRoute()
 const router = useRouter()
 const pickUploads = inject(pickUploadsKey, () => {})
 const auth = useAuthStore()
+const appearance = useAppearanceStore()
 const photos = usePhotosStore()
 const tags = useTagsStore()
 const uploads = useUploadsStore()
@@ -341,7 +343,7 @@ function onTagged() {
 
 <template>
   <UploadDropZone :hint="t('timeline.drop')" @files="(chosen) => uploads.add(chosen.files, null, chosen.skipped)">
-    <PhotoBrowser ref="browser" mode="library" @tagged="onTagged">
+    <PhotoBrowser ref="browser" mode="library" :view="appearance.timelineView" @tagged="onTagged">
       <template #header>
         <MemoriesStrip v-if="!filtered && !added" />
       </template>
@@ -460,6 +462,18 @@ function onTagged() {
               />
             </v-list>
           </v-menu>
+          <!-- A phone has room for one button, which switches to the other view. -->
+          <v-btn
+            v-if="xs"
+            :icon="appearance.timelineView === 'grid' ? 'fa-list-ul' : 'fa-table-cells-large'"
+            variant="text"
+            :aria-label="appearance.timelineView === 'grid' ? t('list.showList') : t('list.showGrid')"
+            @click="appearance.timelineView = appearance.timelineView === 'grid' ? 'list' : 'grid'"
+          />
+          <v-btn-toggle v-else v-model="appearance.timelineView" mandatory class="view" :aria-label="t('list.view')">
+            <v-btn value="grid" icon="fa-table-cells-large" :aria-label="t('list.grid')" :title="t('list.grid')" />
+            <v-btn value="list" icon="fa-list-ul" :aria-label="t('list.list')" :title="t('list.list')" />
+          </v-btn-toggle>
         </div>
         <FilterChips :groups="filterGroups" @remove="removeChip" @clear="clearGroup" @clear-all="clearFilters()" />
       </template>
@@ -489,14 +503,20 @@ function onTagged() {
   padding: 16px 24px 8px;
 }
 
-.scope {
+.scope,
+.view {
   flex: none;
 }
 
 /* The buttons are as tall as the compact fields beside them. */
 .filters .scope,
+.filters .view,
 .filters .tool {
   height: 40px;
+}
+
+.view .v-btn {
+  min-width: 44px;
 }
 
 /* Wide enough for a camera's file name, and narrower before the row wraps: a

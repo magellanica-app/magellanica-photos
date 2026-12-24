@@ -200,6 +200,17 @@ const steps = {
       await page.setViewportSize({ width: 1280, height: 800 })
     }
   },
+  'show the timeline as a list, which this browser remembers': async () => {
+    await button('List').click()
+    await page.getByRole('columnheader', { name: 'Date taken' }).first().waitFor()
+    await previews(5)
+    await page.reload()
+    await page.getByRole('columnheader', { name: 'Date taken' }).first().waitFor()
+    await page.screenshot({ path: join(RESULTS, 'list.png') })
+    await button('Grid').click()
+    await waitFor('the grid again', () => !document.querySelector('[role=columnheader]'))
+    await previews(5)
+  },
   'order by date added and find by file name': async () => {
     await button('Order').click()
     await page.locator('.v-list-item', { hasText: 'Date added' }).click()

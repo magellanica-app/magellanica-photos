@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 
 import type { Photo } from '../api/client'
+import type { TimelineView } from '../stores/appearance'
 import { useAuthStore } from '../stores/auth'
 import { type NoticeType, useNoticesStore } from '../stores/notices'
 import { usePhotosStore } from '../stores/photos'
@@ -45,6 +46,8 @@ const props = defineProps<{
   setCover?: (photoId: number) => Promise<void>
   // For a list of short sections, such as memories: on a phone one fills the width.
   fillShortSections?: boolean
+  // Rows of details instead of the grid of photos.
+  view?: TimelineView
 }>()
 const emit = defineEmits<{ tagged: [] }>()
 
@@ -406,6 +409,7 @@ defineExpose({ clearSelection, say })
         :titled="photos.titled"
         :selected="selected"
         :selectable="pickable"
+        :view="view"
         :mark-shared="props.mode === 'library'"
         @open="opened = $event"
         @toggle="toggle"

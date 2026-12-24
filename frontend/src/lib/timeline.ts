@@ -34,6 +34,15 @@ export const STATUS_HEIGHT = 64
 // Photos are assumed to be this wide on average until they load.
 const ASPECT_GUESS = 4 / 3
 
+// The list shows a photo per row, all of one height, under a heading that on a
+// wide screen holds the column titles below the month.
+export interface ListRows {
+  row: number
+  header: number
+}
+export const LIST_ROWS: ListRows = { row: 52, header: HEADER_HEIGHT + 32 }
+export const COMPACT_LIST_ROWS: ListRows = { row: 68, header: HEADER_HEIGHT }
+
 export interface SectionLayout {
   section: Section
   // The top of the section in the list, and its height.
@@ -55,14 +64,23 @@ export interface TimelineLayout {
 
 // Rows of a section are reused while its photos, the width and the tile size
 // stay the same, so loading one month does not lay out all the others again.
-const rowCache = new WeakMap<Photo[], { width: number; target: number; square: number | null; fill: boolean; rows: Row[]; height: number }>()
+const rowCache = new WeakMap<
+  Photo[],
+  { width: number; target: number; square: number | null; fill: boolean; line: number; rows: Row[]; height: number }
+>()
 
-function rowsOf(photos: Photo[], width: number, target: number, square: number | null, fill: boolean) {
+// line is the height of a row of the list, or 0 in the grid.
+function rowsOf(photos: Photo[], width: number, target: number, square: number | null, fill: boolean, line: number) {
   const cached = rowCache.get(photos)
-  if (cached && cached.width === width && cached.target === target && cached.square === square && cached.fill === fill) {
+  if (cached && cached.width === width && cached.target === target && cached.square === square && cached.fill === fill && cached.line === line) {
     return cached
   }
-  const { rows, height } = square
+  const { rows, height } = line
+    ? {
+        rows: photos.map((_, index) => ({ y: index * line, height: line, tiles: [{ index, x: 0, width }] })),
+        height: photos.length * line,
+      }
+    : square
     ? squares(photos.length, width, square, GAP)
     : justify(
         photos.map((p) => ({ aspect: p.width && p.height ? p.width / p.height : 1 })),
@@ -71,7 +89,7 @@ function rowsOf(photos: Photo[], width: number, target: number, square: number |
         GAP,
         fill && width < NARROW_WIDTH ? width : 0,
       )
-  const entry = { width, target, square, fill, rows, height }
+  const entry = { width, target, square, fill, line, rows, height }
   rowCache.set(photos, entry)
   return entry
 }
@@ -93,13 +111,13 @@ function estimate(n: number, width: number, target: number, square: number | nul
   return Math.ceil(n / perRow) * (rowHeight(width, target, square) + GAP) - GAP
 }
 
-function pendingHeight(section: Section, width: number, target: number, square: number | null) {
+function pendingHeight(section: Section, width: number, target: number, square: number | null, line: number) {
   if (section.complete) {
     return 0
   }
   const missing = section.count - section.photos.length
   if (section.month && missing > 0) {
-    return Math.max(STATUS_HEIGHT, estimate(missing, width, target, square))
+    return Math.max(STATUS_HEIGHT, line ? missing * line : estimate(missing, width, target, square))
   }
   return STATUS_HEIGHT
 }
@@ -114,6 +132,8 @@ export function layoutTimeline(
   square: number | null = null,
   // A section of one short row fills a narrow width.
   fill = false,
+  // Set for the list instead of the grid.
+  list: ListRows | null = null,
 ): TimelineLayout {
   const out: SectionLayout[] = []
   if (width <= 0) {
@@ -121,10 +141,11 @@ export function layoutTimeline(
   }
   let y = 0
   for (const section of sections) {
-    const header = withHeaders ? HEADER_HEIGHT : 0
-    const rows = rowsOf(section.photos, width, target, square, fill)
-    const pending = pendingHeight(section, width, target, square)
-    const pendingY = header + rows.height + (rows.height > 0 && pending > 0 ? GAP : 0)
+    const header = withHeaders ? (list?.header ?? HEADER_HEIGHT) : 0
+    const line = list?.row ?? 0
+    const rows = rowsOf(section.photos, width, target, square, fill, line)
+    const pending = pendingHeight(section, width, target, square, line)
+    const pendingY = header + rows.height + (rows.height > 0 && pending > 0 && !list ? GAP : 0)
     const height = pendingY + pending
     out.push({ section, y, height, header, rows: rows.rows, pendingY, pendingHeight: pending })
     y += height + GAP
