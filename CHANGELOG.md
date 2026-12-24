@@ -4,6 +4,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- Reloading a page no longer shows its content sliding out from under the navigation.
 - The timeline can be shown as a list: a row per photo with its name, date taken, camera, lens, exposure, dimensions, size and place, or a few lines of these on a phone. The toggle is in the timeline toolbar; each browser remembers the choice, and the grid stays the default.
 - The viewer names the place where a photo was taken, such as a city and its district, in place of the coordinates. An administrator loads the GeoNames data once, under Administration or with `magellanica-photos load-places`; until then nothing changes. See "Place names" in the deployment guide.
 - A paired phone can tag its owner's photos, add them to the owner's albums or take them out, and move them to the trash, which keeps them until the owner deletes them for good. Restoring, deleting for good, sharing and the account stay with the browser.

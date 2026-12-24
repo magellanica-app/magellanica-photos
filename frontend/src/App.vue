@@ -71,6 +71,20 @@ const navItems = computed(() => [
   { to: '/trash', icon: 'fa-trash-can', title: t('nav.trash') },
   ...(auth.isAdmin ? [{ to: '/all', icon: 'fa-user-shield', title: t('nav.all') }] : []),
 ])
+// The app bar and the navigation appear once the server says who the user is,
+// after the page area is on the screen. Its padding must not glide from the
+// edge of the window to its place then, only when the navigation is toggled:
+// the transition is off until the new layout has been painted.
+const settling = ref(false)
+watch(
+  () => Boolean(auth.user),
+  () => {
+    settling.value = true
+    requestAnimationFrame(() => requestAnimationFrame(() => (settling.value = false)))
+  },
+  { immediate: true },
+)
+
 const fileInput = ref<HTMLInputElement>()
 const folderInput = ref<HTMLInputElement>()
 provide(pickUploadsKey, () => uploads.openDialog())
@@ -234,7 +248,7 @@ window.addEventListener('beforeunload', (event) => {
       </v-list>
     </v-navigation-drawer>
 
-    <v-main>
+    <v-main :class="{ settling }">
       <div v-if="auth.unavailable" class="page-panel d-flex flex-column">
         <EmptyState icon="fa-triangle-exclamation" :title="t('common.sessionUnavailable')" danger>
           <template #actions>

@@ -227,6 +227,10 @@
     transition-property: padding;
   }
 
+  .v-main.settling {
+    transition: none;
+  }
+
   .page-panel {
     position: relative;
     flex: 1;
