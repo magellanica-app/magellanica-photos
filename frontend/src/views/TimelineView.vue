@@ -475,6 +475,8 @@ function onTagged() {
             <v-btn value="list" icon="fa-list-ul" :aria-label="t('list.list')" :title="t('list.list')" />
           </v-btn-toggle>
         </div>
+      </template>
+      <template #below-toolbar>
         <FilterChips :groups="filterGroups" @remove="removeChip" @clear="clearGroup" @clear-all="clearFilters()" />
       </template>
       <template #empty>

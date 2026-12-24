@@ -328,7 +328,9 @@ function back() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 24px 8px;
+  /* The selection bar lies over this one and needs its buttons to fit. */
+  min-height: 48px;
+  padding: 0 24px;
   font-weight: 600;
 }
 

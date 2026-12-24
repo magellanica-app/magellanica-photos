@@ -90,6 +90,18 @@ async function select(n) {
   await page.getByTestId('tile-check').nth(n).click()
 }
 
+// An action of the selection bar, which is in a menu when the buttons do not fit.
+async function selectionAction(name, on = page) {
+  const menu = on.getByRole('button', { name: 'Actions on the selection', exact: true })
+  await on.getByText(/^\d+ selected$/).waitFor()
+  if (await menu.isVisible()) {
+    await menu.click()
+    await on.locator('.v-list-item', { hasText: name }).click()
+  } else {
+    await on.getByRole('button', { name, exact: true }).click()
+  }
+}
+
 async function addTag(name) {
   await button('Tags').click()
   await page.getByLabel('Add tags').fill(name)
@@ -221,7 +233,11 @@ const steps = {
     await previews(5)
   },
   'select a range': async () => {
+    const top = async () => (await page.getByTestId('tile-check').first().boundingBox()).y
+    const before = await top()
     await select(0)
+    const after = await top()
+    if (after !== before) throw new Error(`selecting moved the photos from ${before} to ${after}`)
     await page.getByTestId('tile-check').nth(2).click({ modifiers: ['Shift'] })
     await page.getByText('3 selected').waitFor()
   },
@@ -313,11 +329,11 @@ const steps = {
     await page.getByText('Trip').click()
     await tiles(3)
     await select(2)
-    await expectRequest('/cover', () => button('Set as cover').click())
+    await expectRequest('/cover', () => selectionAction('Set as cover'))
   },
   'remove a photo from the album': async () => {
     await select(0)
-    await expectRequest('/photos/remove', () => button('Remove from album').click())
+    await expectRequest('/photos/remove', () => selectionAction('Remove from album'))
     await tiles(2)
   },
   'share an album and a photo with a second user': async () => {
@@ -517,7 +533,7 @@ const steps = {
     const own = guest.getByTestId('tile').filter({ has: guest.getByTestId('tile-check') })
     await own.hover()
     await guest.getByTestId('tile-check').click()
-    await guest.getByRole('button', { name: 'Remove from album', exact: true }).click()
+    await selectionAction('Remove from album', guest)
     await guestTiles(2)
 
     // Out of the way of the later steps.

@@ -4,6 +4,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- Selecting photos no longer shifts them: the selection bar takes the place and the height of the filter row or the page title. When its buttons do not fit, they are now in a menu at any screen width, not only on a phone.
 - Fixed: after the database was emptied or restored from an earlier dump, as on a resetting demo, a browser could show the previews of earlier photos in place of new ones.
 - Reloading a page no longer shows its content sliding out from under the navigation.
 - The timeline can be shown as a list: a row per photo with its name, date taken, camera, lens, exposure, dimensions, size and place, or a few lines of these on a phone. The toggle is in the timeline toolbar; each browser remembers the choice, and the grid stays the default.

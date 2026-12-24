@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useDisplay } from 'vuetify'
 
 import type { Photo } from '../api/client'
 import type { TimelineView } from '../stores/appearance'
@@ -52,7 +51,6 @@ const props = defineProps<{
 const emit = defineEmits<{ tagged: [] }>()
 
 const router = useRouter()
-const { xs } = useDisplay()
 const auth = useAuthStore()
 const photos = usePhotosStore()
 const notices = useNoticesStore()
@@ -348,45 +346,89 @@ const selectionActions = computed<SelectionAction[]>(() => {
   return list
 })
 
+// The actions fold into a menu when their buttons do not fit: how much room they
+// take depends on the page and the language, so it is measured.
+const selectionBar = useTemplateRef<{ $el: HTMLElement }>('selectionBar')
+const folded = ref(false)
+
+async function fit() {
+  folded.value = false
+  await nextTick()
+  const content = selectionBar.value?.$el.querySelector('.v-toolbar__content')
+  folded.value = !!content && content.scrollWidth > content.clientWidth
+}
+
+const resized = new ResizeObserver(fit)
+watch(selectionBar, (bar) => {
+  resized.disconnect()
+  if (bar) {
+    resized.observe(bar.$el)
+  }
+})
+watch(() => [selected.value.size, ...selectionActions.value.map((action) => action.text)], fit, { flush: 'post' })
+onBeforeUnmount(() => resized.disconnect())
+
 defineExpose({ clearSelection, say })
 </script>
 
 <template>
   <div class="browser">
-    <slot name="header" />
-    <v-toolbar v-if="selected.size > 0" density="compact" color="surface-variant" class="selection-bar flex-grow-0">
-      <v-btn icon="fa-xmark" :aria-label="t('browser.clearSelection')" @click="clearSelection" />
-      <v-toolbar-title>{{ t('selection.count', { n: selected.size }) }}</v-toolbar-title>
-      <v-menu v-if="xs">
-        <template #activator="{ props: menu }">
-          <v-btn v-bind="menu" icon="fa-ellipsis-vertical" :loading="busy" :aria-label="t('browser.selectionActions')" />
-        </template>
-        <v-list density="compact">
-          <v-list-item
+    <!-- The selection bar lies over the page's toolbar, or over its header where
+         there is no toolbar, and takes its height, so that the photos stay
+         where they are. -->
+    <div v-if="$slots.toolbar" class="above">
+      <slot name="header" />
+    </div>
+    <div class="bar">
+      <div :class="{ covered: selected.size > 0 }">
+        <slot v-if="$slots.toolbar" name="toolbar" />
+        <slot v-else name="header" />
+      </div>
+      <v-toolbar
+        v-if="selected.size > 0"
+        density="compact"
+        color="surface-variant"
+        ref="selectionBar"
+        class="selection-bar"
+        :class="{ over: $slots.toolbar || $slots.header }"
+      >
+        <v-btn icon="fa-xmark" :aria-label="t('browser.clearSelection')" @click="clearSelection" />
+        <v-toolbar-title>{{ t('selection.count', { n: selected.size }) }}</v-toolbar-title>
+        <v-menu v-if="folded">
+          <template #activator="{ props: menu }">
+            <v-btn v-bind="menu" icon="fa-ellipsis-vertical" :loading="busy" :aria-label="t('browser.selectionActions')" />
+          </template>
+          <v-list density="compact">
+            <v-list-item
+              v-for="action in selectionActions"
+              :key="action.key"
+              :title="action.text"
+              :prepend-icon="action.icon"
+              :base-color="action.danger ? 'error' : undefined"
+              :disabled="busy"
+              @click="action.click"
+            />
+          </v-list>
+        </v-menu>
+        <template v-else>
+          <v-btn
             v-for="action in selectionActions"
             :key="action.key"
-            :title="action.text"
             :prepend-icon="action.icon"
-            :base-color="action.danger ? 'error' : undefined"
-            :disabled="busy"
+            :text="action.text"
+            :color="action.danger ? 'error' : undefined"
+            :loading="action.spins && busy"
+            :disabled="busy && !action.spins"
             @click="action.click"
           />
-        </v-list>
-      </v-menu>
-      <template v-else>
-        <v-btn
-          v-for="action in selectionActions"
-          :key="action.key"
-          :prepend-icon="action.icon"
-          :text="action.text"
-          :color="action.danger ? 'error' : undefined"
-          :loading="action.spins && busy"
-          :disabled="busy && !action.spins"
-          @click="action.click"
-        />
-      </template>
-    </v-toolbar>
-    <slot v-else name="toolbar" />
+        </template>
+      </v-toolbar>
+    </div>
+    <!-- Off while photos are selected: a changed filter could take selected
+         photos out of the list, and the actions would still reach them. -->
+    <div :inert="selected.size > 0" :class="{ off: selected.size > 0 }">
+      <slot name="below-toolbar" />
+    </div>
 
     <div class="content">
       <EmptyState
@@ -459,6 +501,34 @@ defineExpose({ clearSelection, say })
   display: flex;
   flex-direction: column;
   height: 100%;
+}
+
+.bar {
+  position: relative;
+}
+
+/* Hidden rather than removed: it keeps the height, and nothing in it takes focus. */
+.covered {
+  visibility: hidden;
+}
+
+.off {
+  opacity: 0.4;
+}
+
+/* The count keeps its width, so that too many buttons overflow the bar. */
+.selection-bar :deep(.v-toolbar-title) {
+  flex: 1 0 auto;
+}
+
+.selection-bar.over {
+  position: absolute;
+  inset: 0;
+}
+
+/* Vuetify sets the content's height inline. */
+.selection-bar.over :deep(.v-toolbar__content) {
+  height: 100% !important;
 }
 
 /* The close icon lines up with the photos below (24px, 16px on a phone; the
