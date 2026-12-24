@@ -8,14 +8,9 @@ SELECT a.id, a.owner_id, a.name, a.created_at, a.cover_photo_id AS chosen_cover_
           AND (p.owner_id = a.owner_id OR album_visible_to(a, p.owner_id, false))
   AND (NOT @own_only::boolean OR p.owner_id = a.owner_id)
           AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id))::bigint AS photo_count,
-       COALESCE((SELECT p.id
-                 FROM album_photos ap JOIN photos p ON p.id = ap.photo_id
-                 WHERE ap.album_id = a.id AND p.deleted_at IS NULL
-                   AND (p.owner_id = a.owner_id OR album_visible_to(a, p.owner_id, false))
-  AND (NOT @own_only::boolean OR p.owner_id = a.owner_id)
-                   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id) AND p.status = 'ready'
-                 ORDER BY p.id = a.cover_photo_id DESC NULLS LAST, p.sort_at DESC, p.id DESC
-                 LIMIT 1), 0)::bigint AS cover_id,
+       COALESCE(cover.id, 0)::bigint AS cover_id,
+       -- Part of the address of the cover's preview, as of any preview.
+       COALESCE(cover.preview_version, 0)::integer AS cover_version,
        album_can_add(a, @owner_id::bigint) AS can_add,
        (EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id AND s.can_add)
         OR (a.members_can_add AND (a.visibility = 'all' OR EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id)))
@@ -30,6 +25,14 @@ SELECT a.id, a.owner_id, a.name, a.created_at, a.cover_photo_id AS chosen_cover_
                          WHERE ap.album_id = a.id AND p.owner_id = @owner_id::bigint AND p.deleted_at IS NULL)
                  AND album_visible_to(a, @owner_id::bigint, false))))::boolean AS public_link
 FROM albums a
+LEFT JOIN LATERAL (SELECT p.id, p.preview_version
+                 FROM album_photos ap JOIN photos p ON p.id = ap.photo_id
+                 WHERE ap.album_id = a.id AND p.deleted_at IS NULL
+                   AND (p.owner_id = a.owner_id OR album_visible_to(a, p.owner_id, false))
+  AND (NOT @own_only::boolean OR p.owner_id = a.owner_id)
+                   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id) AND p.status = 'ready'
+                 ORDER BY p.id = a.cover_photo_id DESC NULLS LAST, p.sort_at DESC, p.id DESC
+                 LIMIT 1) cover ON true
 WHERE a.owner_id = @owner_id::bigint
   AND (sqlc.narg(id)::bigint IS NULL OR a.id = sqlc.narg(id)::bigint)
 ORDER BY lower(a.name), a.id;
@@ -42,13 +45,9 @@ SELECT a.id, a.owner_id, a.name, a.created_at, a.cover_photo_id AS chosen_cover_
         WHERE ap.album_id = a.id AND p.deleted_at IS NULL AND p.status <> 'pending'
           AND (p.owner_id = a.owner_id OR album_visible_to(a, p.owner_id, false))
           AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id))::bigint AS photo_count,
-       COALESCE((SELECT p.id
-                 FROM album_photos ap JOIN photos p ON p.id = ap.photo_id
-                 WHERE ap.album_id = a.id AND p.deleted_at IS NULL
-                   AND (p.owner_id = a.owner_id OR album_visible_to(a, p.owner_id, false))
-                   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id) AND p.status = 'ready'
-                 ORDER BY p.id = a.cover_photo_id DESC NULLS LAST, p.sort_at DESC, p.id DESC
-                 LIMIT 1), 0)::bigint AS cover_id,
+       COALESCE(cover.id, 0)::bigint AS cover_id,
+       -- Part of the address of the cover's preview, as of any preview.
+       COALESCE(cover.preview_version, 0)::integer AS cover_version,
        album_can_add(a, @viewer_id::bigint) AS can_add,
        (EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id AND s.can_add)
         OR (a.members_can_add AND (a.visibility = 'all' OR EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id)))
@@ -63,6 +62,13 @@ SELECT a.id, a.owner_id, a.name, a.created_at, a.cover_photo_id AS chosen_cover_
                          WHERE ap.album_id = a.id AND p.owner_id = @viewer_id::bigint AND p.deleted_at IS NULL)
                  AND album_visible_to(a, @viewer_id::bigint, false))))::boolean AS public_link
 FROM albums a
+LEFT JOIN LATERAL (SELECT p.id, p.preview_version
+                 FROM album_photos ap JOIN photos p ON p.id = ap.photo_id
+                 WHERE ap.album_id = a.id AND p.deleted_at IS NULL
+                   AND (p.owner_id = a.owner_id OR album_visible_to(a, p.owner_id, false))
+                   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id) AND p.status = 'ready'
+                 ORDER BY p.id = a.cover_photo_id DESC NULLS LAST, p.sort_at DESC, p.id DESC
+                 LIMIT 1) cover ON true
 WHERE a.owner_id <> @viewer_id::bigint
   AND album_visible_to(a, @viewer_id::bigint, false)
 ORDER BY lower(a.name), a.id;
@@ -75,13 +81,9 @@ SELECT a.id, a.owner_id, a.name, a.created_at, a.cover_photo_id AS chosen_cover_
         WHERE ap.album_id = a.id AND p.deleted_at IS NULL AND p.status <> 'pending'
           AND (p.owner_id = a.owner_id OR album_visible_to(a, p.owner_id, false))
           AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id))::bigint AS photo_count,
-       COALESCE((SELECT p.id
-                 FROM album_photos ap JOIN photos p ON p.id = ap.photo_id
-                 WHERE ap.album_id = a.id AND p.deleted_at IS NULL
-                   AND (p.owner_id = a.owner_id OR album_visible_to(a, p.owner_id, false))
-                   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id) AND p.status = 'ready'
-                 ORDER BY p.id = a.cover_photo_id DESC NULLS LAST, p.sort_at DESC, p.id DESC
-                 LIMIT 1), 0)::bigint AS cover_id,
+       COALESCE(cover.id, 0)::bigint AS cover_id,
+       -- Part of the address of the cover's preview, as of any preview.
+       COALESCE(cover.preview_version, 0)::integer AS cover_version,
        album_can_add(a, @viewer_id::bigint) AS can_add,
        (EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id AND s.can_add)
         OR (a.members_can_add AND (a.visibility = 'all' OR EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id)))
@@ -96,6 +98,13 @@ SELECT a.id, a.owner_id, a.name, a.created_at, a.cover_photo_id AS chosen_cover_
                          WHERE ap.album_id = a.id AND p.owner_id = @viewer_id::bigint AND p.deleted_at IS NULL)
                  AND album_visible_to(a, @viewer_id::bigint, false))))::boolean AS public_link
 FROM albums a
+LEFT JOIN LATERAL (SELECT p.id, p.preview_version
+                 FROM album_photos ap JOIN photos p ON p.id = ap.photo_id
+                 WHERE ap.album_id = a.id AND p.deleted_at IS NULL
+                   AND (p.owner_id = a.owner_id OR album_visible_to(a, p.owner_id, false))
+                   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id) AND p.status = 'ready'
+                 ORDER BY p.id = a.cover_photo_id DESC NULLS LAST, p.sort_at DESC, p.id DESC
+                 LIMIT 1) cover ON true
 WHERE a.id = @id
   AND album_visible_to(a, @viewer_id::bigint, @viewer_is_admin::boolean);
 

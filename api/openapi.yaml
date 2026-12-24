@@ -4657,7 +4657,7 @@ components:
           type: boolean
     Album:
       type: object
-      required: [id, ownerId, name, shared, photoCount, coverPhotoId, coverChosen, createdAt, canAdd, collaborative, publicLink]
+      required: [id, ownerId, name, shared, photoCount, coverPhotoId, coverVersion, coverChosen, createdAt, canAdd, collaborative, publicLink]
       properties:
         id:
           type: integer
@@ -4678,6 +4678,9 @@ components:
           description: The chosen cover, or else the newest processed photo
           type: [integer, "null"]
           format: int64
+        coverVersion:
+          description: The previewVersion of the cover, which the address of its preview carries. 0 without a cover
+          type: integer
         coverChosen:
           type: boolean
         createdAt:

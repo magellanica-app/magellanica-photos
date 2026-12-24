@@ -55,8 +55,12 @@ func embeddedPhoto(t *testing.T, s sharingEnv, b *browser, fixture string, vecto
 	t.Helper()
 	photo := b.addPhoto(fixture)
 	markReady(t, s.e, photo)
-	err := s.e.queries.SaveEmbedding(context.Background(), store.SaveEmbeddingParams{
-		PhotoID: photo, Model: searchModel, Embedding: ml.VectorText(vector),
+	stored, err := s.e.queries.GetPhoto(context.Background(), photo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = s.e.queries.SaveEmbedding(context.Background(), store.SaveEmbeddingParams{
+		PhotoID: photo, Model: searchModel, Embedding: ml.VectorText(vector), PreviewVersion: stored.PreviewVersion,
 	})
 	if err != nil {
 		t.Fatal(err)

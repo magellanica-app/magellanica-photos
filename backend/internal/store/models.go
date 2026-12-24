@@ -279,6 +279,15 @@ type PhotoLink struct {
 	CreatedAt time.Time
 }
 
+type PhotoPlace struct {
+	PhotoID    int64
+	Latitude   float64
+	Longitude  float64
+	Version    int64
+	DistrictID *int64
+	CityID     *int64
+}
+
 type PhotoShare struct {
 	PhotoID   int64
 	UserID    int64
@@ -288,6 +297,29 @@ type PhotoShare struct {
 type PhotoTag struct {
 	TagID   int64
 	PhotoID int64
+}
+
+type Place struct {
+	ID         int64
+	Latitude   float64
+	Longitude  float64
+	Country    string
+	Region     string
+	County     string
+	Feature    string
+	Population int64
+	Names      []byte
+}
+
+type PlaceDataset struct {
+	ID       bool
+	Version  int64
+	LoadedAt time.Time
+}
+
+type PlaceRegion struct {
+	Code  string
+	Names []byte
 }
 
 type PreviewSetting struct {

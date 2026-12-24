@@ -213,15 +213,16 @@ func TestRenderGrid(t *testing.T) {
 		t.Errorf("queued %d photos, want 1", count)
 	}
 
+	first := photo.PreviewVersion
 	deadline := time.Now().Add(30 * time.Second)
-	for photo.PreviewVersion == 0 && time.Now().Before(deadline) {
+	for photo.PreviewVersion == first && time.Now().Before(deadline) {
 		time.Sleep(50 * time.Millisecond)
 		if photo, err = e.queries.GetPhoto(ctx, photo.ID); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if photo.PreviewVersion != 1 {
-		t.Fatalf("preview version = %d, want 1", photo.PreviewVersion)
+	if photo.PreviewVersion != first+1 {
+		t.Fatalf("preview version = %d, want %d", photo.PreviewVersion, first+1)
 	}
 	image, err := vips.NewImageFromFile(e.layout.Preview(photo.ID, storage.PreviewGrid, *photo.PreviewFormat))
 	if err != nil {
@@ -277,15 +278,16 @@ func TestRenderPreviewsAfterRestore(t *testing.T) {
 		t.Errorf("queued %d photos, want 2", count)
 	}
 
+	first := photo.PreviewVersion
 	deadline := time.Now().Add(30 * time.Second)
-	for photo.PreviewVersion == 0 && time.Now().Before(deadline) {
+	for photo.PreviewVersion == first && time.Now().Before(deadline) {
 		time.Sleep(50 * time.Millisecond)
 		if photo, err = e.queries.GetPhoto(ctx, photo.ID); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if photo.PreviewVersion != 1 {
-		t.Fatalf("preview version = %d, want 1", photo.PreviewVersion)
+	if photo.PreviewVersion != first+1 {
+		t.Fatalf("preview version = %d, want %d", photo.PreviewVersion, first+1)
 	}
 	// Previews are made again with the current settings, including the format.
 	if *photo.PreviewFormat != string(media.JPEG) {
@@ -496,8 +498,9 @@ func TestRenderPreviewsKeepsTheRotation(t *testing.T) {
 	if _, err := e.ingest.Jobs.Insert(ctx, jobs.RenderPreviewsArgs{PhotoID: photo.ID}, nil); err != nil {
 		t.Fatal(err)
 	}
+	first := photo.PreviewVersion
 	deadline := time.Now().Add(30 * time.Second)
-	for photo.PreviewVersion == 0 && time.Now().Before(deadline) {
+	for photo.PreviewVersion == first && time.Now().Before(deadline) {
 		time.Sleep(50 * time.Millisecond)
 		if photo, err = e.queries.GetPhoto(ctx, photo.ID); err != nil {
 			t.Fatal(err)

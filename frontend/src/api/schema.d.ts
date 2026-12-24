@@ -3007,6 +3007,8 @@ export interface components {
              * @description The chosen cover, or else the newest processed photo
              */
             coverPhotoId: number | null;
+            /** @description The previewVersion of the cover, which the address of its preview carries. 0 without a cover */
+            coverVersion: number;
             coverChosen: boolean;
             /** Format: date-time */
             createdAt: string;

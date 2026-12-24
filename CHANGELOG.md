@@ -4,6 +4,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- Fixed: after the database was emptied or restored from an earlier dump, as on a resetting demo, a browser could show the previews of earlier photos in place of new ones.
 - Reloading a page no longer shows its content sliding out from under the navigation.
 - The timeline can be shown as a list: a row per photo with its name, date taken, camera, lens, exposure, dimensions, size and place, or a few lines of these on a phone. The toggle is in the timeline toolbar; each browser remembers the choice, and the grid stays the default.
 - The viewer names the place where a photo was taken, such as a city and its district, in place of the coordinates. An administrator loads the GeoNames data once, under Administration or with `magellanica-photos load-places`; until then nothing changes. See "Place names" in the deployment guide.

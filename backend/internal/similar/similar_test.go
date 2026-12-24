@@ -138,7 +138,11 @@ func (e env) photo(t *testing.T, owner int64, name string, spec photoSpec) int64
 
 func (e env) embed(t *testing.T, photo int64, vector string) {
 	t.Helper()
-	if err := e.queries.SaveEmbedding(context.Background(), store.SaveEmbeddingParams{PhotoID: photo, Model: testModel, Embedding: vector}); err != nil {
+	stored, err := e.queries.GetPhoto(context.Background(), photo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.queries.SaveEmbedding(context.Background(), store.SaveEmbeddingParams{PhotoID: photo, Model: testModel, Embedding: vector, PreviewVersion: stored.PreviewVersion}); err != nil {
 		t.Fatal(err)
 	}
 }

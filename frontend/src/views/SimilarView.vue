@@ -204,7 +204,7 @@ function when(photo: Photo) {
             class="tile"
           >
             <a
-              :href="`/api/v1/photos/${photo.id}/previews/viewer`"
+              :href="previewUrl(photo.id, 'viewer', photo.previewVersion)"
               target="_blank"
               rel="noopener"
               :aria-label="t('similar.open', { name: photo.name })"

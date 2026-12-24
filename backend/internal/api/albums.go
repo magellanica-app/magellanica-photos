@@ -20,6 +20,8 @@ type albumJSON struct {
 	PhotoCount int64  `json:"photoCount"`
 	// CoverPhotoID is the photo shown as the cover, chosen or automatic.
 	CoverPhotoID *int64    `json:"coverPhotoId"`
+	// CoverVersion is the version of the cover's preview, or 0 without a cover.
+	CoverVersion int32     `json:"coverVersion"`
 	CoverChosen  bool      `json:"coverChosen"`
 	CreatedAt    time.Time `json:"createdAt"`
 	// CanAdd says whether the current user can add photos, Collaborative
@@ -47,6 +49,7 @@ func toAlbumJSON(a store.ListAlbumsRow) albumJSON {
 	}
 	if a.CoverID != 0 {
 		out.CoverPhotoID = &a.CoverID
+		out.CoverVersion = a.CoverVersion
 	}
 	return out
 }

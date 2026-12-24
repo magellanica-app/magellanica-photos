@@ -316,6 +316,11 @@ func TestAlbums(t *testing.T) {
 		if got.CoverPhotoID == nil || *got.CoverPhotoID != id || got.CoverChosen != chosen {
 			t.Errorf("album = %+v, want cover %d, chosen %v", got, id, chosen)
 		}
+		// The cover's address carries its preview version, which does not start at zero: after a
+		// database is emptied, ids repeat and browsers keep previews for a year.
+		if photo := decode[photoJSON](t, anna.get("/api/v1/photos/"+itoa(id))); photo.PreviewVersion == 0 || got.CoverVersion != photo.PreviewVersion {
+			t.Errorf("cover version = %d, preview version of the photo = %d", got.CoverVersion, photo.PreviewVersion)
+		}
 	}
 	setCover := func(id any) *http.Response {
 		t.Helper()
