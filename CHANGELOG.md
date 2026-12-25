@@ -4,6 +4,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+## 0.8.0 - 2026-12-25
+
 - **The Compose files no longer run Caddy: the application serves HTTPS itself**, on the same port, with a certificate it makes once or one of yours. An existing installation that takes the new Compose file needs a `TLS_DIR` folder first, and browsers and sync apps have to accept the new certificate; see "Moving from Caddy" in the deployment guide. Updating only the image changes nothing.
 - The application compresses its pages and API answers with gzip, over HTTP and HTTPS, so they load faster without a proxy.
 - The quick start in the README sets every variable the Compose file requires.
