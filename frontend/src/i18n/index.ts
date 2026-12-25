@@ -156,6 +156,14 @@ export function formatBytes(bytes: number) {
   })
 }
 
+// A date with the month in words, such as 31 December 2026, and the time after
+// it unless left out. Russian writes the year without its "г.".
+export function formatLongDate(value: string | Date, time = true) {
+  const date = new Date(value)
+  const day = date.toLocaleDateString(intlLocale.value, { year: 'numeric', month: 'long', day: 'numeric' }).replace(/\s?г\.$/, '')
+  return time ? `${day}, ${date.toLocaleTimeString(intlLocale.value, { hour: '2-digit', minute: '2-digit' })}` : day
+}
+
 // A date and time in short form, such as 31.12.2026, 14:05.
 export function formatDateTime(value: string | Date) {
   return new Date(value).toLocaleString(intlLocale.value, { dateStyle: 'short', timeStyle: 'short' })

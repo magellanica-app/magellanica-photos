@@ -2,18 +2,19 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useDisplay } from 'vuetify'
 
-import { api, copyUrl, downloadUrl, isVideo, motionUrl, originalUrl, previewUrl, videoUrl, type Camera, type Photo, type ViewerField } from '../api/client'
-import { formatDateTime, t } from '../i18n'
+import { api, copyUrl, downloadUrl, isVideo, motionUrl, originalUrl, previewUrl, videoUrl, type Photo, type TagRef, type ViewerField } from '../api/client'
+import { formatLongDate, t } from '../i18n'
 import { apiError } from '../i18n/apiErrors'
-import { formatDuration } from '../lib/duration'
-import { aperture, cameraName, exposureTime, placeText, round } from '../lib/photoText'
+import { aperture, exposureTime, placeText, round } from '../lib/photoText'
 import { rawFormats } from '../lib/rawFormats'
+import { useAppearanceStore } from '../stores/appearance'
 import { useAuthStore } from '../stores/auth'
 import { useNoticesStore } from '../stores/notices'
 import { usePhotosStore } from '../stores/photos'
 import AppDialog from './AppDialog.vue'
 import AppFormGroup from './AppFormGroup.vue'
 import { useUsersStore } from '../stores/users'
+import ViewerInfo from './ViewerInfo.vue'
 
 // paused leaves the keyboard to a dialog opened over the viewer.
 const props = defineProps<{
@@ -54,9 +55,9 @@ const selectedVersion = ref<'edited' | 'raw' | null>(null)
 const shown = computed(() => (selectedVersion.value === 'raw' ? raw.value : selectedVersion.value === 'edited' ? original.value : null) ?? props.photo)
 
 // Whether the photo is the user's favorite, which only the photo's own
-// address tells. The star acts on the photo of the list, also while its
-// original is shown.
-const favorite = ref<boolean | null>(null)
+// address tells: undefined until it answers, null where the photo has no mark.
+// The heart acts on the photo of the list, also while its original is shown.
+const favorite = ref<boolean | null | undefined>(undefined)
 // Whether the photo is in the user's archive, which the photo's own address
 // tells too.
 const archived = ref<boolean | null>(null)
@@ -78,11 +79,17 @@ watch(
     selectedVersion.value = null
     original.value = null
     raw.value = null
-    favorite.value = null
+    // Where the last photo had no mark, or this one is in the trash, no heart
+    // is drawn ahead of the answer, or it would blink.
+    favorite.value = props.photo.deletedAt || favorite.value === null ? null : undefined
     archived.value = null
     libraryFiles.value = new Map()
     const { data } = await api.GET('/photos/{id}', { params: { path: { id } } })
-    if (!data || id !== props.photo.id) {
+    if (id !== props.photo.id) {
+      return
+    }
+    if (!data) {
+      favorite.value = null
       return
     }
     favorite.value = data.favorite ?? null
@@ -176,63 +183,109 @@ async function saveDescription() {
   descriptionOpen.value = false
 }
 
-// Actions used less often. On a phone they fold into a "⋮" menu, as the
-// selection bar's do, so that the bar keeps one row; wider screens show
-// them as buttons.
-const { xs } = useDisplay()
-// The menu takes Escape and the arrows while it is open.
+// A phone has the main actions in a bar under the photo. A screen narrower
+// than 960px, such as a phone on its side, has no room for the details beside the photo and lays them over
+// it, closed for each viewer; a wider one remembers whether they are open.
+const { xs, width } = useDisplay()
+const wide = computed(() => width.value >= 960)
+const appearance = useAppearanceStore()
+const sheetOpen = ref(false)
+const infoOpen = computed(() => (wide.value ? appearance.viewerInfo === 'open' : sheetOpen.value))
+
+function setInfoOpen(open: boolean) {
+  if (wide.value) {
+    appearance.viewerInfo = open ? 'open' : 'closed'
+  } else {
+    sheetOpen.value = open
+  }
+}
+
+watch(wide, () => (sheetOpen.value = false))
+
+// The viewer is dark in every theme, so its controls take a dark one.
+const dark = computed(() =>
+  appearance.theme === 'spectrum' ? 'spectrum' : appearance.theme.endsWith('-hc') ? 'dark-hc' : 'dark',
+)
+
+// The menus take Escape and the arrows while they are open.
 const moreOpen = ref(false)
 const downloadOpen = ref(false)
+
+// The user's own tags, read again when the dialog that changes them closes.
+const tags = ref<TagRef[]>([])
+async function loadTags() {
+  const id = props.photo.id
+  if (!props.canTag) {
+    return
+  }
+  const { data } = await api.GET('/photos/{id}/tags', { params: { path: { id } } })
+  if (id === props.photo.id) {
+    tags.value = data ?? []
+  }
+}
+watch(
+  () => props.photo.id,
+  () => {
+    tags.value = []
+    void loadTags()
+  },
+  { immediate: true },
+)
+watch(
+  () => props.paused,
+  (paused) => {
+    if (!paused) {
+      void loadTags()
+    }
+  },
+)
+
+// The versions of the photo, when it has more than the one shown.
+const versions = computed(() => {
+  if (!original.value && !raw.value) {
+    return []
+  }
+  return [
+    { key: 'photo', value: null, text: original.value ? t('viewer.versionEdited') : t('viewer.versionPhoto') },
+    ...(original.value ? [{ key: 'original', value: 'edited' as const, text: t('viewer.originalVersion') }] : []),
+    ...(raw.value ? [{ key: 'raw', value: 'raw' as const, text: 'RAW' }] : []),
+  ]
+})
+
+// Actions used less often, in groups of the "⋮" menu. The description and the
+// tags are changed in the details.
 interface ViewerAction {
   key: string
   icon: string
   text: string
   click: () => void
-  active?: boolean
 }
-const secondaryActions = computed<ViewerAction[]>(() => [
-  ...(props.canSetCover ? [{ key: 'cover', icon: 'fa-image', text: t('album.setCover'), click: () => emit('cover', props.photo) }] : []),
-  ...(props.canFindSimilar ? [{ key: 'similar', icon: 'fa-clone', text: t('viewer.similar'), click: () => emit('similar', props.photo) }] : []),
-  ...(original.value
-    ? [
-        {
-          key: 'original',
-          icon: 'fa-clock-rotate-left',
-          text: selectedVersion.value === 'edited' ? t('viewer.showEdited') : t('viewer.showOriginal'),
-          click: () => (selectedVersion.value = selectedVersion.value === 'edited' ? null : 'edited'),
-          active: selectedVersion.value === 'edited',
-        },
-      ]
-    : []),
-  ...(raw.value
-    ? [{
-        key: 'raw',
-        icon: 'fa-file-image',
-        text: selectedVersion.value === 'raw' ? t('viewer.showPhoto') : t('viewer.showRaw'),
-        click: () => (selectedVersion.value = selectedVersion.value === 'raw' ? null : 'raw'),
-        active: selectedVersion.value === 'raw',
-      }]
-    : []),
-  ...(canRotate.value
+const menuGroups = computed(() => {
+  const edit: ViewerAction[] = canRotate.value
     ? [
         { key: 'rotate-left', icon: 'fa-rotate-left', text: t('viewer.rotateLeft'), click: () => rotate(270) },
         { key: 'rotate-right', icon: 'fa-rotate-right', text: t('viewer.rotateRight'), click: () => rotate(90) },
       ]
-    : []),
-  ...(canEditDescription.value ? [{ key: 'description', icon: 'fa-pen', text: t('viewer.editDescription'), click: editDescription }] : []),
-  ...(props.canTag ? [{ key: 'tags', icon: 'fa-tag', text: t('browser.tags'), click: () => emit('tags', props.photo) }] : []),
-  ...(archived.value !== null && props.canArchive
-    ? [
-        {
-          key: 'archive',
-          icon: archived.value ? 'fa-box-open' : 'fa-box-archive',
-          text: archived.value ? t('browser.unarchive') : t('browser.archive'),
-          click: toggleArchive,
-        },
-      ]
-    : []),
-  ...(props.canManage && !auth.user?.demo ? [{ key: 'share', icon: 'fa-share-nodes', text: t('browser.share'), click: () => emit('share', props.photo) }] : []),
-])
+    : []
+  const photo: ViewerAction[] = [
+    ...(props.canFindSimilar ? [{ key: 'similar', icon: 'fa-clone', text: t('viewer.similar'), click: () => emit('similar', props.photo) }] : []),
+    ...(props.canSetCover ? [{ key: 'cover', icon: 'fa-image', text: t('album.setCover'), click: () => emit('cover', props.photo) }] : []),
+    ...(archived.value !== null && props.canArchive
+      ? [
+          {
+            key: 'archive',
+            icon: archived.value ? 'fa-box-open' : 'fa-box-archive',
+            text: archived.value ? t('browser.unarchive') : t('browser.archive'),
+            click: toggleArchive,
+          },
+        ]
+      : []),
+  ]
+  return [
+    { key: 'edit', title: t('viewer.menuEdit'), actions: edit },
+    { key: 'photo', title: t('viewer.menuPhoto'), actions: photo },
+  ].filter((group) => group.actions.length > 0)
+})
 
 // The mark sends no event, and the photo stays in the list until the page
 // loads again, also on the Favorites page, so that the viewer keeps its place.
@@ -260,18 +313,11 @@ const index = computed(() => ready.value.findIndex((p) => p.id === props.photo.i
 const previous = computed(() => ready.value[index.value - 1])
 const next = computed(() => ready.value[index.value + 1])
 
-const details = computed(() => {
-  const date = new Date(shown.value.takenAt ?? shown.value.createdAt)
-  const owner = shown.value.ownerId === auth.user?.id ? null : users.author(shown.value.ownerId)
-  const duration = shown.value.duration !== null && formatDuration(shown.value.duration)
-  return [selectedVersion.value === 'edited' && t('viewer.originalVersion'), rawFormats.get(shown.value.mime), owner && t('viewer.sharedBy', { owner }), libraryFile.value?.path && t('viewer.inFolder', { path: libraryFile.value.path }), formatDateTime(date), shown.value.width && `${shown.value.width} × ${shown.value.height}`, duration]
-    .filter(Boolean)
-    .join(' · ')
-})
-
 const hidden = computed(() => new Set<ViewerField>(auth.user?.viewerHiddenFields ?? []))
 
-const camera = computed(() => (shown.value.camera ? describeCamera(shown.value.camera) : ''))
+// A phone has no room for the time beside the buttons.
+const date = computed(() => formatLongDate(shown.value.takenAt ?? shown.value.createdAt, !xs.value))
+const owner = computed(() => (shown.value.ownerId === auth.user?.id ? null : users.author(shown.value.ownerId)))
 
 const location = computed(() => {
   const l = shown.value.location
@@ -284,30 +330,30 @@ const location = computed(() => {
   return { text, to: { path: '/map', query: { lat, lon, zoom: '15' } } }
 })
 
-// Formats the shooting details the way cameras show them, such as
-// "Canon EOS R5 · 35 mm · ƒ/2.8 · 1/250 s · ISO 100", leaving out the fields
-// the user hid in the profile.
-function describeCamera(c: Camera) {
+// Under the date: what tells this photo from others, or else its name.
+const subtitle = computed(() =>
+  [selectedVersion.value === 'edited' && t('viewer.originalVersion'), owner.value && t('viewer.sharedBy', { owner: owner.value }), location.value?.text]
+    .filter(Boolean)
+    .join(' · ') || shown.value.name,
+)
+
+// The shooting settings over the photo, such as "35 mm · ƒ/2.8 · 1/250 s ·
+// ISO 100", leaving out the fields the user hid in the profile.
+const settings = computed(() => {
+  const c = shown.value.camera
+  if (!c) {
+    return []
+  }
   const parts: [ViewerField, unknown][] = [
-    ['camera', cameraName(c)],
-    ['lens', c.lens],
-    ['focalLength', c.focalLength && focalLength(c.focalLength, c.focalLength35mm)],
+    ['focalLength', c.focalLength && t('viewer.mm', { value: round(c.focalLength) })],
     ['aperture', c.fNumber && aperture(c.fNumber)],
     ['exposureTime', c.exposureTime && exposureTime(c.exposureTime)],
     ['iso', c.iso && `ISO ${c.iso}`],
     ['exposureCompensation', c.exposureCompensation && `${c.exposureCompensation > 0 ? '+' : '−'}${round(Math.abs(c.exposureCompensation))} EV`],
     ['flash', c.flash && t('viewer.flash')],
   ]
-  return parts
-    .filter(([field, text]) => text && !hidden.value.has(field))
-    .map(([, text]) => text)
-    .join(' · ')
-}
-
-function focalLength(mm: number, mm35?: number) {
-  const text = t('viewer.mm', { value: round(mm) })
-  return mm35 && Math.abs(mm35 - mm) >= 1 ? t('viewer.equivalent', { focal: text, value: Math.round(mm35) }) : text
-}
+  return parts.filter(([field, text]) => text && !hidden.value.has(field)).map(([, text]) => text as string)
+})
 
 // Chosen in the profile: whether zooming in loads the original. Otherwise the
 // viewer zooms the preview.
@@ -641,11 +687,11 @@ const zoomSize = computed(() =>
   showOriginals.value && canShowOriginal(shown.value) ? photoSize.value : naturalSize.value,
 )
 
-// A video keeps clear of the bar with the camera details at the bottom, which
+// A video keeps clear of the settings and switches over its bottom edge, which
 // would otherwise cover its controls and take their clicks.
-const bottomBar = ref<HTMLElement | null>(null)
-const bottomBarHeight = ref(0)
-const videoReserve = computed(() => (video.value ? bottomBarHeight.value : 0))
+const foot = ref<HTMLElement | null>(null)
+const footHeight = ref(0)
+const videoReserve = computed(() => (video.value ? footHeight.value : 0))
 
 const fit = computed(() => {
   const size = photoSize.value
@@ -745,11 +791,12 @@ function measure() {
   if (stage.value) {
     stageSize.value = { width: stage.value.clientWidth, height: stage.value.clientHeight }
   }
-  bottomBarHeight.value = bottomBar.value?.offsetHeight ?? 0
+  footHeight.value = foot.value?.offsetHeight ?? 0
 }
 
-// The bar comes and goes with the details of each photo.
-watch([camera, location], () => nextTick(measure))
+// The stage changes size with the window and with the details beside it, and
+// the foot with what each photo has.
+const sizes = new ResizeObserver(measure)
 
 function onImageLoad() {
   if (image.value && !naturalSize.value) {
@@ -984,7 +1031,9 @@ function onKey(event: KeyboardEvent) {
   if (props.paused || descriptionOpen.value || moreOpen.value || downloadOpen.value) {
     return
   }
-  if (event.key === 'Escape' && zoomed.value) {
+  if (event.key === 'Escape' && !wide.value && sheetOpen.value) {
+    sheetOpen.value = false
+  } else if (event.key === 'Escape' && zoomed.value) {
     resetView(true)
   } else if (event.key === 'Escape' && isFullscreen()) {
     // Most browsers leave full screen themselves and keep the key.
@@ -1004,15 +1053,16 @@ function onKey(event: KeyboardEvent) {
 
 onMounted(() => {
   measure()
+  sizes.observe(stage.value!)
+  sizes.observe(foot.value!)
   window.addEventListener('keydown', onKey)
-  window.addEventListener('resize', measure)
   window.addEventListener('pointermove', onPointerMove)
   window.addEventListener('pointerup', onPointerUp)
   window.addEventListener('pointercancel', onPointerUp)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
-  window.removeEventListener('resize', measure)
+  sizes.disconnect()
   window.removeEventListener('pointermove', onPointerMove)
   window.removeEventListener('pointerup', onPointerUp)
   window.removeEventListener('pointercancel', onPointerUp)
@@ -1020,266 +1070,322 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="viewer" data-testid="viewer" role="dialog" aria-modal="true" :aria-label="shown.name">
-    <div
-      ref="stage"
-      class="stage"
-      :class="{ zoomable, zoomed }"
-      @pointerdown="onPointerDown"
-      @touchmove="onTouchMove"
-      @click="onClick"
-      @wheel.prevent="onWheel"
-    >
+  <v-theme-provider :theme="dark">
+    <div class="viewer" :class="{ phone: xs }" data-testid="viewer" role="dialog" aria-modal="true" :aria-label="shown.name">
+      <div class="main">
       <div
-        class="track"
-        :class="{ sliding }"
-        :style="swipeOffset ? { transform: `translateX(${swipeOffset}px)` } : undefined"
-        @transitionend="onSlideEnd"
+        ref="stage"
+        class="stage"
+        :class="{ zoomable, zoomed }"
+        @pointerdown="onPointerDown"
+        @touchmove="onTouchMove"
+        @click="onClick"
+        @wheel.prevent="onWheel"
       >
-        <div v-if="previous" :key="previous.id" class="slide neighbour" :style="{ left: `calc(-100% - ${SLIDE_GAP}px)` }">
-          <img :src="previewUrl(previous.id, 'viewer', previous.previewVersion)" alt="" class="image" draggable="false" />
-        </div>
-        <div v-if="video" class="slide" :style="{ paddingBottom: `${videoReserve}px` }">
-          <template v-if="!unplayable">
+        <div
+          class="track"
+          :class="{ sliding }"
+          :style="swipeOffset ? { transform: `translateX(${swipeOffset}px)` } : undefined"
+          @transitionend="onSlideEnd"
+        >
+          <div v-if="previous" :key="previous.id" class="slide neighbour" :style="{ left: `calc(-100% - ${SLIDE_GAP}px)` }">
+            <img :src="previewUrl(previous.id, 'viewer', previous.previewVersion)" alt="" class="image" draggable="false" />
+          </div>
+          <div v-if="video" class="slide" :style="{ paddingBottom: `${videoReserve}px` }">
+            <template v-if="!unplayable">
+              <video
+                ref="videoElement"
+                :key="shown.id"
+                :src="videoSource"
+                :poster="previewUrl(shown.id, 'viewer', shown.previewVersion)"
+                :style="fit ? { width: `${fit.width}px`, height: `${fit.height}px` } : undefined"
+                class="image"
+                data-testid="viewer-video"
+                controls
+                playsinline
+                preload="none"
+                @error="onVideoUnplayable"
+                @loadedmetadata="onVideoMetadata"
+                @play="onVideoPlay"
+              />
+              <div v-if="waitingForCopy" class="unplayable" data-testid="video-hdr-copy-coming">
+                <v-progress-circular indeterminate size="16" width="2" class="mr-2" />{{ t('viewer.videoHdrCopyComing') }}
+                <div>
+                  <v-btn variant="text" class="mt-2" data-testid="video-play-original" :text="t('viewer.playOriginal')" @click="stopWaitingForCopy" />
+                </div>
+              </div>
+            </template>
+            <template v-else>
+              <img
+                :src="previewUrl(shown.id, 'viewer', shown.previewVersion)"
+                :alt="shown.name"
+                :style="fit ? { width: `${fit.width}px`, height: `${fit.height}px` } : undefined"
+                class="image"
+                draggable="false"
+              />
+              <div v-if="!ownItem && !sharedReady" class="unplayable" data-testid="video-preparing">
+                <template v-if="cleanVideo === 'failed' || cleanVideo === 'no_space'">
+                  <div>{{ t('viewer.videoUnavailable') }}</div>
+                </template>
+                <template v-else>
+                  <div><v-progress-circular indeterminate size="16" width="2" class="mr-2" />{{ t('viewer.videoPreparing') }}</div>
+                  <div class="details">{{ t('viewer.videoPreparingText') }}</div>
+                </template>
+              </div>
+              <div v-else class="unplayable" data-testid="video-unplayable">
+                <div>{{ t('viewer.videoUnsupported') }}</div>
+                <div v-if="copyComing" class="details" data-testid="video-copy-coming">
+                  <v-progress-circular indeterminate size="16" width="2" class="mr-2" />{{ t('viewer.videoCopyComing') }}
+                </div>
+                <div v-else class="details">{{ t('viewer.videoUnsupportedText') }}</div>
+                <v-btn :href="downloads[0].href" prepend-icon="fa-download" variant="flat" class="mt-3" :text="downloads[0].text" />
+              </div>
+            </template>
+          </div>
+          <div v-else class="slide">
             <video
-              ref="videoElement"
-              :key="shown.id"
-              :src="videoSource"
-              :poster="previewUrl(shown.id, 'viewer', shown.previewVersion)"
+              v-if="motionPlaying"
+              :key="`motion-${shown.id}`"
+              :src="motionSource"
               :style="fit ? { width: `${fit.width}px`, height: `${fit.height}px` } : undefined"
-              class="image"
-              data-testid="viewer-video"
-              controls
+              class="image motion"
+              ref="motionElement"
+              data-testid="viewer-motion"
               playsinline
-              preload="none"
-              @error="onVideoUnplayable"
-              @loadedmetadata="onVideoMetadata"
-              @play="onVideoPlay"
+              @ended="motionPlaying = false"
+              @error="onMotionFailed"
+              @loadedmetadata="onMotionMetadata"
             />
-            <div v-if="waitingForCopy" class="unplayable" data-testid="video-hdr-copy-coming">
-              <v-progress-circular indeterminate size="16" width="2" class="mr-2" />{{ t('viewer.videoHdrCopyComing') }}
-              <div>
-                <v-btn variant="text" class="mt-2" data-testid="video-play-original" :text="t('viewer.playOriginal')" @click="stopWaitingForCopy" />
-              </div>
-            </div>
-          </template>
-          <template v-else>
             <img
-              :src="previewUrl(shown.id, 'viewer', shown.previewVersion)"
+              ref="image"
+              :key="shown.id"
+              :src="source"
               :alt="shown.name"
-              :style="fit ? { width: `${fit.width}px`, height: `${fit.height}px` } : undefined"
+              :data-source="originalShown ? 'original' : 'preview'"
+              :style="fit ? { width: `${fit.width}px`, height: `${fit.height}px`, transform } : undefined"
+              :class="{ animated }"
               class="image"
+              data-testid="viewer-image"
               draggable="false"
+              @load="onImageLoad"
             />
-            <div v-if="!ownItem && !sharedReady" class="unplayable" data-testid="video-preparing">
-              <template v-if="cleanVideo === 'failed' || cleanVideo === 'no_space'">
-                <div>{{ t('viewer.videoUnavailable') }}</div>
+          </div>
+          <div v-if="next" :key="next.id" class="slide neighbour" :style="{ left: `calc(100% + ${SLIDE_GAP}px)` }">
+            <img :src="previewUrl(next.id, 'viewer', next.previewVersion)" alt="" class="image" draggable="false" />
+          </div>
+        </div>
+      </div>
+
+        <div class="shade" />
+
+        <div class="lead">
+          <v-btn icon="fa-arrow-left" variant="text" class="round" :aria-label="t('common.close')" :title="t('common.close')" @click="emit('close')" />
+          <div class="titles">
+            <div class="date">{{ date }}</div>
+            <div class="subtitle">{{ subtitle }}</div>
+          </div>
+        </div>
+
+        <div class="side">
+          <v-btn
+            v-if="favorite !== null"
+            :icon="favorite ? 'fa-heart' : 'fa-regular-heart'"
+            variant="text"
+            class="round heart"
+            :class="{ marked: favorite }"
+            :disabled="favorite === undefined"
+            data-testid="viewer-favorite-button"
+            :aria-pressed="favorite === true"
+            :aria-label="favorite ? t('viewer.removeFavorite') : t('viewer.addFavorite')"
+            :title="favorite ? t('viewer.removeFavorite') : t('viewer.addFavorite')"
+            @click="toggleFavorite"
+          />
+        </div>
+
+        <component :is="xs ? 'nav' : 'div'" class="actions" :aria-label="xs ? t('viewer.actions') : undefined">
+          <v-btn
+            v-if="canManage && !auth.user?.demo"
+            variant="text"
+            :class="xs ? 'tab' : 'round'"
+            data-testid="viewer-share-button"
+            :aria-label="t('browser.share')"
+            :title="t('browser.share')"
+            @click="emit('share', photo)"
+          >
+            <v-icon icon="fa-share-nodes" />
+            <span v-if="xs">{{ t('browser.share') }}</span>
+          </v-btn>
+          <v-btn
+            v-if="libraryFile?.missing"
+            variant="text"
+            :class="xs ? 'tab' : 'round'"
+            disabled
+            :aria-label="t('viewer.fileMissing')"
+            :title="t('viewer.fileMissing')"
+            data-testid="viewer-download-missing"
+          >
+            <v-icon icon="fa-download" />
+            <span v-if="xs">{{ t('viewer.download') }}</span>
+          </v-btn>
+          <v-menu v-else-if="downloads.length > 1" v-model="downloadOpen">
+            <template #activator="{ props: menu }">
+              <v-btn v-bind="menu" variant="text" :class="xs ? 'tab' : 'round'" data-testid="viewer-download" :aria-label="t('viewer.download')" :title="t('viewer.download')">
+                <v-icon icon="fa-download" />
+                <span v-if="xs">{{ t('viewer.download') }}</span>
+              </v-btn>
+            </template>
+            <v-list density="compact">
+              <v-list-item v-for="item in downloads" :key="item.key" :href="item.href" :title="item.text" :data-testid="`viewer-download-${item.key}`" />
+            </v-list>
+          </v-menu>
+          <v-btn
+            v-else
+            :href="downloads[0].href"
+            variant="text"
+            :class="xs ? 'tab' : 'round'"
+            data-testid="viewer-download"
+            :aria-label="downloads[0].text"
+            :title="downloads[0].text"
+          >
+            <v-icon icon="fa-download" />
+            <span v-if="xs">{{ t('viewer.download') }}</span>
+          </v-btn>
+          <v-btn
+            v-if="canManage"
+            variant="text"
+            :class="xs ? 'tab trash' : 'round'"
+            :aria-label="t('browser.moveToTrash')"
+            :title="t('browser.moveToTrash')"
+            @click="emit('trash', photo)"
+          >
+            <v-icon icon="fa-trash-can" />
+            <span v-if="xs">{{ t('browser.moveToTrash') }}</span>
+          </v-btn>
+          <div v-if="!xs" class="divider" />
+          <v-btn
+            variant="text"
+            :class="[xs ? 'tab' : 'round', { on: infoOpen }]"
+            data-testid="viewer-info"
+            :aria-pressed="infoOpen"
+            :aria-label="t('viewer.info')"
+            :title="t('viewer.info')"
+            @click="setInfoOpen(!infoOpen)"
+          >
+            <v-icon icon="fa-circle-info" />
+            <span v-if="xs">{{ t('viewer.info') }}</span>
+          </v-btn>
+        </component>
+
+        <div class="more">
+          <v-menu v-if="menuGroups.length || canFullscreen" v-model="moreOpen">
+            <template #activator="{ props: menu }">
+              <v-btn v-bind="menu" icon="fa-ellipsis-vertical" variant="text" class="round" data-testid="viewer-more" :aria-label="t('viewer.moreActions')" :title="t('viewer.moreActions')" />
+            </template>
+            <v-list density="compact" min-width="260">
+              <template v-for="(group, i) in menuGroups" :key="group.key">
+                <v-divider v-if="i > 0" class="separator" />
+                <v-list-subheader>{{ group.title }}</v-list-subheader>
+                <v-list-item
+                  v-for="action in group.actions"
+                  :key="action.key"
+                  :title="action.text"
+                  :prepend-icon="action.icon"
+                  :data-testid="`viewer-${action.key}-button`"
+                  @click="action.click"
+                />
               </template>
-              <template v-else>
-                <div><v-progress-circular indeterminate size="16" width="2" class="mr-2" />{{ t('viewer.videoPreparing') }}</div>
-                <div class="details">{{ t('viewer.videoPreparingText') }}</div>
+              <template v-if="canFullscreen">
+                <v-divider v-if="menuGroups.length" class="separator" />
+                <v-list-item
+                  :title="fullscreen ? t('viewer.exitFullscreen') : t('viewer.fullscreen')"
+                  :prepend-icon="fullscreen ? 'fa-compress' : 'fa-expand'"
+                  data-testid="viewer-fullscreen"
+                  @click="toggleFullscreen"
+                />
               </template>
+            </v-list>
+          </v-menu>
+        </div>
+
+        <div ref="foot" class="foot">
+          <div v-if="libraryFile?.missing" class="notice" role="status" data-testid="file-missing">{{ t('viewer.fileMissing') }}</div>
+          <div v-else-if="motionFailed" class="notice" role="status">
+            {{ t(copyComing ? 'viewer.motionCopyComing' : 'viewer.motionUnsupported') }}
+          </div>
+          <div v-if="settings.length" class="settings" data-testid="viewer-settings" :aria-label="t('viewer.shooting')" role="group">
+            <span v-for="(part, i) in settings" :key="i">{{ part }}</span>
+          </div>
+          <div class="dock">
+            <v-btn
+              v-if="shown.hasMotion && !video"
+              variant="text"
+              class="pill"
+              data-testid="viewer-motion-button"
+              :prepend-icon="motionPlaying ? 'fa-stop' : 'fa-regular-circle-dot'"
+              :text="motionPlaying ? t('viewer.stopMotion') : t('viewer.playMotion')"
+              @click="toggleMotion"
+            />
+            <div v-if="versions.length" class="versions" role="group" :aria-label="t('viewer.versions')">
+              <button
+                v-for="version in versions"
+                :key="version.key"
+                type="button"
+                :data-testid="`viewer-${version.key}-button`"
+                :aria-pressed="selectedVersion === version.value"
+                @click="selectedVersion = version.value"
+              >
+                {{ version.text }}
+              </button>
             </div>
-            <div v-else class="unplayable" data-testid="video-unplayable">
-              <div>{{ t('viewer.videoUnsupported') }}</div>
-              <div v-if="copyComing" class="details" data-testid="video-copy-coming">
-                <v-progress-circular indeterminate size="16" width="2" class="mr-2" />{{ t('viewer.videoCopyComing') }}
-              </div>
-              <div v-else class="details">{{ t('viewer.videoUnsupportedText') }}</div>
-              <v-btn :href="downloads[0].href" prepend-icon="fa-download" variant="flat" class="mt-3" :text="downloads[0].text" />
-            </div>
-          </template>
+          </div>
         </div>
-        <div v-else class="slide">
-          <video
-            v-if="motionPlaying"
-            :key="`motion-${shown.id}`"
-            :src="motionSource"
-            :style="fit ? { width: `${fit.width}px`, height: `${fit.height}px` } : undefined"
-            class="image motion"
-            ref="motionElement"
-            data-testid="viewer-motion"
-            playsinline
-            @ended="motionPlaying = false"
-            @error="onMotionFailed"
-            @loadedmetadata="onMotionMetadata"
-          />
-          <img
-            ref="image"
-            :key="shown.id"
-            :src="source"
-            :alt="shown.name"
-            :data-source="originalShown ? 'original' : 'preview'"
-            :style="fit ? { width: `${fit.width}px`, height: `${fit.height}px`, transform } : undefined"
-            :class="{ animated }"
-            class="image"
-            data-testid="viewer-image"
-            draggable="false"
-            @load="onImageLoad"
-          />
-        </div>
-        <div v-if="next" :key="next.id" class="slide neighbour" :style="{ left: `calc(100% + ${SLIDE_GAP}px)` }">
-          <img :src="previewUrl(next.id, 'viewer', next.previewVersion)" alt="" class="image" draggable="false" />
-        </div>
+
+        <v-btn v-if="previous" class="nav left round" icon="fa-angle-left" variant="text" :aria-label="t('viewer.previous')" @click="emit('navigate', previous)" />
+        <v-btn v-if="next" class="nav right round" icon="fa-angle-right" variant="text" :aria-label="t('viewer.next')" @click="emit('navigate', next)" />
       </div>
-    </div>
 
-    <div class="bar">
-      <div class="info">
-        <div class="name">{{ shown.name }}</div>
-        <div class="details">{{ details }}</div>
-        <div v-if="description" class="description" data-testid="viewer-description">{{ description }}</div>
-      </div>
-      <v-btn
-        v-if="shown.hasMotion && !video"
-        :icon="motionPlaying ? 'fa-stop' : 'fa-regular-circle-dot'"
-        variant="text"
-        data-testid="viewer-motion-button"
-        :aria-label="motionPlaying ? t('viewer.stopMotion') : t('viewer.playMotion')"
-        :title="motionPlaying ? t('viewer.stopMotion') : t('viewer.playMotion')"
-        @click="toggleMotion"
+      <ViewerInfo
+        v-if="infoOpen"
+        :class="wide ? 'beside' : 'sheet'"
+        :photo="shown"
+        :description="description"
+        :can-edit-description="canEditDescription"
+        :can-tag="canTag"
+        :tags="tags"
+        :place="location"
+        :hidden="hidden"
+        :owner="owner"
+        :folder="libraryFile?.path ?? null"
+        @close="setInfoOpen(false)"
+        @edit-description="editDescription"
+        @edit-tags="emit('tags', photo)"
       />
-      <v-btn
-        v-if="favorite !== null"
-        :icon="favorite ? 'fa-star' : 'fa-regular-star'"
-        variant="text"
-        data-testid="viewer-favorite-button"
-        :aria-pressed="favorite"
-        :aria-label="favorite ? t('viewer.removeFavorite') : t('viewer.addFavorite')"
-        :title="favorite ? t('viewer.removeFavorite') : t('viewer.addFavorite')"
-        @click="toggleFavorite"
-      />
-      <v-menu v-if="xs && secondaryActions.length" v-model="moreOpen">
-        <template #activator="{ props: menu }">
-          <v-btn v-bind="menu" icon="fa-ellipsis-vertical" variant="text" data-testid="viewer-more" :aria-label="t('viewer.moreActions')" />
-        </template>
-        <v-list density="compact">
-          <v-list-item
-            v-for="action in secondaryActions"
-            :key="action.key"
-            :title="action.text"
-            :prepend-icon="action.icon"
-            :active="action.active"
-            :data-testid="`viewer-${action.key}-button`"
-            @click="action.click"
-          />
-        </v-list>
-      </v-menu>
-      <template v-else>
-        <v-btn
-          v-for="action in secondaryActions"
-          :key="action.key"
-          :icon="action.icon"
-          variant="text"
-          :active="action.active"
-          :aria-pressed="action.active"
-          :data-testid="`viewer-${action.key}-button`"
-          :aria-label="action.text"
-          :title="action.text"
-          @click="action.click"
-        />
-      </template>
-      <v-btn v-if="canManage" icon="fa-trash-can" variant="text" :aria-label="t('browser.moveToTrash')" @click="emit('trash', photo)" />
-      <v-btn
-        v-if="libraryFile?.missing"
-        icon="fa-download"
-        variant="text"
-        disabled
-        :aria-label="t('viewer.fileMissing')"
-        :title="t('viewer.fileMissing')"
-        data-testid="viewer-download-missing"
-      />
-      <v-menu v-else-if="downloads.length > 1" v-model="downloadOpen">
-        <template #activator="{ props: menu }">
-          <v-btn v-bind="menu" icon="fa-download" variant="text" data-testid="viewer-download" :aria-label="t('viewer.download')" :title="t('viewer.download')" />
-        </template>
-        <v-list density="compact">
-          <v-list-item
-            v-for="item in downloads"
-            :key="item.key"
-            :href="item.href"
-            :title="item.text"
-            :data-testid="`viewer-download-${item.key}`"
-          />
-        </v-list>
-      </v-menu>
-      <v-btn
-        v-else
-        :href="downloads[0].href"
-        icon="fa-download"
-        variant="text"
-        data-testid="viewer-download"
-        :aria-label="downloads[0].text"
-        :title="downloads[0].text"
-      />
-      <v-btn
-        v-if="canFullscreen"
-        :icon="fullscreen ? 'fa-compress' : 'fa-expand'"
-        variant="text"
-        data-testid="viewer-fullscreen"
-        :aria-label="fullscreen ? t('viewer.exitFullscreen') : t('viewer.fullscreen')"
-        :title="fullscreen ? t('viewer.exitFullscreen') : t('viewer.fullscreen')"
-        @click="toggleFullscreen"
-      />
-      <v-btn icon="fa-xmark" variant="text" :aria-label="t('common.close')" @click="emit('close')" />
     </div>
-
-    <div v-if="camera || location" ref="bottomBar" class="bar bottom">
-      <div class="details" data-testid="camera">
-        {{ camera }}<template v-if="camera && location"> · </template>
-        <router-link v-if="location" :to="location.to" class="location" :title="t('viewer.showOnMap')">{{
-          location.text
-        }}</router-link>
-      </div>
-    </div>
-
-    <div v-if="libraryFile?.missing" class="notice" role="status" data-testid="file-missing">{{ t('viewer.fileMissing') }}</div>
-    <div v-else-if="motionFailed" class="notice" role="status">
-      {{ t(copyComing ? 'viewer.motionCopyComing' : 'viewer.motionUnsupported') }}
-    </div>
-
-    <v-btn
-      v-if="previous"
-      class="nav left"
-      icon="fa-angle-left"
-      variant="text"
-      size="x-large"
-      :aria-label="t('viewer.previous')"
-      @click="emit('navigate', previous)"
-    />
-    <v-btn
-      v-if="next"
-      class="nav right"
-      icon="fa-angle-right"
-      variant="text"
-      size="x-large"
-      :aria-label="t('viewer.next')"
-      @click="emit('navigate', next)"
-    />
-    <AppDialog
-      v-model="descriptionOpen"
-      :title="t('viewer.editDescription')"
-      :action="t('common.save')"
-      :error="descriptionError"
-      :loading="descriptionSaving"
-      :disabled="descriptionDraft.trim().length > MAX_DESCRIPTION"
-      :form="false"
-      :max-width="560"
-      @submit="saveDescription"
-    >
-      <AppFormGroup v-slot="field" :label="t('viewer.description')">
-        <v-textarea
-          v-bind="field"
-          v-model="descriptionDraft"
-          data-testid="description-field"
-          rows="4"
-          auto-grow
-          autofocus
-          :counter="MAX_DESCRIPTION"
-        />
-      </AppFormGroup>
-    </AppDialog>
-  </div>
+  </v-theme-provider>
+  <!-- Outside the dark theme of the viewer, as the other dialogs over it are. -->
+  <AppDialog
+    v-model="descriptionOpen"
+    :title="t('viewer.editDescription')"
+    :action="t('common.save')"
+    :error="descriptionError"
+    :loading="descriptionSaving"
+    :disabled="descriptionDraft.trim().length > MAX_DESCRIPTION"
+    :form="false"
+    :max-width="560"
+    @submit="saveDescription"
+  >
+    <AppFormGroup v-slot="field" :label="t('viewer.description')">
+      <v-textarea
+        v-bind="field"
+        v-model="descriptionDraft"
+        data-testid="description-field"
+        rows="4"
+        auto-grow
+        autofocus
+        :counter="MAX_DESCRIPTION"
+      />
+    </AppFormGroup>
+  </AppDialog>
 </template>
 
 <style scoped>
@@ -1288,15 +1394,25 @@ onBeforeUnmount(() => {
   inset: 0;
   z-index: 1200;
   display: flex;
-  align-items: center;
-  justify-content: center;
   background: #000;
   color: #fff;
 }
 
+/* The photo fills it, under the controls: a row of them on top and one at the
+   bottom. A phone has one more row, for the main actions, under the photo. */
+.main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+}
+
 .stage {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  grid-area: 1 / 1 / -1 / -1;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1351,17 +1467,6 @@ onBeforeUnmount(() => {
   text-align: center;
 }
 
-.notice {
-  position: absolute;
-  bottom: 72px;
-  left: 50%;
-  max-width: calc(100% - 32px);
-  padding: 8px 16px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.75);
-  transform: translateX(-50%);
-}
-
 .image.animated {
   transition: transform 0.25s ease-out;
 }
@@ -1387,68 +1492,199 @@ onBeforeUnmount(() => {
   user-select: none;
 }
 
-.bar {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
+.shade {
+  position: relative;
+  grid-area: 1 / 1 / 2 / -1;
+  height: 96px;
+  background: linear-gradient(rgba(0, 0, 0, 0.7), transparent);
+  pointer-events: none;
+}
+
+.lead,
+.side,
+.actions,
+.more {
+  position: relative;
   display: flex;
   align-items: center;
-  padding: 8px 8px 24px 16px;
-  background: linear-gradient(rgba(0, 0, 0, 0.7), transparent);
+  align-self: start;
+  gap: 8px;
+  padding-top: 16px;
 }
 
-.bar.bottom {
-  top: auto;
-  bottom: 0;
-  display: block;
-  padding: 24px 16px 12px;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
-}
-
-.info {
-  flex: 1;
+.lead {
+  grid-area: 1 / 1;
   min-width: 0;
+  gap: 14px;
+  padding-left: 16px;
 }
 
-/* A long description scrolls within a few lines, so the photo keeps the screen. */
-.description {
-  max-height: 4.5em;
-  overflow-y: auto;
-  margin-top: 4px;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
+.side {
+  grid-area: 1 / 2;
 }
 
-/* On a narrow screen the buttons take a row of their own above the name and
-   the date, so that neither squeezes the other. */
-@media (max-width: 599.98px) {
-  .bar {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    padding-left: 8px;
-  }
-
-  .info {
-    flex-basis: 100%;
-    order: 1;
-    padding: 0 8px;
-  }
+.actions {
+  grid-area: 1 / 3;
+  padding-left: 8px;
 }
 
-.name {
+.more {
+  grid-area: 1 / 4;
+  padding: 16px 16px 0 8px;
+}
+
+.separator {
+  opacity: 0.2;
+}
+
+.titles {
+  min-width: 0;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+
+.date,
+.subtitle {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.details {
-  font-size: 0.8rem;
-  opacity: 0.75;
+.date {
+  font-family: var(--pf-t--global--font--family--heading);
+  font-size: 1.125rem;
+  font-weight: 600;
 }
 
-.location {
+.subtitle {
+  font-size: 0.8125rem;
+  opacity: 0.8;
+}
+
+/* Controls over the photo stay readable on any of its colors. */
+.round,
+.pill,
+.settings,
+.versions {
+  background: rgba(30, 30, 30, 0.72);
+  backdrop-filter: blur(16px);
+}
+
+.round.v-btn {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.round.on {
+  background: #e879f9;
+  color: #1f1f1f;
+}
+
+/* The heart keeps its look while the photo's mark is still unknown. */
+.heart.v-btn--disabled {
+  opacity: 1;
+}
+
+.heart.v-btn--disabled :deep(.v-btn__overlay) {
+  opacity: 0;
+}
+
+.marked {
+  color: #e879f9;
+}
+
+.divider {
+  width: 1px;
+  height: 24px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* What lies over the bottom of the photo leaves it the gestures between the
+   controls. */
+.foot {
+  position: relative;
+  grid-area: 3 / 1 / 4 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 0 16px 16px;
+  pointer-events: none;
+}
+
+.foot > * {
+  pointer-events: auto;
+}
+
+.foot > .notice {
+  flex-basis: 100%;
+  width: fit-content;
+  text-align: center;
+}
+
+.notice {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.75);
+}
+
+.settings {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 14px;
+  padding: 5px 14px;
+  border-radius: 16px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.foot > .dock {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-left: auto;
+  pointer-events: none;
+}
+
+.dock > * {
+  pointer-events: auto;
+}
+
+.versions {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+}
+
+.versions button {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
   color: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+.versions button[aria-pressed='true'] {
+  background: #e879f9;
+  color: #1f1f1f;
+  font-weight: 600;
+}
+
+.versions button:focus-visible {
+  outline: 2px solid #e879f9;
+  outline-offset: 2px;
+}
+
+.pill {
+  height: 40px;
 }
 
 .nav {
@@ -1458,10 +1694,84 @@ onBeforeUnmount(() => {
 }
 
 .left {
-  left: 8px;
+  left: 16px;
 }
 
 .right {
-  right: 8px;
+  right: 16px;
+}
+
+.beside {
+  flex: none;
+  width: 360px;
+  border-left: 1px solid #383838;
+}
+
+.sheet {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  max-height: 75%;
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.6);
+}
+
+/* A phone: the photo ends above the bar of actions. */
+.phone .stage {
+  grid-row: 1 / 4;
+}
+
+.phone .lead {
+  grid-column: 1 / 3;
+  gap: 8px;
+  padding-left: 12px;
+}
+
+.phone .side {
+  grid-column: 3;
+}
+
+.phone .more {
+  padding-right: 12px;
+}
+
+.phone .foot {
+  padding: 0 12px 8px;
+}
+
+.phone .foot > .dock {
+  justify-content: center;
+  width: 100%;
+}
+
+.phone .actions {
+  grid-area: 4 / 1 / 5 / -1;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 8px;
+  border-top: 1px solid #333;
+  background: #141414;
+}
+
+.actions .tab {
+  height: auto;
+  min-height: 56px;
+  min-width: 0;
+  padding: 6px 2px;
+}
+
+.tab :deep(.v-btn__content) {
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.75rem;
+  white-space: normal;
+}
+
+/* The trash goes last, after the details. */
+.actions .trash {
+  order: 1;
 }
 </style>

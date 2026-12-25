@@ -4,6 +4,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- A new photo viewer. Back and the date are top left; the heart, share, download, trash, the details and a "⋮" menu (rotate, similar, album cover, archive, full screen) top right, and on a phone the main actions are a labelled bar under the photo. The description, date, place, camera, tags and file are in a panel beside the photo, which each browser remembers. The shooting settings are one line at the bottom left; versions of a photo are a switch.
+- Favorites are marked with a heart instead of a star, as in the phone apps. In the viewer it no longer blinks when you step through photos.
 - Selecting photos no longer shifts them: the selection bar takes the place and the height of the filter row or the page title. When its buttons do not fit, they are now in a menu at any screen width, not only on a phone.
 - Fixed: after the database was emptied or restored from an earlier dump, as on a resetting demo, a browser could show the previews of earlier photos in place of new ones.
 - Reloading a page no longer shows its content sliding out from under the navigation.

@@ -83,6 +83,11 @@ async function typeDate(label, day) {
 
 // All filters of the timeline but the file name are in a panel.
 const openFilters = () => page.getByRole('button', { name: /^Filters/ }).click()
+// The rarer actions of the viewer are items of its "⋮" menu.
+const viewerMenu = async (key) => {
+  await page.getByTestId('viewer-more').click()
+  await page.getByTestId(key).click()
+}
 const closeFilters = () => closeWithEscape(page.locator('.filter-menu'))
 
 async function select(n) {
@@ -299,7 +304,7 @@ const steps = {
   'the viewer goes full screen and leaves it when closed': async () => {
     const full = (expected) => page.waitForFunction((value) => (document.fullscreenElement !== null) === value, expected)
     await page.getByTestId('tile-open').first().click()
-    await page.getByTestId('viewer-fullscreen').click()
+    await viewerMenu('viewer-fullscreen')
     await full(true)
     // Escape leaves full screen first and keeps the viewer open.
     await page.keyboard.press('Escape')
@@ -307,7 +312,7 @@ const steps = {
     await page.getByTestId('viewer').waitFor()
     await page.keyboard.press('f')
     await full(true)
-    await page.getByTestId('viewer').getByRole('button', { name: 'Close' }).click()
+    await page.getByTestId('viewer').getByRole('button', { name: 'Close', exact: true }).click()
     await page.getByTestId('viewer').waitFor({ state: 'detached' })
     await full(false)
   },
@@ -320,7 +325,7 @@ const steps = {
     await page.goto(BASE)
     await page.getByTestId('tile-open').first().click()
     await page.getByTestId('viewer').waitFor()
-    await button('Similar photos').click()
+    await viewerMenu('viewer-similar-button')
     await page.waitForURL(/\/search\?similar=\d+$/)
     await page.getByText('No similar photos yet').waitFor()
   },
@@ -523,7 +528,7 @@ const steps = {
     const addedTile = page.getByTestId('tile').filter({ has: page.getByTestId('tile-shared') })
     await addedTile.getByTestId('tile-open').click()
     await page.getByTestId('viewer').waitFor()
-    await expectRequest('/cover', () => button('Set as cover').click())
+    await expectRequest('/cover', () => viewerMenu('viewer-cover-button'))
     await closeWithEscape(page.getByTestId('viewer'))
 
     // Only the contributor's own photo can be selected, and it leaves the album.
@@ -866,7 +871,9 @@ const steps = {
       await settled()
 
       before = await box()
-      const pinch = { x: 120, y: 370 }
+      // Through the photo's middle line: the photo, still lower than the screen,
+      // keeps its middle in place vertically.
+      const pinch = { x: 120, y: before.y + before.height / 2 }
       await image.evaluate((image, { x, y }) => {
         const at = (type, id, dx) =>
           image.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: id, pointerType: 'touch', clientX: x + dx, clientY: y }))
@@ -931,8 +938,15 @@ const steps = {
     for (let i = 0; i < (await copies.count()) && !own; i++) {
       await copies.nth(i).click()
       await page.getByTestId('viewer-image').waitFor()
+      // The menu has the turns for the owner alone, once the photo's own answer has come.
+      await page.getByTestId('viewer-more').click()
+      const menu = page.locator('.v-overlay--active .v-list')
+      await menu.waitFor()
       own = (await page.getByTestId('viewer-rotate-right-button').count()) > 0
+      // The menu stays open for the first turn: one opened again while it
+      // still closes is closed by the same click.
       if (!own) {
+        await closeWithEscape(menu)
         await page.keyboard.press('Escape')
       }
     }
@@ -947,7 +961,7 @@ const steps = {
     await shape('landscape')
     await expectRequest('/rotate', () => page.getByTestId('viewer-rotate-right-button').click())
     await shape('portrait')
-    await expectRequest('/rotate', () => page.getByTestId('viewer-rotate-left-button').click())
+    await expectRequest('/rotate', () => viewerMenu('viewer-rotate-left-button'))
     await shape('landscape')
     await page.keyboard.press('Escape')
   },

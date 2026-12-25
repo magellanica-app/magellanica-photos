@@ -19,7 +19,7 @@ onMounted(() => void photos.open({ withShared: true, favorites: true }))
       <AppPageHeader :title="t('nav.favorites')" :description="t('favorites.description')" />
     </template>
     <template #empty>
-      <EmptyState icon="fa-star" :title="t('favorites.empty')" :text="t('favorites.emptyText')" />
+      <EmptyState icon="fa-heart" :title="t('favorites.empty')" :text="t('favorites.emptyText')" />
     </template>
   </PhotoBrowser>
 </template>

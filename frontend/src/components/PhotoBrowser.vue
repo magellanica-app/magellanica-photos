@@ -315,11 +315,11 @@ const selectionActions = computed<SelectionAction[]>(() => {
       )
       // On the Favorites page every photo is one already.
       if (!photos.query.favorites) {
-        list.push({ key: 'favorite', icon: 'fa-star', text: t('browser.addToFavorites'), click: () => favoriteSelected(true), spins: true })
+        list.push({ key: 'favorite', icon: 'fa-heart', text: t('browser.addToFavorites'), click: () => favoriteSelected(true), spins: true })
       }
       list.push({
         key: 'unfavorite',
-        icon: 'fa-regular-star',
+        icon: 'fa-regular-heart',
         text: t('browser.removeFromFavorites'),
         click: () => favoriteSelected(false),
         spins: true,

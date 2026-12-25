@@ -35,7 +35,7 @@ Improvements after stages 0 to 6 of the [roadmap](roadmap.md). Numbers are stabl
 | 29 | [Device tokens and QR pairing for API clients](#29-device-tokens-and-qr-pairing-for-api-clients) | Built; checked with the API, a simulator client and the web dialog in Chrome | A check with a real phone; resumable uploads are 36 |
 | 30 | [Shared content without a page of its own](#30-shared-content-without-a-page-of-its-own) | Done; checked in backend tests, the browser test, on the development stack and by hand | |
 | 31 | [Faces only in chosen albums](#31-faces-only-in-chosen-albums) | Done; checked in backend tests, with a script on the development stack and by hand | |
-| 32 | [The viewer's star does not blink](#32-the-viewers-star-does-not-blink) | Planned | Everything |
+| 32 | [The viewer's star does not blink](#32-the-viewers-star-does-not-blink) | Built | Everything |
 | 33 | [Albums others can add to](#33-albums-others-can-add-to) | Built; checked in backend tests, the browser test and on the development stack | A check by hand, with a phone over WebDAV |
 | 34 | [Videos without metadata, and a choice of download](#34-videos-without-metadata-and-a-choice-of-download) | Done; checked in backend tests, the browser test and by hand | |
 | 35 | [Find by file name, and sort by date added](#35-find-by-file-name-and-sort-by-date-added) | Done | |
@@ -925,7 +925,7 @@ Storage is `users.faces_in_albums_only` and `albums.find_faces` (migration 00052
 
 ## 32. The viewer's star does not blink
 
-**Status:** planned, proposed on 2026-12-02.
+**Status:** built on 2026-12-25 with the new viewer, where the mark is a heart: it is drawn at once as an outline and takes clicks only once the answer has come.
 
 Swiping to another photo in the viewer makes the favorite star blink: whether the photo is a favorite comes only with `GET /photos/{id}`, and the button is hidden until it does (`favorite` in `PhotoViewer.vue`).
 

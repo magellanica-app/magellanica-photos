@@ -15,6 +15,8 @@ export type GlassColor = 'fuchsia' | 'orchid' | 'raspberry' | 'twilight' | 'rose
 export type TimelineView = 'grid' | 'list'
 
 const timelineViews: TimelineView[] = ['grid', 'list']
+// Whether the viewer shows the panel with the details beside a photo.
+const viewerPanels: ('open' | 'closed')[] = ['open', 'closed']
 const schemes: Scheme[] = ['system', 'light', 'dark']
 const contrasts: Contrast[] = ['system', 'default', 'high', 'glass']
 export const glassColors: GlassColor[] = ['fuchsia', 'orchid', 'raspberry', 'twilight', 'rose', 'plum']
@@ -73,6 +75,7 @@ export const useAppearanceStore = defineStore('appearance', () => {
   const contrast = ref(stored('contrast', contrasts))
   const glassColor = ref(stored('glassColor', glassColors))
   const timelineView = ref(stored('timelineView', timelineViews))
+  const viewerInfo = ref(stored('viewerInfo', viewerPanels))
   const systemDark = ref(prefersDark.matches)
   const systemMore = ref(prefersMoreContrast.matches)
 
@@ -80,6 +83,7 @@ export const useAppearanceStore = defineStore('appearance', () => {
   prefersMoreContrast.addEventListener('change', (event) => (systemMore.value = event.matches))
 
   watch(timelineView, (value) => localStorage.setItem('timelineView', value))
+  watch(viewerInfo, (value) => localStorage.setItem('viewerInfo', value))
   watch(variant, (value) => localStorage.setItem('themeVariant', value))
   watch(scheme, (value) => localStorage.setItem('scheme', value))
   watch(contrast, (value) => localStorage.setItem('contrast', value))
@@ -92,5 +96,5 @@ export const useAppearanceStore = defineStore('appearance', () => {
 
   const theme = computed(() => themeName(variant.value, scheme.value, contrast.value, systemDark.value, systemMore.value))
 
-  return { variant, scheme, contrast, glassColor, timelineView, theme }
+  return { variant, scheme, contrast, glassColor, timelineView, viewerInfo, theme }
 })

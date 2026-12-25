@@ -63,7 +63,7 @@ const navItems = computed(() => [
   { to: '/albums', icon: 'fa-book-open', title: t('nav.albums') },
   { to: '/memories', icon: 'fa-clock-rotate-left', title: t('nav.memories') },
   { to: '/map', icon: 'fa-map-location-dot', title: t('nav.map') },
-  { to: '/favorites', icon: 'fa-star', title: t('nav.favorites') },
+  { to: '/favorites', icon: 'fa-heart', title: t('nav.favorites') },
   { to: '/tags', icon: 'fa-tags', title: t('nav.tags') },
   { to: '/people', icon: 'fa-users', title: t('people.title') },
   { to: '/similar', icon: 'fa-clone', title: t('nav.similar') },
