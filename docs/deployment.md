@@ -1,6 +1,6 @@
 # Deployment
 
-The application runs on the NAS as three containers: the application, PostgreSQL and Caddy. All commands below run from the repository root.
+The application runs on the NAS as containers: the application, its [media service](#media-service), PostgreSQL and the nightly backup. All commands below run from the repository root.
 
 ## First start
 
@@ -14,7 +14,8 @@ Edit `deploy/.env`:
 |---|---|---|
 | `POSTGRES_PASSWORD` | required | Password of the database superuser, which the backups use. Use only URL-safe characters |
 | `APP_DB_PASSWORD` | required | Password of the role the application uses, another one than above. Use only URL-safe characters. See [Database role](#database-role) |
-| `SITE_ADDRESS` | `localhost` | Host name or IP address of the NAS |
+| `TLS_DIR` | `./data/tls` | Folder for the HTTPS certificate the application makes, with its private key. Keep it |
+| `TLS_CERT_FILE`, `TLS_KEY_FILE` | empty | [A certificate of your own](#a-certificate-of-your-own), as paths in the container |
 | `POSTGRES_DIR` | `./data/postgres` | Database files. Use an SSD if the NAS has one |
 | `CACHE_DIR` | `./data/cache` | Previews. Use an SSD if the NAS has one |
 | `LIBRARY_DIR` | `./data/library` | Original photos |
@@ -39,7 +40,6 @@ Edit `deploy/.env`:
 | `DISK_RESERVE` | empty | The least free space kept on every volume, such as `5G`, whatever is set in the application. See [Disk space](#disk-space) |
 | `RESUMABLE_UPLOADS` | on | `false` turns off [uploads in pieces](#uploads-in-pieces) |
 | `CLIENT_IP_HEADER` | empty | Header in which a trusted proxy gives the client's address. See [Wrong passwords](#wrong-passwords) |
-| `HTTP_PORT` | `80` | HTTP port on the host |
 | `HTTPS_PORT` | `443` | HTTPS port on the host |
 
 Relative paths are relative to the `deploy` folder.
@@ -47,8 +47,8 @@ Relative paths are relative to the `deploy` folder.
 The application runs as UID 1000, and Docker creates missing folders as root, so create them first and hand them over:
 
 ```sh
-mkdir -p /path/to/library /path/to/cache /path/to/import /path/to/folders
-sudo chown 1000:1000 /path/to/library /path/to/cache
+mkdir -p /path/to/library /path/to/cache /path/to/import /path/to/folders /path/to/tls
+sudo chown 1000:1000 /path/to/library /path/to/cache /path/to/tls
 sudo chmod -R a+rX /path/to/import /path/to/folders
 ```
 
@@ -63,34 +63,11 @@ docker compose -f deploy/compose.yaml exec app magellanica-photos create-admin a
 
 The last command waits for a password. Type it and press Enter. The password is visible while you type.
 
-Without a public domain, Caddy issues a certificate from its local CA, and browsers show a warning until that CA is trusted. [Trusting the certificate](#trusting-the-certificate) removes the warning. To use a public certificate for a real domain, remove the `tls internal` line from `deploy/Caddyfile`.
-
-### Trusting the certificate
-
-The warning appears because the certificate is signed by a CA that Caddy created on the NAS, and your devices do not know it. The traffic is encrypted either way; trusting the CA once on each device makes the warning go away for good, and lets sync apps that refuse self-signed certificates connect.
-
-Copy the CA's certificate out of the Caddy container. Run this next to the `docker-compose.yml` of [a release image](#running-from-an-image), or add `-f deploy/compose.yaml` when running from the source:
-
-```sh
-docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt ./magellanica-photos-ca.crt
-```
-
-The file is public and holds no secret, so it is fine to send it by e-mail or a messenger. Never share the `root.key` next to it. Then install it on each device:
-
-- **macOS:** `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain magellanica-photos-ca.crt`, or open the file in Keychain Access, then open the certificate and set **Trust** to **Always Trust**. Restart the browser.
-- **Windows:** in an administrator terminal, `certutil -addstore -f Root magellanica-photos-ca.crt`, or open the file and choose **Install Certificate**, **Local Machine**, then **Trusted Root Certification Authorities**.
-- **Linux:** on Debian and Ubuntu, copy the file to `/usr/local/share/ca-certificates/magellanica-photos-ca.crt` and run `sudo update-ca-certificates`. Chrome and Firefox keep their own list: import the file under **Settings**, **Certificates**, **Authorities**.
-- **Firefox on any system** may ignore the system store. Import the file under **Settings**, **Privacy & Security**, **Certificates**, **View Certificates**, **Authorities**, and tick "Trust this CA to identify websites".
-- **iPhone and iPad:** send the file to the device and open it, allow the profile in **Settings**, **Profile Downloaded**, and install it. Then turn on full trust in **Settings**, **General**, **About**, **Certificate Trust Settings**. Without that last step Safari still warns.
-- **Android:** **Settings**, **Security**, **Encryption & credentials**, **Install a certificate**, **CA certificate**, and choose the file. The menu differs between makers. Chrome then trusts it, but many apps ignore CAs added by the user, so FolderSync still needs "Allow self-signed certificate", as described under [WebDAV](#uploading-from-a-phone-over-webdav).
-
-The CA lives in Caddy's data folder, which `CADDY_DIR` sets when running from an image. Keep that folder, or Caddy creates a new CA and every device has to trust it again. A new address in `SITE_ADDRESS` needs nothing on the devices: the same CA signs its certificate.
-
-To skip the manual step altogether, use a real domain name. Point a name such as `photos.example.com` at the NAS in your router's DNS, and have Caddy get a public certificate with the DNS challenge, which needs no open ports but a Caddy build with the plugin for your DNS provider. Then remove `tls internal` from the Caddyfile.
+Open `https://<address of the NAS>/`. The application makes a self-signed certificate on its first start, so browsers warn once. [HTTPS from the application](#https-from-the-application) tells how to use a certificate of your own.
 
 ## HTTPS from the application
 
-The application can serve HTTPS itself, next to HTTP, so that a paired phone needs no proxy. It is off until `HTTPS_ADDR` is set.
+The application can serve HTTPS itself, next to HTTP, so no proxy is needed. The Compose files and the TrueNAS YAML turn it on; elsewhere it is off until `HTTPS_ADDR` is set.
 
 | Variable | Meaning |
 |---|---|
@@ -101,6 +78,30 @@ The application can serve HTTPS itself, next to HTTP, so that a paired phone nee
 Keep `TLS_DIR` as you keep the data: a new certificate has a new fingerprint, and every phone that trusted the old one asks again. Changed certificate files are loaded without a restart. `CLIENT_IP_HEADER` is ignored on this listener, which clients reach directly.
 
 To pair a phone, open the web interface over this address. The QR code then carries the certificate's fingerprint, for apps that read it. Behind a proxy it carries none; point a proxy at the HTTP listener (`HTTP_ADDR`), not at this one, or the code would name a certificate the phone never sees. Browsers warn about a self-signed certificate.
+
+### A certificate of your own
+
+A certificate that your devices trust removes the browsers' warning: one from your NAS, one for a domain of yours, or one from a local CA such as [mkcert](https://github.com/FiloSottile/mkcert). Put the certificate and its key, both in PEM and readable by UID 1000 (568 on TrueNAS), in the `TLS_DIR` folder, and name them as the container sees them:
+
+```sh
+TLS_CERT_FILE=/data/tls/photos.crt
+TLS_KEY_FILE=/data/tls/photos.key
+```
+
+### Behind a reverse proxy
+
+A proxy such as Caddy, nginx or a tunnel is useful for a public domain. Point it at `http://127.0.0.1:10303`, which the Compose files publish for this machine alone.
+
+### Moving from Caddy
+
+Up to 0.7.0 the Compose files ran Caddy for HTTPS. To change over:
+
+1. Create the `TLS_DIR` folder and hand it to UID 1000, as in [First start](#first-start). Without that the application does not start.
+2. Take the new Compose file. Remove `SITE_ADDRESS`, `HTTP_PORT` and `CADDY_DIR` from `.env`; `HTTPS_PORT` keeps its meaning.
+3. Run `docker compose up -d --remove-orphans`, with `-f deploy/compose.yaml` when running from the source. The old Caddy container holds the port until it is removed, so if the application cannot take the port, run the command again.
+4. Accept the new certificate in the browsers, and in sync apps that use WebDAV. Pair phones again if they ask.
+
+To keep Caddy, for example with a public domain, run it on its own and point it at `127.0.0.1:10303`. Plain HTTP on port 80, which `deploy/compose.yaml` redirected to HTTPS, is no longer served.
 
 **A phone that is lost or no longer used.** Under Profile → Phones the owner sees each paired phone with its name, platform and last use, and disconnects it there; it stops working at once. Until then a lost phone can read its owner's photos, add more, tag them, rearrange the owner's albums and move photos to the trash, from which they can be restored. A phone that stays away from the server for 90 days stops working by itself; it stays in the list, marked as expired, until it is disconnected, and the app asks to connect it again. A phone that backs up never meets this. Removing the server in the app disconnects the phone too, if the server can be reached then.
 
@@ -202,7 +203,7 @@ On Linux, the application reads the folder as the user it runs as, UID 1000 or `
 
 Sync apps such as PhotoSync and FolderSync can upload photos to `https://<address>/webdav/`, or `https://<address>:10304/webdav/` when [running from an image](#running-from-an-image).
 
-FolderSync needs HTTPS: given an `http://` address, it still tries TLS and reports "unable to parse TLS packet header". With the certificate from Caddy's local CA, turn on "Allow self-signed certificate" in the account settings.
+FolderSync needs HTTPS: given an `http://` address, it still tries TLS and reports "unable to parse TLS packet header". With a self-signed certificate, turn on "Allow self-signed certificate" in the account settings.
 
 1. In the web interface, open **Profile**. Under **Upload from a phone**, choose **New app password** and name the device.
 2. In the app, add a WebDAV server with the address, your login and the app password. The account password does not work there.
@@ -231,7 +232,7 @@ Upload NEF, NRW, CR2, CR3, ARW, DNG (including Apple ProRAW), RAF, ORF, RW2, PEF
 
 For the viewer, the server uses the camera's largest embedded JPEG if it reaches the configured viewer size. Otherwise the server uses LibRaw 0.22.3. Mosaic sensors above 120 MP and up to 240 MP use half-size processing, and no sensor above `MAX_MEGAPIXELS` is decoded. Larger files and files with unsupported formats or missing camera colour data can still show an embedded JPEG. If neither source works, the photo reports a processing error. The download button saves the original.
 
-A full decode holds memory in proportion to the sensor: about 1.4 GB for 61 MP and 2.4 GB for 102 MP (measured on 2026-11-21). The [media service](#media-service) does the decoding, one file in a replica, each limited to 1.5 GB (`MEDIA_MEMORY_LIMIT`), so a decode that goes wrong cannot take the NAS's memory. A process that goes over the limit is stopped and the photo is tried again; a RAW file is then shown from the preview the camera put in it, however small. Where the application reads the files itself, only one full decode runs at a time, whatever `WORKERS` is, and the limit that counts is `MEMORY_LIMIT`: allow 4 GB for large sensors. To see whether a container went over its limit, run `docker inspect <container> --format '{{.State.OOMKilled}}'`; `docker stats` shows the current use and the limit. Its figure includes the cache of recently read files, which the kernel gives back when needed; the process's own memory is the `anon` line of `docker exec <container> grep -E '^(anon|file) ' /sys/fs/cgroup/memory.stat`. Memory freed after a decode often stays with the process, so the use seen after an import is not a leak. The image sets `MALLOC_ARENA_MAX=2`, which keeps glibc from holding freed memory in one arena per thread: on 2026-11-28 the process held 680 MiB after hashing the previews of a whole library without it, and 120 MiB with it while an upload of many photos was processed.
+A full decode holds memory in proportion to the sensor: about 1.4 GB for 61 MP and 2.4 GB for 102 MP. The [media service](#media-service) does the decoding, one file in a replica, each limited to 1.5 GB (`MEDIA_MEMORY_LIMIT`), so a decode that goes wrong cannot take the NAS's memory. A process that goes over the limit is stopped and the photo is tried again; a RAW file is then shown from the preview the camera put in it, however small. Where the application reads the files itself, only one full decode runs at a time, whatever `WORKERS` is, and the limit that counts is `MEMORY_LIMIT`: allow 4 GB for large sensors. To see whether a container went over its limit, run `docker inspect <container> --format '{{.State.OOMKilled}}'`; `docker stats` shows the current use and the limit. Its figure includes the cache of recently read files, which the kernel gives back when needed; the process's own memory is the `anon` line of `docker exec <container> grep -E '^(anon|file) ' /sys/fs/cgroup/memory.stat`. Memory freed after a decode often stays with the process, so the use seen after an import is not a leak. The image sets `MALLOC_ARENA_MAX=2`, which keeps glibc from holding freed memory in one arena per thread: the process held 680 MiB after hashing the previews of a whole library without it, and 120 MiB with it while an upload of many photos was processed.
 
 A RAW and JPEG from the same owner are paired if the base name, capture time including sub-seconds, and camera make and model match. The files can come from different directories or uploads. The JPEG stays in the library view. Its owner can switch to RAW in the viewer. Both files go into and out of the trash together.
 
@@ -466,7 +467,7 @@ The application needs `MEDIA_SOCKET`, `MEDIA_TOKEN`, and the library and the cac
 
 While no replica is connected, uploads are kept and wait, the log of the application says so, and the people page, turning a photo and downloading a video without its metadata answer that the service is busy.
 
-Starting a process for each file costs time. On 2026-12-04, on an Intel N150 with `WORKERS` at 3, 3551 JPEG in a library folder were processed in 44 minutes with four replicas of 1.5 GB and in 30 minutes by the application itself; 34 RAW files took 135 s and 140 s. No process went over its limit and no RAW file fell back to its preview for want of memory. The peak of each replica (`memory.peak`) reached its limit. That figure includes cache the kernel can take back, and how much of it was cache was not measured.
+Starting a process for each file costs time. On an Intel N150 with `WORKERS` at 3, 3551 JPEG in a library folder were processed in 44 minutes with four replicas of 1.5 GB and in 30 minutes by the application itself; 34 RAW files took 135 s and 140 s. No process went over its limit and no RAW file fell back to its preview for want of memory. The peak of each replica (`memory.peak`) reached its limit. That figure includes cache the kernel can take back, and how much of it was cache was not measured.
 
 With replicas of 1 GB (`MEDIA_MEMORY_LIMIT=1024M`) the same files were processed too, with no process over its limit: the JPEG in 48 minutes, with sampling of the memory running for part of it, and the RAW files in 139 s. Peaks reached 650 MiB after the JPEG and 899 MiB after the RAW files, which leaves little room for a larger sensor, so the default stays 1.5 GB. During the JPEG a processing replica held about 100 MiB of its own and up to 550 MiB of cache; one RAW file took 650 MiB of its own.
 
@@ -478,13 +479,13 @@ Without `MEDIA_SOCKET` the application reads the files itself, as before, and sa
 
 With the warm processes on, each replica keeps a warm ExifTool and a warm JPEG renderer, which forks a restricted process of its own for every file. The application asks them first: the warm ExifTool reads the metadata of every format, and the renderer makes the WebP previews of JPEG files. The ordinary process of a task does the rest, such as other formats and motion photos, and takes over whatever the warm processes did not answer. They are off by default.
 
-On 2026-12-05, on the N150 above with `WORKERS` at 3 and four replicas of 1.5 GB, 3551 JPEG were processed in 30 minutes and 34 RAW files in 123 s, with no process over its limit. The earlier runs were on another day, so small differences between them mean little. Peaks of the replicas reached 826 to 1081 MiB, cache included; replicas of 1 GB were not tried this way. While it waits, a replica takes about 85 MiB instead of 30 (arm64).
+On the N150 above with `WORKERS` at 3 and four replicas of 1.5 GB, 3551 JPEG were processed in 30 minutes and 34 RAW files in 123 s, with no process over its limit. Peaks of the replicas reached 826 to 1081 MiB, cache included; replicas of 1 GB were not tried this way. While it waits, a replica takes about 85 MiB instead of 30 (arm64).
 
 An administrator turns them on and off on the administration page, under "Media service" ("Accelerated processing"). It takes effect without a restart: an idle replica at once, a busy one after its file. Keep the limit of `pids` on `media` that [the YAML below](#running-on-truenas) and the compose files have. At `LOG_LEVEL=debug` the log of the application says `fall back from` for each file the warm processes left to the ordinary one.
 
 ### Small machines
 
-Each replica holds memory while it waits, about 30 MiB on 2026-12-05 (arm64) without [warm processes](#warm-processes), which are best left off here, and needs room for the largest file it reads. Where that is too much, first run fewer of them: `WORKERS=1` and `MEDIA_REPLICAS=2` keep the isolation and one replica for what somebody waits for, such as turning a photo. A single replica works too, with `WORKERS=1`: processing waits for it without failing, but turning a photo, say, answers that the service is busy if the file being processed takes more than a few seconds more. Either imports more slowly.
+Each replica holds memory while it waits, about 30 MiB (arm64) without [warm processes](#warm-processes), which are best left off here, and needs room for the largest file it reads. Where that is too much, first run fewer of them: `WORKERS=1` and `MEDIA_REPLICAS=2` keep the isolation and one replica for what somebody waits for, such as turning a photo. A single replica works too, with `WORKERS=1`: processing waits for it without failing, but turning a photo, say, answers that the service is busy if the file being processed takes more than a few seconds more. Either imports more slowly.
 
 The media service can also be turned off. **This removes the protection it gives.** A file made to exploit a fault in libvips, libheif, LibRaw, ExifTool or FFmpeg then runs with everything the application has: the database and its password, the originals, which it can change or delete, and the network. Such a file need not come from you: other users upload files, so do those who add to a shared album, and imports and library folders hold whatever was put there. Turn it off only if you accept that for all of them.
 
@@ -499,7 +500,7 @@ An installation keeps working as it was until its compose file changes. First fi
 
 ## Container rights
 
-The compose files and the TrueNAS YAML run the containers with `no-new-privileges`. The application also has a read-only file system and no capabilities: it writes into the library and the cache, and into a `/tmp` of 256 MiB kept in memory. Large temporary files go into `tmp` under the cache instead. Caddy keeps only the right to bind a port, and in `compose.image.yaml`, where it runs as root, to write into `CADDY_DIR` whoever owns it. An app installed earlier gets none of this until you copy the lines into its YAML; the application runs either way.
+The compose files and the TrueNAS YAML run the containers with `no-new-privileges`. The application also has a read-only file system and no capabilities: it writes into the library and the cache, and into a `/tmp` of 256 MiB kept in memory. Large temporary files go into `tmp` under the cache instead. An app installed earlier gets none of this until you copy the lines into its YAML; the application runs either way.
 
 ## Building on another machine
 
@@ -520,15 +521,13 @@ A build for an architecture other than the machine's own, such as `linux/amd64` 
 
 ## Running from an image
 
-`deploy/compose.image.yaml` needs only the image, so the NAS does not need the source code. The Caddyfile is written into it. Caddy serves HTTPS on port 10304, as ports 80 and 443 are often taken, for example by the TrueNAS web interface, and there is no plain HTTP port. Open the application at `https://<address>:10304/`. The certificate comes from Caddy's local CA, as in [First start](#first-start).
+`deploy/compose.image.yaml` needs only the image, so the NAS does not need the source code. The application serves [HTTPS itself](#https-from-the-application) on port 10304, as port 443 is often taken, for example by the TrueNAS web interface. Open it at `https://<address>:10304/`. Plain HTTP is published to the NAS itself only, on `127.0.0.1:10303`.
 
-Caddy runs on the host network, and the application listens only on `127.0.0.1:10303` for it. This lets the NAS have several addresses, such as one at home and one in a VPN: a client that connects by IP address sends no server name, and Caddy then picks the certificate by the address the connection came to, which it cannot see from a Docker network.
-
-The application refuses a request that changes data and comes from another origin. Where browsers reach it over plain HTTP through a reverse proxy of your own, the proxy must pass the request's `Host` header on (nginx needs `proxy_set_header Host $http_host;`): such a browser tells the origin only in `Origin`, which has to match `Host`, or every sign-in answers "requests from other sites are refused". Caddy passes it on, and over HTTPS browsers say the origin in a way that needs no `Host`.
+The application refuses a request that changes data and comes from another origin. Where browsers reach it over plain HTTP through a reverse proxy of your own, the proxy must pass the request's `Host` header on (nginx needs `proxy_set_header Host $http_host;`): such a browser tells the origin only in `Origin`, which has to match `Host`, or every sign-in answers "requests from other sites are refused". Caddy passes it on by itself, and over HTTPS browsers say the origin in a way that needs no `Host`.
 
 Every answer carries a `Content-Security-Policy` that lets a page run and load only what the application serves, and the map's tiles from `tile.openstreetmap.org`, together with `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: strict-origin-when-cross-origin`. The application sets them itself, so a proxy in front needs nothing for them, and one that adds scripts of its own to the pages, such as Cloudflare's Rocket Loader or Web Analytics, finds them blocked. The application sends no `Strict-Transport-Security`; set it where HTTPS ends, if the name is only ever reached over HTTPS.
 
-The Map page draws its tiles in the browser from `tile.openstreetmap.org`, so OpenStreetMap's servers see the IP address of whoever opens the page, the area they look at, and the address of your site (the `Referer`, shortened to the origin). They never see which photos are there: the photos' coordinates and previews stay on your server. The page asks for tiles only once the server has said there are located photos to show, so a server whose administrator hid locations, or a library without any, sends nothing there. The page says so under its title. A server that must not reach OpenStreetMap at all has no setting for it yet: the tiles are a source in `MapView.vue`, and a tile file served from your own machine is the plan in [improvement 21](improvements.md#21-map).
+The Map page draws its tiles in the browser from `tile.openstreetmap.org`, so OpenStreetMap's servers see the IP address of whoever opens the page, the area they look at, and the address of your site (the `Referer`, shortened to the origin). They never see which photos are there: the photos' coordinates and previews stay on your server. The page asks for tiles only once the server has said there are located photos to show, so a server whose administrator hid locations, or a library without any, sends nothing there. The page says so under its title. A server that must not reach OpenStreetMap at all has no setting for it yet.
 
 This file uses Compose `configs` with `content`, which needs Docker Compose 2.23 or later.
 
@@ -543,13 +542,7 @@ The transcoder, which makes H.264 copies of videos on the graphics as described 
 
 Release notes are on the GitHub releases page and in `CHANGELOG.md`.
 
-Copy `deploy/compose.image.yaml` to a folder on the NAS as `docker-compose.yml`. Next to it, create a `.env` file with `POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `MEDIA_TOKEN`, `SITE_ADDRESS` and any of the other variables from [First start](#first-start), apart from `HTTP_PORT`. Some of them differ here:
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `SITE_ADDRESS` | required | Addresses of the NAS separated by commas, for example `192.168.0.101, 10.8.1.7` |
-| `HTTPS_PORT` | `10304` | HTTPS port on the host |
-| `CADDY_DIR` | `./data/caddy` | Caddy's certificates and local CA. Keep it, or browsers and phones that trust the CA have to accept a new one |
+Copy `deploy/compose.image.yaml` to a folder on the NAS as `docker-compose.yml`. Next to it, create a `.env` file with `POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `MEDIA_TOKEN` and any of the other variables from [First start](#first-start). `HTTPS_PORT` is `10304` by default here.
 
 Prepare the folders as described there.
 
@@ -628,7 +621,7 @@ The transcoder's settings:
 
 ## Running on TrueNAS
 
-On TrueNAS, the setup from [Running from an image](#running-from-an-image) runs as a custom app, with one difference: the application serves [HTTPS itself](#https-from-the-application), on port 10304, and there is no Caddy. TrueNAS does not read a `.env` file, so the values go into the YAML itself.
+On TrueNAS, the setup from [Running from an image](#running-from-an-image) runs as a custom app, with one difference: TrueNAS does not read a `.env` file, so the values go into the YAML itself.
 
 Both containers run as the TrueNAS `apps` user and group, UID and GID 568. For H.264 copies of videos, add the transcoder as described [below](#video-copies-on-truenas). Create a dataset for the application, and inside it a dataset or folder for each of `library`, `cache`, `import`, `postgres`, `backups` and `tls`, and, to read a share where it is, [library folders](#library-folders) under `folders` or a dataset you mount there. Separate datasets for `library` and `backups` can be snapshotted on their own, as described in [Backups](#backups). In **Datasets**, select the parent dataset and choose **Edit** on the **Permissions** card. Set the owner and the owning group to `apps`, give `owner@` full control and `group@` modify, and apply the permissions to the child datasets. The application only reads `import` and `folders`, so files copied there by other users need to be readable by `apps`.
 

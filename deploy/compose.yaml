@@ -78,6 +78,16 @@ services:
       DISK_RESERVE: ${DISK_RESERVE:-}
       ML_URL: ${ML_URL:-}
       ML_TOKEN: ${ML_TOKEN:-}
+      # HTTPS from the application, with a certificate it makes once and keeps in TLS_DIR, or your
+      # own. See "HTTPS from the application" in docs/deployment.md.
+      HTTPS_ADDR: ":8443"
+      TLS_DIR: /data/tls
+      TLS_CERT_FILE: ${TLS_CERT_FILE:-}
+      TLS_KEY_FILE: ${TLS_KEY_FILE:-}
+    ports:
+      - "${HTTPS_PORT:-443}:8443"
+      # Plain HTTP for this machine alone, such as for a proxy or a tunnel.
+      - "127.0.0.1:10303:8080"
     # Docker keeps container logs forever unless told otherwise.
     logging:
       driver: json-file
@@ -100,6 +110,8 @@ services:
       - ${LIBRARY_DIR:-./data/library}:/data/ro/library:ro
       - ${CACHE_DIR:-./data/cache}:/data/ro/cache:ro
       - media_socket:/run/media
+      # Holds the private key of the certificate.
+      - ${TLS_DIR:-./data/tls}:/data/tls
 
   # Reads the pictures and videos, which may come from anyone, with no network, no database, no
   # secrets and no library: it gets one open file at a time. See "Media service" in
@@ -224,24 +236,5 @@ services:
           sleep 60 & wait $$!
         done
 
-  caddy:
-    image: caddy:2
-    restart: unless-stopped
-    security_opt: ['no-new-privileges:true']
-    cap_drop: [ALL]
-    # Ports 80 and 443; the binary also carries this capability and does not start without it.
-    cap_add: [NET_BIND_SERVICE]
-    depends_on:
-      - app
-    environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
-    ports:
-      - "${HTTP_PORT:-80}:80"
-      - "${HTTPS_PORT:-443}:443"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-
 volumes:
-  caddy_data:
   media_socket:

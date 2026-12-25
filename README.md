@@ -57,24 +57,25 @@ Supported formats: JPEG, PNG, WebP, HEIC and TIFF photos, MP4 and MOV videos, an
 
 ## Quick start
 
-This runs release `0.7.0` with PostgreSQL, the nightly backup and Caddy for HTTPS. Run the commands on the NAS:
+This runs release `0.7.0` with PostgreSQL and the nightly backup, over HTTPS. Run the commands on the NAS:
 
 ```sh
 mkdir magellanica-photos && cd magellanica-photos
 curl -fsSL -o docker-compose.yml \
   https://raw.githubusercontent.com/magellanica-app/magellanica-photos/v0.7.0/deploy/compose.image.yaml
-cat > .env <<'ENV'
-POSTGRES_PASSWORD=change-me
-SITE_ADDRESS=192.168.0.10
+cat > .env <<ENV
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+APP_DB_PASSWORD=$(openssl rand -hex 24)
+MEDIA_TOKEN=$(openssl rand -hex 32)
 IMAGE_TAG=0.7.0
 ENV
-mkdir -p data/library data/cache data/import data/folders
-sudo chown 1000:1000 data/library data/cache
+mkdir -p data/library data/cache data/import data/folders data/tls
+sudo chown 1000:1000 data/library data/cache data/tls
 docker compose up -d
 docker compose exec app magellanica-photos create-admin admin
 ```
 
-Set a long password with URL-safe characters only, and the address of the NAS. The last command waits for the administrator's password. Then open `https://<address>:10304/`; to use another port, set `HTTPS_PORT` in `.env`. The certificate comes from Caddy's local CA, so the browser warns about it until that CA is trusted, which [takes a minute](docs/deployment.md#trusting-the-certificate) on each device.
+The passwords are made for you and kept in `.env`. The last command waits for the administrator's password. Then open `https://<address of the NAS>:10304/`; to use another port, set `HTTPS_PORT` in `.env`. The application makes its own certificate, so the browser warns about it once; you can also use [a certificate of your own](docs/deployment.md#a-certificate-of-your-own).
 
 The [deployment guide](docs/deployment.md) covers the settings, TrueNAS, WebDAV, folder imports, backups and updates.
 
@@ -95,11 +96,10 @@ For tens of thousands of photos, prefer copying them to the NAS and running a fo
 
 - [Architecture](docs/architecture.md): decisions, processing, data model, access control and machine learning
 - [Diagrams](docs/diagrams.md): the containers of an installation, the path of a photo from upload to search, and what leaves the machine
-- [Roadmap](docs/roadmap.md): stages and acceptance criteria
+- [Roadmap](docs/roadmap.md): what is planned
 - [Deployment](docs/deployment.md): installing and operating on the NAS
 - [Development](docs/development.md): running locally, backend, migrations, frontend and test commands
 - [Benchmark](docs/benchmark.md): measuring performance on the NAS
-- [Improvements](docs/improvements.md): the current list of improvements
 - [Changelog](CHANGELOG.md): changes in each release
 
 ## License

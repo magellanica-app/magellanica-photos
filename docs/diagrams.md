@@ -2,7 +2,7 @@
 
 Three diagrams of how Magellanica Photos is put together, in the spirit of the [C4 model](https://c4model.com): the containers of an installation, the path of a photo through them, and what leaves the machine. They are Mermaid, which GitHub draws in place, so they can be edited with the code. The decisions behind them are in [architecture.md](architecture.md), the settings in [deployment.md](deployment.md).
 
-A box is a container (a process or a service), a cylinder is stored data, a dashed box is optional. Names such as `app` and `media` are the services of `deploy/compose.image.yaml`. They were checked against the code on 2026-12-19; when the code changes, change them with it.
+A box is a container (a process or a service), a cylinder is stored data, a dashed box is optional. Names such as `app` and `media` are the services of `deploy/compose.image.yaml`. When the code changes, change them with it.
 
 ## 1. Containers
 
@@ -13,8 +13,8 @@ flowchart TB
   public(["Visitor with a public album link"])
 
   subgraph host["The machine (Docker Compose)"]
-    caddy["caddy<br/>HTTPS with its own certificate"]
-    app["app<br/>Go binary: web interface, API, WebDAV,<br/>device routes, uploads in pieces, job workers"]
+    caddy["Reverse proxy, such as Caddy"]:::optional
+    app["app<br/>Go binary: HTTPS, web interface, API, WebDAV,<br/>device routes, uploads in pieces, job workers"]
     media["media (several replicas)<br/>reads pictures and videos in a sandbox,<br/>no network"]
     pg[("postgres<br/>photos, users, albums, jobs, vectors")]
     backup["backup<br/>nightly database dump"]
@@ -27,10 +27,11 @@ flowchart TB
   transcoder["Transcoder<br/>H.264 copies on the graphics"]:::optional
   idp["Sign-in provider<br/>OpenID Connect"]:::optional
 
-  browser -->|HTTPS| caddy
-  phone -->|HTTPS| caddy
-  public -->|HTTPS| caddy
-  caddy -->|HTTP, loopback| app
+  browser -->|HTTPS| app
+  phone -->|HTTPS| app
+  public -->|HTTPS| app
+  browser & phone & public -.->|HTTPS| caddy
+  caddy -.->|HTTP| app
   app --> pg
   app -->|reads and writes| files
   app -->|reads| imports
@@ -51,7 +52,7 @@ Notes:
 - **One application, several roles.** `app` serves the interface, the API, WebDAV (`/webdav`), the routes a paired phone uses (`/api/v1/device`, uploads in pieces under `/api/v1/device/uploads`) and public album links (`/api/v1/public`), and runs the job workers. The default queue has `WORKERS` workers (3 unless set), the `import` queue one; `ml`, `people`, `library`, `transcode` and `clean` have queues of their own. The `media` service is the same image started as `magellanica-photos media`.
 - **`media` has no network.** It connects to the application over a socket, receives the files to read as open descriptors from read-only mounts, and sends back previews and metadata. Replicas are balanced by the application. It is off when `MEDIA_SOCKET` is empty, and the application then reads files itself. See [Reading files](architecture.md#reading-files).
 - **Optional parts.** Search by description, similar photos and people need the ML service (`ML_URL`). Video copies need a transcoder with an image for the graphics (`TRANSCODER_URL`): it gets the paths of the original and of the copy and reads and writes the files itself, so it mounts the same library and cache. Without them the application works, with those features off. Signing in with a provider is set per provider.
-- **Caddy** uses `tls internal`, a certificate from its own authority, so it needs no outside address. In `compose.image.yaml` it runs on the host network and proxies to `127.0.0.1:10303`, where `app` publishes its port 8080; the development `compose.yaml` proxies to `app:8080`. The application can also serve HTTPS itself (`HTTPS_ADDR`, see [HTTPS from the application](deployment.md#https-from-the-application)), and phones pair over HTTPS only.
+- **HTTPS** comes from the application itself (`HTTPS_ADDR`), with its own self-signed certificate or a given one. A reverse proxy is optional, for example for a public domain, and reaches the HTTP port on `127.0.0.1:10303`. Phones pair over HTTPS only. See [HTTPS from the application](deployment.md#https-from-the-application).
 - **Containers run read-only with no capabilities** (`read_only`, `cap_drop: ALL`, `no-new-privileges`). See [Container rights](deployment.md#container-rights).
 
 ## 2. From upload to search
