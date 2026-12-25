@@ -12,7 +12,7 @@ import (
 // found after a rotation and a stored face, turned with the photo, for the two
 // to be the same face. The detector draws a turned face's box tighter or
 // looser: on 57 faces found in both orientations the overlap ran from 0.21 to
-// 0.90, median 0.69, and 0.3 keeps 55 (improvement 27).
+// 0.90, median 0.69, and 0.3 keeps 55.
 const RescanOverlap = 0.3
 
 // groupFor gives a new or rescanned face its group: by the grouping rule,

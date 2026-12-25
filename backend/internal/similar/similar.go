@@ -33,7 +33,7 @@ const (
 	TierSimilar   = "similar"
 )
 
-// The limits, found on labelled pairs of real libraries (improvement 25, step 0).
+// The limits, found on labelled pairs of real libraries.
 // A vector alone cannot tell a copy from another shot of the same place, so a
 // duplicate needs a second reason: a hash a few bits away, or a capture time a
 // few seconds away.

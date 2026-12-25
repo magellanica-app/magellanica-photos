@@ -18,7 +18,7 @@ import (
 
 // GroupLimit is the largest mean distance from a face to the three nearest
 // faces of a group for the face to join it. Found on labelled pairs of one
-// library (improvement 26, grouping calibration); it errs towards splitting
+// library; it errs towards splitting
 // a person, which one merge undoes, rather than joining two people.
 const GroupLimit = 0.50
 
