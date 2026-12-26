@@ -53,6 +53,7 @@ Supported formats: JPEG, PNG, WebP, HEIC and TIFF photos, MP4 (including XAVC), 
 
 - Docker with Compose 2.23 or later
 - A `linux/amd64` or `linux/arm64` machine. The `arm64` image has not been tried on an ARM NAS yet
+- 4 GB of memory at the least, 8 GB recommended, not counting the optional ML service. With the default settings, 4 GB was enough for a database of 150,000 photos and the heaviest files tried: a 200 MP TIFF, a 108 MP HEIC, RAW up to 177 MP and 4K HDR video. 2 GB ran out of memory on them
 - An SSD for the database and the previews is recommended. Originals can stay on a hard disk
 
 ## Before you trust it with your photos
