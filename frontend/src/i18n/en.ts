@@ -199,6 +199,7 @@ export default {
     count: '{n} selected',
   },
   uploads: {
+    logoutWarning: 'Signing out will cancel unfinished uploads and clear the queue.',
     waiting: '{n} saved, previews appear once there is free space',
     running: 'Uploading {done} of {total}',
     finished: 'Uploaded {done} of {total}',

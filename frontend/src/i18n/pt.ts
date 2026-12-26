@@ -200,6 +200,7 @@ const pt: typeof en = {
     count: '{n} selecionadas',
   },
   uploads: {
+    logoutWarning: 'Terminar a sessão cancela os carregamentos por concluir e limpa a fila.',
     waiting: '{n} guardados; as pré-visualizações aparecem quando houver espaço',
     running: 'Enviando {done} de {total}',
     finished: 'Enviadas {done} de {total}',

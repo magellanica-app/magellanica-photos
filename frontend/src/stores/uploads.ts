@@ -1,9 +1,10 @@
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef, type InjectionKey } from 'vue'
+import { computed, ref, shallowRef, watch, type InjectionKey } from 'vue'
 
-import { API_BASE, notifyUnauthorized, type UploadResult } from '../api/client'
+import { API_BASE, notifyUnauthorized, UPLOAD_OWNER_HEADER, type UploadResult } from '../api/client'
 import { t } from '../i18n'
 import { apiError } from '../i18n/apiErrors'
+import { useAuthStore } from './auth'
 import { useNoticesStore } from './notices'
 import { usePhotosStore } from './photos'
 
@@ -15,6 +16,11 @@ export const pickUploadsKey: InjectionKey<() => void> = Symbol('pickUploads')
 export interface UploadAlbum {
   id: number
   name: string
+}
+
+export interface UploadSession {
+  owner: number
+  signal: AbortSignal
 }
 
 const CONCURRENCY = 3
@@ -37,6 +43,7 @@ class SessionEndedError extends Error {}
 class AlbumGoneError extends Error {}
 
 export const useUploadsStore = defineStore('uploads', () => {
+  const auth = useAuthStore()
   const total = ref(0)
   const done = ref(0)
   const duplicates = ref(0)
@@ -80,8 +87,39 @@ export const useUploadsStore = defineStore('uploads', () => {
   const progress = computed(() => (totalBytes.value ? (sentBytes.value / totalBytes.value) * 100 : 0))
 
   let queue: Upload[] = []
+  let controller = new AbortController()
+
+  function session(): UploadSession | null {
+    return auth.user ? { owner: auth.user.id, signal: controller.signal } : null
+  }
+
+  function resetSummary() {
+    total.value = 0
+    done.value = 0
+    duplicates.value = 0
+    restored.value = 0
+    waiting.value = 0
+    totalBytes.value = 0
+    endedBytes.value = 0
+    skipped.value = []
+    failures.value = []
+    album.value = null
+  }
+
+  watch(() => auth.user?.id, () => {
+    controller.abort()
+    controller = new AbortController()
+    queue = []
+    active.value = 0
+    sending.value.clear()
+    landed.value = null
+    dialogOpen.value = false
+    dialogAlbum.value = null
+    resetSummary()
+  }, { flush: 'sync' })
 
   function add(files: File[], into: UploadAlbum | null = null, skippedFiles: string[] = []) {
+    if (!auth.user) return
     if (files.length === 0) {
       if (skippedFiles.length > 0) {
         useNoticesStore().notify(t('uploads.nothing'), 'warning')
@@ -89,15 +127,7 @@ export const useUploadsStore = defineStore('uploads', () => {
       return
     }
     if (!running.value) {
-      total.value = 0
-      done.value = 0
-      duplicates.value = 0
-      restored.value = 0
-      waiting.value = 0
-      totalBytes.value = 0
-      endedBytes.value = 0
-      skipped.value = []
-      failures.value = []
+      resetSummary()
       album.value = into
     } else if (album.value?.id !== into?.id) {
       album.value = null
@@ -110,9 +140,12 @@ export const useUploadsStore = defineStore('uploads', () => {
   }
 
   function pump() {
+    const current = session()
+    if (!current) return
     while (active.value < CONCURRENCY && queue.length > 0) {
       active.value++
-      void run(queue.shift()!).finally(() => {
+      void run(queue.shift()!, current).finally(() => {
+        if (current.signal.aborted) return
         active.value--
         pump()
       })
@@ -132,10 +165,12 @@ export const useUploadsStore = defineStore('uploads', () => {
     endedBytes.value += bytes(uploads.map((u) => u.file))
   }
 
-  async function run(upload: Upload) {
-    for (let attempt = 1; ; attempt++) {
+  async function run(upload: Upload, current: UploadSession) {
+    const { signal } = current
+    for (let attempt = 1; !signal.aborted; attempt++) {
       try {
-        const result = await send(upload)
+        const result = await send(upload, current)
+        if (signal.aborted) return
         usePhotosStore().merge([result.photo], upload.album?.id)
         if (upload.album) {
           landed.value = { album: upload.album.id }
@@ -152,9 +187,8 @@ export const useUploadsStore = defineStore('uploads', () => {
         done.value++
         return
       } catch (error) {
+        if (signal.aborted) return
         if (error instanceof SessionEndedError) {
-          sending.value.delete(upload)
-          queue = []
           notifyUnauthorized()
           return
         }
@@ -172,12 +206,20 @@ export const useUploadsStore = defineStore('uploads', () => {
           failures.value = [...failures.value, { ...upload, error: message }]
           return
         }
-        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS * attempt))
+        await new Promise<void>((resolve) => {
+          function finish() {
+            clearTimeout(timer)
+            signal.removeEventListener('abort', finish)
+            resolve()
+          }
+          const timer = setTimeout(finish, RETRY_DELAY_MS * attempt)
+          signal.addEventListener('abort', finish, { once: true })
+        })
       }
     }
   }
 
-  async function send(upload: Upload): Promise<UploadResult> {
+  async function send(upload: Upload, { owner, signal }: UploadSession): Promise<UploadResult> {
     const { file, album } = upload
     const body = new FormData()
     body.append('file', file)
@@ -187,7 +229,8 @@ export const useUploadsStore = defineStore('uploads', () => {
     let response: Response
     try {
       const query = album ? `?album=${album.id}` : ''
-      response = await post(`${API_BASE}/photos${query}`, body, (loaded) => {
+      response = await post(`${API_BASE}/photos${query}`, body, owner, signal, (loaded) => {
+        if (signal.aborted) return
         // The form adds a few hundred bytes around the file.
         sending.value.set(upload, Math.min(loaded, file.size))
       })
@@ -195,12 +238,12 @@ export const useUploadsStore = defineStore('uploads', () => {
       throw new RetryableError(t('uploads.network'))
     } finally {
       // A retry starts from zero; a finished file counts through ended.
-      sending.value.set(upload, 0)
+      if (!signal.aborted) sending.value.set(upload, 0)
     }
     if (response.ok) {
       return (await response.json()) as UploadResult
     }
-    if (response.status === 401) {
+    if (response.status === 401 || response.status === 409) {
       throw new SessionEndedError()
     }
     if (response.status === 404 && album) {
@@ -211,10 +254,11 @@ export const useUploadsStore = defineStore('uploads', () => {
     throw response.status >= 500 && response.status !== 507 ? new RetryableError(message) : new Error(message)
   }
 
-  function post(url: string, body: FormData, onProgress: (loaded: number) => void) {
+  function post(url: string, body: FormData, owner: number, signal: AbortSignal, onProgress: (loaded: number) => void) {
     return new Promise<Response>((resolve, reject) => {
       const xhr = new XMLHttpRequest()
       xhr.open('POST', url)
+      xhr.setRequestHeader(UPLOAD_OWNER_HEADER, String(owner))
       xhr.upload.onprogress = (event) => onProgress(event.loaded)
       xhr.onload = () => {
         try {
@@ -225,7 +269,15 @@ export const useUploadsStore = defineStore('uploads', () => {
       }
       xhr.onerror = () => reject(new Error('network'))
       xhr.onabort = () => reject(new Error('aborted'))
-      xhr.send(body)
+      const abort = () => xhr.abort()
+      xhr.onloadend = () => signal.removeEventListener('abort', abort)
+      signal.addEventListener('abort', abort, { once: true })
+      try {
+        xhr.send(body)
+      } catch (error) {
+        signal.removeEventListener('abort', abort)
+        reject(error)
+      }
     })
   }
 
@@ -283,6 +335,7 @@ export const useUploadsStore = defineStore('uploads', () => {
     dialogOpen,
     dialogAlbum,
     openDialog,
+    session,
     add,
     retryFailed,
     dismiss,

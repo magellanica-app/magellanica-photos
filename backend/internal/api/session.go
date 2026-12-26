@@ -37,6 +37,17 @@ func currentUser(r *http.Request) store.User {
 	return r.Context().Value(userKey{}).(store.User)
 }
 
+// matchUploadOwner binds a browser upload or its new album to the account
+// that selected the files, even if a different tab changed the session cookie.
+func matchUploadOwner(w http.ResponseWriter, r *http.Request) bool {
+	owners := r.Header.Values("X-Upload-Owner")
+	if len(owners) == 0 || (len(owners) == 1 && owners[0] == strconv.FormatInt(currentUser(r).ID, 10)) {
+		return true
+	}
+	writeError(w, http.StatusConflict, "the upload account changed")
+	return false
+}
+
 func (s *server) authenticated(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		cookie, err := r.Cookie(sessionCookie)

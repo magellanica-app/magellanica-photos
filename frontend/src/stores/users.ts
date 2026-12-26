@@ -15,9 +15,9 @@ export const useUsersStore = defineStore('users', () => {
   // Whom the current user can share with.
   const recipients = computed(() => active.value.filter((u) => u.id !== auth.user?.id))
 
-  async function load() {
-    const { data } = await api.GET('/users/directory')
-    everyone.value = data ?? []
+  async function load(signal?: AbortSignal) {
+    const { data } = await api.GET('/users/directory', { signal })
+    if (!signal?.aborted) everyone.value = data ?? []
   }
 
   function login(id: number) {

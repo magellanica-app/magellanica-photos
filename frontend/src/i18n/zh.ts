@@ -200,6 +200,7 @@ const zh: typeof en = {
     count: '已选择 {n} 项',
   },
   uploads: {
+    logoutWarning: '退出登录将取消未完成的上传并清空队列。',
     waiting: '{n} 个已保存，有可用空间后将生成预览',
     running: '正在上传 {done}/{total}',
     finished: '已上传 {done}/{total}',

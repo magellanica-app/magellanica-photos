@@ -704,6 +704,9 @@ func parseCursor(cursor string) (time.Time, int64, error) {
 }
 
 func (s *server) uploadPhoto(w http.ResponseWriter, r *http.Request) {
+	if !matchUploadOwner(w, r) {
+		return
+	}
 	if s.demoLibraryFull(w, r) {
 		return
 	}

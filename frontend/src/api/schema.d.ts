@@ -4339,7 +4339,10 @@ export interface operations {
                 /** @description An album the user owns or can add to, to add the photo to, a duplicate included. Checked before the file is read. */
                 album?: number;
             };
-            header?: never;
+            header?: {
+                /** @description The account ID that selected the files in the browser. If present, it must match the authenticated user */
+                "X-Upload-Owner"?: number;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4372,6 +4375,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             413: components["responses"]["Error"];
             415: components["responses"]["Error"];
         };
@@ -5558,7 +5562,10 @@ export interface operations {
     createAlbum: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The account ID that selected the files in the browser. If present, it must match the authenticated user */
+                "X-Upload-Owner"?: number;
+            };
             path?: never;
             cookie?: never;
         };
@@ -5574,6 +5581,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     listSharedAlbums: {

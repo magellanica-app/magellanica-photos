@@ -4,11 +4,13 @@
 import { ref } from 'vue'
 
 import { droppedFiles, type Chosen } from '../lib/uploadFiles'
+import { useUploadsStore } from '../stores/uploads'
 
 const props = withDefaults(defineProps<{ hint: string; disabled?: boolean }>(), { disabled: false })
 const emit = defineEmits<{ files: [chosen: Chosen] }>()
 
 const dragging = ref(false)
+const uploads = useUploadsStore()
 
 function over(event: DragEvent) {
   if (props.disabled) {
@@ -24,7 +26,10 @@ async function drop(event: DragEvent) {
   }
   event.preventDefault()
   dragging.value = false
-  emit('files', await droppedFiles(event.dataTransfer))
+  const session = uploads.session()
+  if (!session) return
+  const chosen = await droppedFiles(event.dataTransfer)
+  if (!session.signal.aborted) emit('files', chosen)
 }
 </script>
 

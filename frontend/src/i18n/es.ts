@@ -199,6 +199,7 @@ const es: typeof en = {
     count: '{n} seleccionadas',
   },
   uploads: {
+    logoutWarning: 'Al cerrar sesión se cancelarán las subidas pendientes y se vaciará la cola.',
     waiting: '{n} guardados; las vistas previas aparecerán cuando haya espacio libre',
     running: 'Subiendo {done} de {total}',
     finished: 'Subidas {done} de {total}',

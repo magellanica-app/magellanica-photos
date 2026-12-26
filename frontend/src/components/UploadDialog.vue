@@ -28,15 +28,28 @@ const loaded = ref(false)
 
 watch(
   () => uploads.dialogOpen,
-  async (open) => {
-    if (!open) {
-      return
-    }
+  async (open, _, onCleanup) => {
+    albums.value = []
+    chosen.value = open ? uploads.dialogAlbum : null
     loaded.value = false
-    albums.value = (await addableAlbums()).map(({ id, name }) => ({ id, name }))
-    chosen.value = uploads.dialogAlbum
-    loaded.value = true
+    const session = uploads.session()
+    if (!open || !session) return
+
+    const controller = new AbortController()
+    onCleanup(() => controller.abort())
+    try {
+      const options = await addableAlbums(controller.signal)
+      if (!controller.signal.aborted && !session.signal.aborted) {
+        albums.value = options.map(({ id, name }) => ({ id, name }))
+      }
+    } catch {
+      // The upload dialog can still use its initial album or the library.
+    }
+    if (!controller.signal.aborted && !session.signal.aborted) {
+      loaded.value = true
+    }
   },
+  { flush: 'sync' },
 )
 
 function choice(): AlbumChoice {
