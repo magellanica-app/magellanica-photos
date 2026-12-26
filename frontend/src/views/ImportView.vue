@@ -24,6 +24,10 @@ const error = ref('')
 
 const detailsOf = shallowRef<ImportRun | null>(null)
 const problems = shallowRef<ImportProblem[]>([])
+const detailsError = ref('')
+const detailsLoaded = ref(false)
+
+const skippedShown = computed(() => problems.value.filter((p) => p.state === 'unsupported').length)
 
 const folderItems = computed(() => [
   { title: t('import.wholeFolder'), value: '' },
@@ -119,8 +123,17 @@ async function stop(run: ImportRun) {
 async function openDetails(run: ImportRun) {
   detailsOf.value = run
   problems.value = []
-  const { data } = await api.GET('/imports/{id}', { params: { path: { id: run.id } } })
-  problems.value = data?.problems ?? []
+  detailsError.value = ''
+  detailsLoaded.value = false
+  try {
+    const { data, error: failure } = await api.GET('/imports/{id}', { params: { path: { id: run.id } } })
+    if (detailsOf.value !== run) return
+    detailsError.value = failure ? apiError(failure) : ''
+    problems.value = data?.problems ?? []
+    detailsLoaded.value = !!data
+  } catch {
+    if (detailsOf.value === run) detailsError.value = apiError(undefined)
+  }
 }
 </script>
 
@@ -207,7 +220,7 @@ async function openDetails(run: ImportRun) {
             <td class="text-right">
               <v-btn v-if="isActive(run)" variant="text" size="small" :text="t('import.stop')" @click="stop(run)" />
               <v-btn
-                v-else-if="run.changing + run.failed > 0 || run.error"
+                v-else-if="run.changing + run.failed + run.unsupported > 0 || run.error"
                 variant="text"
                 size="small"
                 :text="t('import.details')"
@@ -222,7 +235,7 @@ async function openDetails(run: ImportRun) {
         :model-value="detailsOf !== null"
         :title="t('import.problemsTitle')"
         :cancel="t('common.close')"
-        :error="detailsOf?.error ?? ''"
+        :error="detailsError || detailsOf?.error || ''"
         max-width="720"
         @update:model-value="detailsOf = null"
       >
@@ -235,11 +248,15 @@ async function openDetails(run: ImportRun) {
           :text="t('import.permissionDeniedHelp')"
           data-testid="permission-denied"
         />
+        <p v-if="detailsLoaded && detailsOf && skippedShown < detailsOf.unsupported" class="mb-4">
+          {{ t('import.skippedShown', { shown: skippedShown, total: detailsOf.unsupported }) }}
+        </p>
         <v-table>
           <tbody>
             <tr v-for="problem in problems" :key="problem.path">
               <td class="path">{{ problem.path }}</td>
-              <td>{{ problem.state === 'changing' ? t('import.changing') : problem.error }}</td>
+              <td v-if="problem.state === 'unsupported'">{{ t('import.unsupported') }}</td>
+              <td v-else>{{ problem.state === 'changing' ? t('import.changing') : problem.error }}</td>
             </tr>
           </tbody>
         </v-table>

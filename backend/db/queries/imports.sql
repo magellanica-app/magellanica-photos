@@ -48,14 +48,22 @@ LIMIT @max_rows;
 -- A crash between ingesting a file and this query counts that file as a duplicate
 -- when the scan resumes. The photo itself is safe.
 -- name: FinishImportFile :exec
-WITH removed AS (DELETE FROM import_files f WHERE f.run_id = @run_id AND f.path = @path)
+WITH removed AS (
+    DELETE FROM import_files f
+    WHERE f.run_id = @run_id AND f.path = @path AND f.state = 'pending' AND @outcome::text <> 'unsupported'
+    RETURNING 1
+), skipped AS (
+    UPDATE import_files f SET state = 'unsupported'
+    WHERE f.run_id = @run_id AND f.path = @path AND f.state = 'pending' AND @outcome::text = 'unsupported'
+    RETURNING 1
+)
 UPDATE import_runs
 SET added = added + (@outcome::text = 'added')::int,
     duplicates = duplicates + (@outcome::text = 'duplicate')::int,
     in_trash = in_trash + (@outcome::text = 'in_trash')::int,
     purged = purged + (@outcome::text = 'purged')::int,
     unsupported = unsupported + (@outcome::text = 'unsupported')::int
-WHERE id = @run_id;
+WHERE id = @run_id AND (EXISTS (SELECT 1 FROM removed) OR EXISTS (SELECT 1 FROM skipped));
 
 -- name: MarkImportFileChanging :exec
 WITH marked AS (UPDATE import_files f SET state = 'changing' WHERE f.run_id = @run_id AND f.path = @path)
@@ -65,7 +73,7 @@ UPDATE import_runs SET changing = changing + 1 WHERE id = @run_id;
 WITH marked AS (UPDATE import_files f SET state = 'failed', error = @error WHERE f.run_id = @run_id AND f.path = @path)
 UPDATE import_runs SET failed = failed + 1 WHERE id = @run_id;
 
--- Files of a Takeout export that failed are listed by the part they are in.
+-- Files of a Takeout export are listed by the part they are in.
 -- name: ListImportProblems :many
 SELECT p.path, p.state, p.error
 FROM (
@@ -73,11 +81,11 @@ FROM (
     FROM import_files f
     WHERE f.run_id = @run_id AND f.state <> 'pending'
     UNION ALL
-    SELECT ltrim(CASE WHEN e.source = '' THEN e.export || '/' || e.path ELSE e.source || '/' || e.path END, '/'), 'failed', e.error
+    SELECT ltrim(CASE WHEN e.source = '' THEN e.export || '/' || e.path ELSE e.source || '/' || e.path END, '/'), e.outcome, e.error
     FROM takeout_entries e
-    WHERE e.run_id = @run_id AND e.outcome = 'failed'
+    WHERE e.run_id = @run_id AND e.outcome IN ('failed', 'unsupported')
 ) p
-ORDER BY p.path
+ORDER BY (p.state = 'unsupported'), p.path
 LIMIT @max_rows;
 
 -- name: DeletePendingImportFiles :exec

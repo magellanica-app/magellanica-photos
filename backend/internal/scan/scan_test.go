@@ -164,7 +164,12 @@ func TestScanTwice(t *testing.T) {
 	e.write("notes.txt", []byte("not a photo"))
 	before := snapshot(t, e.dir)
 
-	wantCounts(t, e.scan(""), counts{found: 4, added: 2, duplicates: 1, unsupported: 1})
+	run := e.scan("")
+	wantCounts(t, run, counts{found: 4, added: 2, duplicates: 1, unsupported: 1})
+	problems, err := e.queries.ListImportProblems(context.Background(), store.ListImportProblemsParams{RunID: run.ID, MaxRows: 10})
+	if err != nil || len(problems) != 1 || problems[0].Path != "notes.txt" || problems[0].State != "unsupported" || problems[0].Error != nil {
+		t.Fatalf("scan details = %+v, %v", problems, err)
+	}
 	if got := e.photoCount(); got != 2 {
 		t.Errorf("photos = %d, want 2", got)
 	}

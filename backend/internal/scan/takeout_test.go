@@ -277,6 +277,7 @@ func TestTakeoutReportsProblems(t *testing.T) {
 	ctx := context.Background()
 	e.write("takeout-20261115T073434Z-1-001.zip", makeZip(t, []archiveFile{
 		{yearFolder + "IMG_1.jpg", e.fixture("landscape.jpg")},
+		{"Takeout/archive_browser.html", []byte("not media")},
 		{yearFolder + "IMG_1.jpg.supplemental-metadata.json", []byte(`{"title": `)},
 		{yearFolder + "IMG_2.jpg.supplemental-metadata.json", []byte(`{"title": "\u0000"}`)},
 	}))
@@ -284,7 +285,7 @@ func TestTakeoutReportsProblems(t *testing.T) {
 	e.write("takeout-20261115T073434Z-1-003.tgz", []byte("not gzip either"))
 
 	run := e.finish(e.startKind("", KindTakeout).ID)
-	wantCounts(t, run, counts{found: 3, added: 1, failed: 4})
+	wantCounts(t, run, counts{found: 4, added: 1, unsupported: 1, failed: 4})
 	problems, err := e.queries.ListImportProblems(ctx, store.ListImportProblemsParams{RunID: run.ID, MaxRows: 10})
 	if err != nil {
 		t.Fatal(err)
@@ -295,13 +296,17 @@ func TestTakeoutReportsProblems(t *testing.T) {
 		"takeout-20261115T073434Z-1-002.zip",
 		"takeout-20261115T073434Z-1-003.tgz",
 	}
-	if len(problems) != len(want) {
+	if len(problems) != len(want)+1 {
 		t.Fatalf("problems = %+v", problems)
 	}
-	for i, p := range problems {
+	for i, p := range problems[:len(want)] {
 		if p.Path != want[i] || p.State != "failed" || p.Error == nil {
 			t.Errorf("problem %d = %+v, want %s", i, p, want[i])
 		}
+	}
+	skipped := problems[len(want)]
+	if skipped.Path != "takeout-20261115T073434Z-1-001.zip/Takeout/archive_browser.html" || skipped.State != "unsupported" || skipped.Error != nil {
+		t.Errorf("unsupported file = %+v", skipped)
 	}
 }
 
