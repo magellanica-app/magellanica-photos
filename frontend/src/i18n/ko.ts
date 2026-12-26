@@ -897,6 +897,8 @@ const ko: typeof en = {
     when: '시각',
   },
   queue: {
+    retryFailed: '실패한 사진 다시 처리',
+    retryQueued: '다시 대기열에 추가: {n}',
     title: '대기열',
     description: '백그라운드 작업. 변경될 때마다 갱신됩니다. 완료된 작업은 하루 동안 보관됩니다.',
     closed: '서버와 연결이 끊겼습니다. 페이지를 새로 고치세요.',
@@ -936,6 +938,7 @@ const ko: typeof en = {
       backfill_motion: '이전 사진의 움직임',
       backfill_video_hdr: '이전 동영상의 HDR 확인',
       pair_live_photos: 'Live Photos 짝 맞추기',
+      sweep_stuck: '멈춘 사진 찾기',
       cleanup: '정리',
     },
   },

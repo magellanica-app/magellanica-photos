@@ -898,6 +898,8 @@ const fr: typeof en = {
     when: 'Quand',
   },
   queue: {
+    retryFailed: 'Réessayer les photos en échec',
+    retryQueued: 'Remises en file : {n}',
     title: 'File d’attente',
     description: 'Les tâches en arrière-plan, mises à jour en direct. Les tâches terminées sont gardées un jour.',
     closed: 'Connexion au serveur perdue. Rechargez la page.',
@@ -937,6 +939,7 @@ const fr: typeof en = {
       backfill_motion: 'Animation des photos antérieures',
       backfill_video_hdr: 'Contrôle HDR des vidéos antérieures',
       pair_live_photos: 'Association des Live Photos',
+      sweep_stuck: 'Recherche des photos bloquées',
       cleanup: 'Nettoyage',
     },
   },

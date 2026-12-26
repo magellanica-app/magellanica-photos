@@ -280,6 +280,7 @@ func NewHandler(deps Deps) http.Handler {
 
 	mux.HandleFunc("GET /api/v1/queue", s.admin(s.getQueue))
 	mux.HandleFunc("GET /api/v1/queue/events", s.admin(s.queueEvents))
+	mux.HandleFunc("POST /api/v1/queue/retry-failed", s.admin(s.retryFailed))
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not found")
@@ -393,4 +394,15 @@ func pathID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 		return 0, false
 	}
 	return id, true
+}
+
+// retryFailed queues every failed photo again, such as after the rights of the originals were
+// fixed.
+func (s *server) retryFailed(w http.ResponseWriter, r *http.Request) {
+	queued, err := jobs.RetryFailed(r.Context(), s.Pool)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int{"queued": queued})
 }

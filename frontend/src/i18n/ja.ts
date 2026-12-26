@@ -897,6 +897,8 @@ const ja: typeof en = {
     when: '日時',
   },
   queue: {
+    retryFailed: '失敗した写真を再処理',
+    retryQueued: '再びキューに追加: {n}',
     title: 'キュー',
     description: 'バックグラウンドジョブ。変化に合わせて更新されます。完了したジョブは 1 日保持されます。',
     closed: 'サーバーとの接続が切れました。ページを再読み込みしてください。',
@@ -936,6 +938,7 @@ const ja: typeof en = {
       backfill_motion: '以前の写真の動き',
       backfill_video_hdr: '以前の動画の HDR 確認',
       pair_live_photos: 'Live Photos の組み合わせ',
+      sweep_stuck: '停止した写真の確認',
       cleanup: 'クリーンアップ',
     },
   },

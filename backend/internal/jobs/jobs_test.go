@@ -3,6 +3,8 @@ package jobs_test
 import (
 	"bytes"
 	"context"
+	"github.com/jackc/pgx/v5"
+	"github.com/riverqueue/river"
 	"os"
 	"path/filepath"
 	"testing"
@@ -34,6 +36,7 @@ type env struct {
 	layout  storage.Layout
 	ingest  *ingest.Service
 	owner   int64
+	client  *river.Client[pgx.Tx]
 }
 
 func setup(t *testing.T) env {
@@ -69,7 +72,7 @@ func setup(t *testing.T) env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return env{pool, queries, layout, &ingest.Service{Pool: pool, Jobs: client, Layout: layout}, user.ID}
+	return env{pool, queries, layout, &ingest.Service{Pool: pool, Jobs: client, Layout: layout}, user.ID, client}
 }
 
 func waitForStatus(t *testing.T, e env, id int64, status string) store.Photo {

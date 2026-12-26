@@ -898,6 +898,8 @@ const ru: typeof en = {
     when: 'Когда',
   },
   queue: {
+    retryFailed: 'Повторить обработку неудачных',
+    retryQueued: 'Снова в очереди: {n}',
     title: 'Очередь',
     description: 'Фоновые задачи, обновляются по мере изменения. Завершённые задачи хранятся сутки.',
     closed: 'Связь с сервером потеряна. Перезагрузите страницу.',
@@ -937,6 +939,7 @@ const ru: typeof en = {
       backfill_motion: 'Движение ранее загруженных фото',
       backfill_video_hdr: 'Проверка HDR у ранее загруженных видео',
       pair_live_photos: 'Связывание Live Photos',
+      sweep_stuck: 'Поиск зависших фото',
       cleanup: 'Очистка',
     },
   },

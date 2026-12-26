@@ -898,6 +898,8 @@ export default {
     when: 'When',
   },
   queue: {
+    retryFailed: 'Retry failed photos',
+    retryQueued: 'Queued again: {n}',
     title: 'Queue',
     description: 'Background jobs, updated as they change. Finished jobs are kept for a day.',
     closed: 'Lost connection to the server. Reload the page.',
@@ -937,6 +939,7 @@ export default {
       backfill_motion: 'Motion of earlier photos',
       backfill_video_hdr: 'HDR check of earlier videos',
       pair_live_photos: 'Pairing Live Photos',
+      sweep_stuck: 'Look for stuck photos',
       cleanup: 'Cleanup',
     },
   },

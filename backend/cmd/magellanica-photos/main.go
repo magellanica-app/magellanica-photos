@@ -141,6 +141,11 @@ func run(args []string) error {
 			return err
 		}
 		fmt.Fprintf(os.Stderr, "Queued new previews of %d photos\n", count)
+		failed, err := jobs.RetryFailed(ctx, pool)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(os.Stderr, "Queued %d failed photos again\n", failed)
 	case "load-places":
 		return loadPlaces(ctx, cfg, pool, args[1:])
 	}

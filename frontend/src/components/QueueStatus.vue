@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 
-import { API_BASE, type QueueStats } from '../api/client'
+import { API_BASE, api, type QueueStats } from '../api/client'
 import { formatDateTime, t } from '../i18n'
+import { apiError } from '../i18n/apiErrors'
 import { vStackTable } from '../lib/stackTable'
+import { useNoticesStore } from '../stores/notices'
 
 // Every job kind of the server; one without a name here shows as its identifier.
 const kinds = [
@@ -26,6 +28,7 @@ const kinds = [
   'backfill_video_hdr',
   'pair_live_photos',
   'cleanup',
+  'sweep_stuck',
 ] as const
 
 const stats = ref<QueueStats | null>(null)
@@ -36,6 +39,19 @@ let events: EventSource | null = null
 
 function kindName(kind: string) {
   return (kinds as readonly string[]).includes(kind) ? t(`queue.kinds.${kind as (typeof kinds)[number]}`) : kind
+}
+
+const retrying = ref(false)
+
+async function retryFailed() {
+  retrying.value = true
+  const { data, error } = await api.POST('/queue/retry-failed')
+  retrying.value = false
+  if (data) {
+    useNoticesStore().notify(t('queue.retryQueued', { n: data.queued }), 'success')
+  } else {
+    useNoticesStore().notify(apiError(error), 'error')
+  }
 }
 
 // The server sends the queue at once and then whenever it changes. The browser
@@ -60,6 +76,10 @@ onUnmounted(() => {
 <template>
   <section class="queue" data-testid="queue">
     <p class="text-medium-emphasis mb-4">{{ t('queue.description') }}</p>
+
+    <v-btn class="mb-4" variant="tonal" size="small" :loading="retrying" data-testid="retry-failed" @click="retryFailed">
+      {{ t('queue.retryFailed') }}
+    </v-btn>
 
     <v-alert
       v-if="lost"

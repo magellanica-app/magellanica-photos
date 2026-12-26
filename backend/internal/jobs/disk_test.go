@@ -82,5 +82,5 @@ func TestPreviewsWaitForRoomInTheCache(t *testing.T) {
 	if _, err := pool.Exec(ctx, "UPDATE river_job SET state = 'available', scheduled_at = now() WHERE kind = 'process_photo'"); err != nil {
 		t.Fatal(err)
 	}
-	waitForStatus(t, env{pool, queries, layout, ingester, user.ID}, res.Photo.ID, "ready")
+	waitForStatus(t, env{pool, queries, layout, ingester, user.ID, client}, res.Photo.ID, "ready")
 }

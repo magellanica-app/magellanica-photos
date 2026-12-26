@@ -3330,6 +3330,23 @@ paths:
                 $ref: "#/components/schemas/QueueStats"
         "403":
           $ref: "#/components/responses/Error"
+  /queue/retry-failed:
+    post:
+      operationId: retryFailed
+      summary: Process every failed photo again (administrators only)
+      responses:
+        "200":
+          description: How many were queued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [queued]
+                properties:
+                  queued:
+                    type: integer
+        "403":
+          $ref: "#/components/responses/Error"
   /queue/events:
     get:
       operationId: queueEvents

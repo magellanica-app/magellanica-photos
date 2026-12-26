@@ -897,6 +897,8 @@ const es: typeof en = {
     when: 'Cuándo',
   },
   queue: {
+    retryFailed: 'Reintentar las fotos fallidas',
+    retryQueued: 'De nuevo en cola: {n}',
     title: 'Cola',
     description: 'Tareas en segundo plano, actualizadas cuando cambian. Las tareas terminadas se guardan un día.',
     closed: 'Se perdió la conexión con el servidor. Recarga la página.',
@@ -936,6 +938,7 @@ const es: typeof en = {
       backfill_motion: 'Movimiento de fotos anteriores',
       backfill_video_hdr: 'Comprobación HDR de vídeos anteriores',
       pair_live_photos: 'Emparejado de Live Photos',
+      sweep_stuck: 'Buscar fotos atascadas',
       cleanup: 'Limpieza',
     },
   },

@@ -116,7 +116,7 @@ To keep Caddy, for example with a public domain, run it on its own and point it 
 | Apply migrations by hand | `docker compose exec app magellanica-photos migrate` |
 | Open psql | `docker compose exec postgres psql -U photos photos` |
 | Dump the database now | `docker compose exec backup pg_dump --format=custom --file=/backups/manual.dump` |
-| Make all previews again | `docker compose exec app magellanica-photos render-previews` |
+| Make all previews again, and process failed photos again | `docker compose exec app magellanica-photos render-previews` |
 | Check that the stored originals are intact | `docker compose exec app magellanica-photos verify-originals` |
 
 Migrations are also applied automatically each time the application starts.

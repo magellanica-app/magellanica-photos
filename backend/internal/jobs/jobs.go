@@ -87,6 +87,9 @@ func (w *processPhotoWorker) Work(ctx context.Context, job *river.Job[ProcessPho
 	// A photo with previews is processed again because its file changed. The previews are
 	// written at the same paths, so their address must change with them.
 	err = w.process(ctx, photo, photo.PreviewFormat != nil)
+	if err != nil && errors.Is(ctx.Err(), context.Canceled) {
+		return river.JobSnooze(0) // The application is stopping: no attempt is used.
+	}
 	if errors.Is(err, parse.ErrNoReplica) {
 		return river.JobSnooze(parse.ReplicaWait) // Nothing was read: no attempt is used.
 	}
@@ -404,6 +407,9 @@ func (w *processPhotoWorker) saveMotion(photoID int64, data []byte, err error) b
 func (w *processPhotoWorker) fail(ctx context.Context, photoID int64, cause error) error {
 	slog.Error("process photo", "photo", photoID, "error", cause)
 	message := cause.Error()
+	// The job's time may be what ran out, and the failure is still to be recorded.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
 	if err := w.queries.MarkPhotoFailed(ctx, store.MarkPhotoFailedParams{ID: photoID, Error: &message}); err != nil {
 		return fmt.Errorf("mark photo failed: %w", err)
 	}
@@ -513,9 +519,14 @@ func queueForReadyPhotos(ctx context.Context, pool *pgxpool.Pool, args func(id i
 	if err != nil {
 		return 0, fmt.Errorf("list photos: %w", err)
 	}
+	return len(ids), queuePhotos(ctx, pool, ids, args)
+}
+
+// queuePhotos queues one job for each photo.
+func queuePhotos(ctx context.Context, pool *pgxpool.Pool, ids []int64, args func(id int64) river.JobArgs) error {
 	client, err := NewInsertClient(pool)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	const batch = 1000
 	for start := 0; start < len(ids); start += batch {
@@ -524,10 +535,10 @@ func queueForReadyPhotos(ctx context.Context, pool *pgxpool.Pool, args func(id i
 			params = append(params, river.InsertManyParams{Args: args(id)})
 		}
 		if _, err := client.InsertMany(ctx, params); err != nil {
-			return start, fmt.Errorf("queue jobs: %w", err)
+			return fmt.Errorf("queue jobs: %w", err)
 		}
 	}
-	return len(ids), nil
+	return nil
 }
 
 // RenderPreviewsArgs queues making both previews of a ready photo again, from
@@ -571,6 +582,9 @@ func (w *renderPreviewsWorker) Work(ctx context.Context, job *river.Job[RenderPr
 	}
 
 	err = w.process.process(ctx, photo, false)
+	if err != nil && errors.Is(ctx.Err(), context.Canceled) {
+		return river.JobSnooze(0)
+	}
 	if errors.Is(err, parse.ErrNoReplica) {
 		return river.JobSnooze(parse.ReplicaWait)
 	}
@@ -880,6 +894,7 @@ func NewClient(pool *pgxpool.Pool, cfg Config) (*river.Client[pgx.Tx], error) {
 	river.AddWorker(workers, &cleanupWorker{queries: queries, layout: cfg.Layout})
 	river.AddWorker(workers, &backfillMotionWorker{process: process})
 	river.AddWorker(workers, &pairLivePhotosWorker{pool: pool})
+	river.AddWorker(workers, &sweepStuckWorker{pool: pool})
 	river.AddWorker(workers, &backfillVideoHDRWorker{queries: queries, layout: cfg.Layout, parser: cfg.Parser, disk: cfg.Disk})
 	if cfg.Register != nil {
 		cfg.Register(workers)
@@ -909,6 +924,11 @@ func NewClient(pool *pgxpool.Pool, cfg Config) (*river.Client[pgx.Tx], error) {
 		river.NewPeriodicJob(
 			river.PeriodicInterval(24*time.Hour),
 			func() (river.JobArgs, *river.InsertOpts) { return BackfillVideoHDRArgs{}, nil },
+			&river.PeriodicJobOpts{RunOnStart: true},
+		),
+		river.NewPeriodicJob(
+			river.PeriodicInterval(stuckInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return SweepStuckArgs{}, nil },
 			&river.PeriodicJobOpts{RunOnStart: true},
 		),
 	}, cfg.PeriodicJobs...)

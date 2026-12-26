@@ -898,6 +898,8 @@ const pt: typeof en = {
     when: 'Quando',
   },
   queue: {
+    retryFailed: 'Tentar novamente as fotos com falha',
+    retryQueued: 'De volta à fila: {n}',
     title: 'Fila',
     description: 'Tarefas em segundo plano, atualizadas quando mudam. As tarefas concluídas ficam guardadas por um dia.',
     closed: 'A conexão com o servidor foi perdida. Recarregue a página.',
@@ -937,6 +939,7 @@ const pt: typeof en = {
       backfill_motion: 'Movimento de fotos anteriores',
       backfill_video_hdr: 'Verificação de HDR em vídeos anteriores',
       pair_live_photos: 'Pareamento de Live Photos',
+      sweep_stuck: 'Procurar fotos travadas',
       cleanup: 'Limpeza',
     },
   },

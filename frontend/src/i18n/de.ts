@@ -897,6 +897,8 @@ const de: typeof en = {
     when: 'Wann',
   },
   queue: {
+    retryFailed: 'Fehlgeschlagene Fotos erneut verarbeiten',
+    retryQueued: 'Erneut eingereiht: {n}',
     title: 'Warteschlange',
     description: 'Hintergrundaufgaben, aktualisiert bei jeder Änderung. Erledigte Aufgaben werden einen Tag lang aufbewahrt.',
     closed: 'Verbindung zum Server verloren. Lade die Seite neu.',
@@ -936,6 +938,7 @@ const de: typeof en = {
       backfill_motion: 'Bewegung früherer Fotos',
       backfill_video_hdr: 'HDR-Prüfung früherer Videos',
       pair_live_photos: 'Live Photos zusammenführen',
+      sweep_stuck: 'Hängende Fotos suchen',
       cleanup: 'Aufräumen',
     },
   },

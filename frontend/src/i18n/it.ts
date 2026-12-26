@@ -898,6 +898,8 @@ const it: typeof en = {
     when: 'Quando',
   },
   queue: {
+    retryFailed: 'Riprova le foto non riuscite',
+    retryQueued: 'Di nuovo in coda: {n}',
     title: 'Coda',
     description: 'Attività in background, aggiornate quando cambiano. Le attività completate restano per un giorno.',
     closed: 'Connessione al server persa. Ricarica la pagina.',
@@ -937,6 +939,7 @@ const it: typeof en = {
       backfill_motion: 'Movimento delle foto precedenti',
       backfill_video_hdr: 'Controllo HDR dei video precedenti',
       pair_live_photos: 'Abbinamento delle Live Photo',
+      sweep_stuck: 'Ricerca delle foto bloccate',
       cleanup: 'Pulizia',
     },
   },

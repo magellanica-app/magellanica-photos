@@ -897,6 +897,8 @@ const zh: typeof en = {
     when: '时间',
   },
   queue: {
+    retryFailed: '重新处理失败的照片',
+    retryQueued: '已重新排队：{n}',
     title: '队列',
     description: '后台任务，变化时自动更新。已完成的任务保留一天。',
     closed: '与服务器的连接已断开。请刷新页面。',
@@ -936,6 +938,7 @@ const zh: typeof en = {
       backfill_motion: '早期照片的动态效果',
       backfill_video_hdr: '早期视频的 HDR 检查',
       pair_live_photos: '配对实况照片',
+      sweep_stuck: '查找卡住的照片',
       cleanup: '清理',
     },
   },
