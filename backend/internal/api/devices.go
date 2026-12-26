@@ -355,7 +355,7 @@ func (s *server) checkPhotos(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			switch {
-			case err != nil || !present || row.SourcePath != nil && ingest.Overwritten(row.Problem, row.Detail):
+			case err != nil || !present || row.SourcePath == nil && row.DamagedAt != nil || row.SourcePath != nil && ingest.Overwritten(row.Problem, row.Detail):
 				state = "missing"
 			case row.DeletedAt != nil:
 				state = "trashed"

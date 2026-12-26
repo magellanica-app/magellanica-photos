@@ -172,7 +172,7 @@ func (q *Queries) ListDevices(ctx context.Context, userID int64) ([]AppPassword,
 }
 
 const listPhotoStatesByHash = `-- name: ListPhotoStatesByHash :many
-SELECT p.sha256, p.deleted_at, p.purged_at, p.mime, p.source_path, p.size, f.problem, f.detail
+SELECT p.sha256, p.deleted_at, p.purged_at, p.mime, p.source_path, p.size, p.damaged_at, f.problem, f.detail
 FROM photos p
 LEFT JOIN photo_files f ON f.photo_id = p.id AND f.state = 'source'
 WHERE p.owner_id = $1 AND p.sha256 = ANY($2::bytea[])
@@ -190,6 +190,7 @@ type ListPhotoStatesByHashRow struct {
 	Mime       string
 	SourcePath *string
 	Size       int64
+	DamagedAt  *time.Time
 	Problem    *string
 	Detail     *string
 }
@@ -211,6 +212,7 @@ func (q *Queries) ListPhotoStatesByHash(ctx context.Context, arg ListPhotoStates
 			&i.Mime,
 			&i.SourcePath,
 			&i.Size,
+			&i.DamagedAt,
 			&i.Problem,
 			&i.Detail,
 		); err != nil {

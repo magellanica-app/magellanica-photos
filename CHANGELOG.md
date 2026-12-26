@@ -4,6 +4,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- A new command, `magellanica-photos verify-originals`, reads every stored original and marks the damaged ones; uploading or importing such a file again replaces it.
+
 - **The server refuses to start when the database lists photos and none of their files is in the library folder**, as when its disk is not mounted. It keeps a marker file, `originals/.magellanica-library`, there; see "Restoring" in the deployment guide.
 
 - A photo whose original is missing or truncated is no longer reported as already in the library: uploading or importing the file again, or a library folder scan that reads it, restores it. A scan of an import folder can still skip unsupported files, so keep a separate copy of the source.

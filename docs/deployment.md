@@ -117,8 +117,11 @@ To keep Caddy, for example with a public domain, run it on its own and point it 
 | Open psql | `docker compose -f deploy/compose.yaml exec postgres psql -U photos photos` |
 | Dump the database now | `docker compose -f deploy/compose.yaml exec backup pg_dump --format=custom --file=/backups/manual.dump` |
 | Make all previews again | `docker compose -f deploy/compose.yaml exec app magellanica-photos render-previews` |
+| Check that the stored originals are intact | `docker compose -f deploy/compose.yaml exec app magellanica-photos verify-originals` |
 
 Migrations are also applied automatically each time the application starts.
+
+`verify-originals` reads every file in the library, which takes long on a large one, and lists the damaged and the missing ones. Upload or import a good copy of such a file to replace it. It does not check the files of library folders.
 
 Processing continues after a restart. A job that was running during a clean stop runs again shortly after the next start. A job that was running during a crash or power loss resumes after about 3 minutes.
 

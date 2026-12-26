@@ -214,6 +214,7 @@ type Photo struct {
 	CleanVideo        *string
 	CleanSize         *int64
 	CleanUsedAt       *time.Time
+	DamagedAt         *time.Time
 }
 
 type PhotoArchive struct {

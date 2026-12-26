@@ -47,6 +47,8 @@ commands:
   serve                 apply pending migrations and start the server
   migrate               apply pending migrations and exit
   create-admin <login>  create an administrator, reading the password from stdin
+  verify-originals      read every stored original and mark the damaged ones, to be
+                        replaced by the next copy that is uploaded or imported
   render-grid           queue new grid previews of all photos with the current
                         settings; a running server makes them
   render-previews       queue new grid and viewer previews of all photos from
@@ -84,6 +86,7 @@ func run(args []string) error {
 	case command == "serve" && len(args) == 1:
 	case command == "migrate" && len(args) == 1:
 	case command == "create-admin" && len(args) == 2:
+	case command == "verify-originals" && len(args) == 1:
 	case command == "render-grid" && len(args) == 1:
 	case command == "render-previews" && len(args) == 1:
 	case command == "load-places" && len(args) <= 2:
@@ -119,6 +122,13 @@ func run(args []string) error {
 		return serve(ctx, cfg, pool)
 	case "create-admin":
 		return createAdmin(ctx, pool, args[1])
+	case "verify-originals":
+		layout := storage.Layout{Library: cfg.LibraryDir}
+		res, err := ingest.VerifyOriginals(ctx, store.New(pool), layout, func(line string) { fmt.Fprintln(os.Stderr, line) })
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(os.Stderr, "Checked %d originals: %d damaged, %d missing, %d unreadable\n", res.Checked, res.Damaged, res.Missing, res.Unreadable)
 	case "render-grid":
 		count, err := jobs.QueueGridRenders(ctx, pool)
 		if err != nil {

@@ -9,6 +9,47 @@ import (
 	"context"
 )
 
+const listStoredOriginals = `-- name: ListStoredOriginals :many
+SELECT id, owner_id, sha256, mime, original_name FROM photos
+WHERE source_path IS NULL AND purged_at IS NULL AND id > $1
+ORDER BY id LIMIT 500
+`
+
+type ListStoredOriginalsRow struct {
+	ID           int64
+	OwnerID      int64
+	Sha256       []byte
+	Mime         string
+	OriginalName string
+}
+
+// The stored originals in the order of the photos, a batch at a time, to verify their content.
+func (q *Queries) ListStoredOriginals(ctx context.Context, after int64) ([]ListStoredOriginalsRow, error) {
+	rows, err := q.db.Query(ctx, listStoredOriginals, after)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListStoredOriginalsRow
+	for rows.Next() {
+		var i ListStoredOriginalsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerID,
+			&i.Sha256,
+			&i.Mime,
+			&i.OriginalName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const sampleStoredOriginals = `-- name: SampleStoredOriginals :many
 SELECT owner_id, sha256, mime FROM photos
 WHERE source_path IS NULL AND purged_at IS NULL
@@ -41,4 +82,21 @@ func (q *Queries) SampleStoredOriginals(ctx context.Context) ([]SampleStoredOrig
 		return nil, err
 	}
 	return items, nil
+}
+
+const setPhotoDamaged = `-- name: SetPhotoDamaged :exec
+UPDATE photos SET damaged_at = CASE WHEN $1::boolean THEN coalesce(damaged_at, now()) END
+WHERE id = $2 AND sha256 = $3
+`
+
+type SetPhotoDamagedParams struct {
+	Damaged bool
+	ID      int64
+	Sha256  []byte
+}
+
+// The hash guards against marking a photo whose file was changed while it was read.
+func (q *Queries) SetPhotoDamaged(ctx context.Context, arg SetPhotoDamagedParams) error {
+	_, err := q.db.Exec(ctx, setPhotoDamaged, arg.Damaged, arg.ID, arg.Sha256)
+	return err
 }

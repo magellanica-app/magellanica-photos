@@ -700,3 +700,50 @@ func TestPairingFingerprint(t *testing.T) {
 		t.Errorf("uri = %v", uri)
 	}
 }
+
+func TestVerifyOriginalsAndRepair(t *testing.T) {
+	e := setup(t)
+	e.addUser("anna", auth.RoleUser)
+	anna := e.loggedIn("anna")
+	iphone := pairPhone(t, e, anna, "iPhone")
+	ctx := context.Background()
+	data, err := os.ReadFile(filepath.Join("..", "media", "testdata", "landscape.jpg"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(data)
+	id := anna.addPhoto("landscape.jpg")
+	photo, err := e.queries.GetPhoto(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := e.layout.Original(photo.OwnerID, photo.Sha256, photo.Mime)
+	damaged := bytes.Clone(data)
+	damaged[len(damaged)/2] ^= 1 // The size stays.
+	if err := os.WriteFile(path, damaged, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	check := func(want string) {
+		t.Helper()
+		res := iphone.json(http.MethodPost, "/api/v1/photos/check", map[string]any{"hashes": []string{hex.EncodeToString(sum[:])}})
+		wantStatus(t, res, http.StatusOK)
+		got := decode[struct {
+			Results []struct{ Status string }
+		}](t, res).Results
+		if len(got) != 1 || got[0].Status != want {
+			t.Fatalf("check = %+v, want %s", got, want)
+		}
+	}
+
+	res, err := ingest.VerifyOriginals(ctx, e.queries, e.layout, func(string) {})
+	if err != nil || res != (ingest.Verification{Checked: 1, Damaged: 1}) {
+		t.Fatalf("verification = %+v, %v", res, err)
+	}
+	check("missing")
+	wantStatus(t, iphone.put("/api/v1/device/files?name=landscape.jpg", data), http.StatusOK)
+	check("present")
+	stored, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(stored, data) {
+		t.Fatalf("the damaged original was not replaced: %v", err)
+	}
+}

@@ -306,7 +306,7 @@ func (r *scanRun) findDuplicatesToRead(ctx context.Context) error {
 	for _, p := range originals {
 		present, err := r.Ingest.Layout.HasOriginal(p.OwnerID, p.Sha256, p.Mime, nil, p.Size)
 		// An original that cannot be checked is not known to be lost.
-		if err == nil && !present {
+		if err == nil && (!present || p.DamagedAt != nil) {
 			r.lost[p.ID] = true
 		}
 	}

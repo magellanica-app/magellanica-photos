@@ -161,7 +161,7 @@ UPDATE photos p SET source_path = NULL, updated_at = now() WHERE p.id = @photo_i
 -- The photos stored in the library that a folder's duplicates repeat, for the scan to see
 -- whether their originals are still there.
 -- name: ListDuplicatedOriginals :many
-SELECT p.id, p.owner_id, p.sha256, p.mime, p.size
+SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.damaged_at
 FROM photo_files f
 JOIN photos p ON p.id = f.photo_id
 WHERE f.folder_id = @folder_id AND f.state = 'duplicate' AND p.source_path IS NULL AND p.purged_at IS NULL;

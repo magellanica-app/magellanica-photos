@@ -468,6 +468,9 @@ func (s *Service) store(ctx context.Context, tmp string, params store.InsertPhot
 			if err := moveOriginal(tmp, path); err != nil {
 				return Result{}, err
 			}
+			if err := queries.SetPhotoDamaged(ctx, store.SetPhotoDamagedParams{Damaged: false, ID: existing.ID, Sha256: existing.Sha256}); err != nil {
+				return Result{}, fmt.Errorf("record repair: %w", err)
+			}
 		}
 		if keepDeleted {
 			if err := tx.Commit(ctx); err != nil {
@@ -507,6 +510,9 @@ func (s *Service) store(ctx context.Context, tmp string, params store.InsertPhot
 func (s *Service) originalPresent(ctx context.Context, queries *store.Queries, photo store.Photo) (bool, error) {
 	if photo.PurgedAt != nil {
 		return true, nil // A tombstone is enough for an import to skip this hash.
+	}
+	if photo.DamagedAt != nil && photo.SourcePath == nil {
+		return false, nil
 	}
 	if photo.SourcePath != nil {
 		file, err := queries.GetPhotoFileOfPhoto(ctx, &photo.ID)
