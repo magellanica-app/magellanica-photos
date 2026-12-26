@@ -86,7 +86,7 @@ func (q *Queries) SampleStoredOriginals(ctx context.Context) ([]SampleStoredOrig
 
 const setPhotoDamaged = `-- name: SetPhotoDamaged :exec
 UPDATE photos SET damaged_at = CASE WHEN $1::boolean THEN coalesce(damaged_at, now()) END
-WHERE id = $2 AND sha256 = $3
+WHERE id = $2 AND sha256 = $3 AND (damaged_at IS NOT NULL) <> $1::boolean
 `
 
 type SetPhotoDamagedParams struct {

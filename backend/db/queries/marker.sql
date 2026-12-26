@@ -14,4 +14,4 @@ ORDER BY id LIMIT 500;
 -- The hash guards against marking a photo whose file was changed while it was read.
 -- name: SetPhotoDamaged :exec
 UPDATE photos SET damaged_at = CASE WHEN @damaged::boolean THEN coalesce(damaged_at, now()) END
-WHERE id = @id AND sha256 = @sha256;
+WHERE id = @id AND sha256 = @sha256 AND (damaged_at IS NOT NULL) <> @damaged::boolean;

@@ -28,8 +28,10 @@ func remuxArgs(ctx context.Context, in string, extra ...string) ([]string, error
 	return append(append(args, stream...), extra...), nil
 }
 
-// cameraStreamFilter drops the extra information units of an H.264 transport stream: AVCHD
-// cameras write the place and the time of the shot there, inside the video stream itself.
+// cameraStreamFilter drops the extra information units of an H.264 stream: AVCHD cameras write
+// the place and the time of the shot there, and they stay there when the stream is moved into
+// another container. In HEVC the same units carry HDR data, so only a transport stream, as a
+// camera writes it, loses them.
 func cameraStreamFilter(ctx context.Context, in string) ([]string, error) {
 	out, err := run(exec.CommandContext(ctx, "ffprobe", "-v", "error", "-select_streams", "v:0",
 		"-show_entries", "stream=codec_name:format=format_name", "-of", "default=noprint_wrappers=1:nokey=1", in))
@@ -37,13 +39,10 @@ func cameraStreamFilter(ctx context.Context, in string) ([]string, error) {
 		return nil, fmt.Errorf("probe %s: %w", in, err)
 	}
 	found := strings.Fields(string(out))
-	if !slices.Contains(found, "mpegts") {
-		return nil, nil
-	}
 	switch {
 	case slices.Contains(found, "h264"):
 		return []string{"-bsf:v", "filter_units=remove_types=6"}, nil
-	case slices.Contains(found, "hevc"):
+	case slices.Contains(found, "hevc") && slices.Contains(found, "mpegts"):
 		return []string{"-bsf:v", "filter_units=remove_types=39|40"}, nil
 	}
 	return nil, nil

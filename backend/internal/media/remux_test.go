@@ -149,7 +149,7 @@ func TestRemuxDropsWhatACameraWritesIntoTheStream(t *testing.T) {
 	if err != nil || !bytes.Contains(before, []byte("x264 - core")) {
 		t.Fatalf("the fixture lacks the unit: %v", err)
 	}
-	for _, name := range []string{"camcorder.mts", "camera.avi", "film.mkv"} {
+	for _, name := range []string{"camcorder.mts", "camera.avi", "film.mkv", "video.mp4"} {
 		out := filepath.Join(t.TempDir(), "clean.mov")
 		if err := Remux(context.Background(), filepath.Join("testdata", name), out); err != nil {
 			t.Fatal(err)
@@ -158,7 +158,7 @@ func TestRemuxDropsWhatACameraWritesIntoTheStream(t *testing.T) {
 		if err != nil || len(after) == 0 {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if name == "camcorder.mts" && bytes.Contains(after, []byte("x264 - core")) {
+		if bytes.Contains(after, []byte("x264 - core")) {
 			t.Error("the unit is still there")
 		}
 	}

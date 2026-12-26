@@ -927,3 +927,36 @@ func TestOverwrittenFolderFileIsTakenFromAnUpload(t *testing.T) {
 		})
 	}
 }
+
+// Taking a photo out of the trash ends the wait for its file: trashed again by the owner, it
+// stays there when the file returns.
+func TestReturnedFileLeavesAPhotoTheOwnerTrashedAgain(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	e.put("a.jpg", "landscape.jpg")
+	e.put("b.jpg", "rotated.jpg")
+	e.scan()
+	id := *e.file("a.jpg").PhotoID
+	if err := os.Remove(filepath.Join(e.layout.Folders, "lightroom", "a.jpg")); err != nil {
+		t.Fatal(err)
+	}
+	e.scan()
+	e.scan()
+	data := e.fixture("landscape.jpg")
+	if _, err := e.service.Ingest.Receive(ctx, e.owner, bytes.NewReader(data), "a.jpg"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.queries.RestorePhotos(ctx, store.RestorePhotosParams{Ids: []int64{id}, OwnerID: e.owner}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.queries.TrashPhotos(ctx, store.TrashPhotosParams{Ids: []int64{id}, ActorID: e.owner}); err != nil {
+		t.Fatal(err)
+	}
+	e.put("a.jpg", "landscape.jpg")
+	if res := e.scan(); res.InTrash != 1 || res.Returned != 0 {
+		t.Fatalf("scan = %+v, want the file in the trash", res)
+	}
+	if e.wantStored(id, data).DeletedAt == nil {
+		t.Fatal("the scan took the photo out of the trash")
+	}
+}

@@ -2636,6 +2636,10 @@ WITH RECURSIVE chain AS (
     UNION
     SELECT l.hidden_id FROM photo_links l JOIN chain c ON l.shown_id = c.id
 ),
+file_awaited AS (
+    DELETE FROM photo_files f
+    WHERE (f.photo_id = $1 OR f.photo_id IN (SELECT id FROM chain)) AND f.state = 'duplicate' AND f.trashed_by_scan
+),
 versions_restored AS (
     UPDATE photos v
     SET deleted_at = NULL, updated_at = now()
@@ -2705,6 +2709,9 @@ WITH RECURSIVE chain AS (
       AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
     UNION
     SELECT l.hidden_id FROM photo_links l JOIN chain c ON l.shown_id = c.id
+),
+file_awaited AS (
+    DELETE FROM photo_files f WHERE f.photo_id IN (SELECT id FROM chain) AND f.state = 'duplicate' AND f.trashed_by_scan
 )
 UPDATE photos u
 SET deleted_at = NULL, updated_at = now()
@@ -2719,6 +2726,7 @@ type RestorePhotosParams struct {
 	Ids     []int64
 }
 
+// A photo out of the trash no longer waits for the folder file a scan missed.
 func (q *Queries) RestorePhotos(ctx context.Context, arg RestorePhotosParams) error {
 	_, err := q.db.Exec(ctx, restorePhotos, arg.OwnerID, arg.Ids)
 	return err

@@ -439,6 +439,10 @@ WITH RECURSIVE chain AS (
       AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
     UNION
     SELECT l.hidden_id FROM photo_links l JOIN chain c ON l.shown_id = c.id
+),
+-- A photo out of the trash no longer waits for the folder file a scan missed.
+file_awaited AS (
+    DELETE FROM photo_files f WHERE f.photo_id IN (SELECT id FROM chain) AND f.state = 'duplicate' AND f.trashed_by_scan
 )
 UPDATE photos u
 SET deleted_at = NULL, updated_at = now()
@@ -452,6 +456,10 @@ WITH RECURSIVE chain AS (
     SELECT l.hidden_id AS id FROM photo_links l WHERE l.shown_id = @id
     UNION
     SELECT l.hidden_id FROM photo_links l JOIN chain c ON l.shown_id = c.id
+),
+file_awaited AS (
+    DELETE FROM photo_files f
+    WHERE (f.photo_id = @id OR f.photo_id IN (SELECT id FROM chain)) AND f.state = 'duplicate' AND f.trashed_by_scan
 ),
 versions_restored AS (
     UPDATE photos v
