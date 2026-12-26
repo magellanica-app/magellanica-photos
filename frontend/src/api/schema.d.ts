@@ -2510,7 +2510,7 @@ export interface components {
         ImportProblem: {
             path: string;
             /** @enum {string} */
-            state: "changing" | "failed";
+            state: "changing" | "failed" | "unsupported";
             error: string | null;
         };
         Error: {

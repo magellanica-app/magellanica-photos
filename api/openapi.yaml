@@ -3876,7 +3876,7 @@ components:
           type: string
         state:
           type: string
-          enum: [changing, failed]
+          enum: [changing, failed, unsupported]
         error:
           type: [string, "null"]
     Error:

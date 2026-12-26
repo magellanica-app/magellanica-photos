@@ -807,6 +807,7 @@ const it: typeof en = {
     progress: '{done} di {total}',
     stop: 'Interrompi',
     details: 'Dettagli',
+    skippedShown: 'Visualizzati {shown} percorsi di file non supportati su {total}.',
     problemsTitle: 'Problemi della scansione',
     changing: 'Ancora in copia. La prossima scansione riproverà.',
     finishedWithErrors: 'Completata con errori',

@@ -292,14 +292,22 @@ func (q *Queries) FindAlbumByName(ctx context.Context, arg FindAlbumByNameParams
 }
 
 const finishImportFile = `-- name: FinishImportFile :exec
-WITH removed AS (DELETE FROM import_files f WHERE f.run_id = $2 AND f.path = $3)
+WITH removed AS (
+    DELETE FROM import_files f
+    WHERE f.run_id = $2 AND f.path = $3 AND f.state = 'pending' AND $1::text <> 'unsupported'
+    RETURNING 1
+), skipped AS (
+    UPDATE import_files f SET state = 'unsupported'
+    WHERE f.run_id = $2 AND f.path = $3 AND f.state = 'pending' AND $1::text = 'unsupported'
+    RETURNING 1
+)
 UPDATE import_runs
 SET added = added + ($1::text = 'added')::int,
     duplicates = duplicates + ($1::text = 'duplicate')::int,
     in_trash = in_trash + ($1::text = 'in_trash')::int,
     purged = purged + ($1::text = 'purged')::int,
     unsupported = unsupported + ($1::text = 'unsupported')::int
-WHERE id = $2
+WHERE id = $2 AND (EXISTS (SELECT 1 FROM removed) OR EXISTS (SELECT 1 FROM skipped))
 `
 
 type FinishImportFileParams struct {
@@ -414,11 +422,11 @@ FROM (
     FROM import_files f
     WHERE f.run_id = $1 AND f.state <> 'pending'
     UNION ALL
-    SELECT ltrim(CASE WHEN e.source = '' THEN e.export || '/' || e.path ELSE e.source || '/' || e.path END, '/'), 'failed', e.error
+    SELECT ltrim(CASE WHEN e.source = '' THEN e.export || '/' || e.path ELSE e.source || '/' || e.path END, '/'), e.outcome, e.error
     FROM takeout_entries e
-    WHERE e.run_id = $1 AND e.outcome = 'failed'
+    WHERE e.run_id = $1 AND e.outcome IN ('failed', 'unsupported')
 ) p
-ORDER BY p.path
+ORDER BY (p.state = 'unsupported'), p.path
 LIMIT $2
 `
 
@@ -433,7 +441,7 @@ type ListImportProblemsRow struct {
 	Error *string
 }
 
-// Files of a Takeout export that failed are listed by the part they are in.
+// Files of a Takeout export are listed by the part they are in.
 func (q *Queries) ListImportProblems(ctx context.Context, arg ListImportProblemsParams) ([]ListImportProblemsRow, error) {
 	rows, err := q.db.Query(ctx, listImportProblems, arg.RunID, arg.MaxRows)
 	if err != nil {

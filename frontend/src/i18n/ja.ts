@@ -806,6 +806,7 @@ const ja: typeof en = {
     progress: '{total} 件中 {done} 件',
     stop: '停止',
     details: '詳細',
+    skippedShown: '未対応ファイルのパスを {total} 件中 {shown} 件表示しています。',
     problemsTitle: 'スキャンの問題',
     changing: 'まだコピー中です。次のスキャンで再試行します。',
     finishedWithErrors: 'エラーありで完了',

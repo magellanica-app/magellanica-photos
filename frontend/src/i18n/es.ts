@@ -806,6 +806,7 @@ const es: typeof en = {
     progress: '{done} de {total}',
     stop: 'Detener',
     details: 'Detalles',
+    skippedShown: 'Se muestran {shown} de {total} rutas de archivos no compatibles.',
     problemsTitle: 'Problemas del análisis',
     changing: 'Todavía se está copiando. El próximo análisis lo volverá a intentar.',
     finishedWithErrors: 'Terminado con errores',

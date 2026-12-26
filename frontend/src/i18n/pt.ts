@@ -807,6 +807,7 @@ const pt: typeof en = {
     progress: '{done} de {total}',
     stop: 'Interromper',
     details: 'Detalhes',
+    skippedShown: 'A mostrar {shown} de {total} caminhos de ficheiros incompatíveis.',
     problemsTitle: 'Problemas da verificação',
     changing: 'Ainda está sendo copiado. A próxima verificação tentará de novo.',
     finishedWithErrors: 'Concluída com erros',

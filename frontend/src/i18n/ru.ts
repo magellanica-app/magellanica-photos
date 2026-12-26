@@ -807,6 +807,7 @@ const ru: typeof en = {
     progress: '{done} из {total}',
     stop: 'Остановить',
     details: 'Подробнее',
+    skippedShown: 'Показано путей к неподдерживаемым файлам: {shown} из {total}.',
     problemsTitle: 'Проблемы сканирования',
     changing: 'Файл ещё копируется. Следующее сканирование попробует снова.',
     finishedWithErrors: 'Завершено с ошибками',
