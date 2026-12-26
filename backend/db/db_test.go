@@ -5,8 +5,10 @@ import (
 	"errors"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestMigrate(t *testing.T) {
@@ -65,4 +67,90 @@ func TestMigrate(t *testing.T) {
 			t.Fatalf("got %v, want unique violation", err)
 		}
 	})
+}
+
+func TestMigrateConcurrent(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL is not set")
+	}
+	first := freshDatabase(t, context.Background(), url)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	cfg := first.Config()
+	cfg.MinConns, cfg.MinIdleConns, cfg.MaxConns = 0, 0, 1
+	second, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer second.Close()
+
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for _, pool := range []*pgxpool.Pool{first, second} {
+		go func() {
+			<-start
+			results <- Migrate(ctx, pool)
+		}()
+	}
+	close(start)
+	for range 2 {
+		if err := <-results; err != nil {
+			t.Error(err)
+		}
+	}
+	if t.Failed() {
+		return
+	}
+
+	// Stall River and check that another process still cannot take the lock.
+	tx, err := first.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(context.Background())
+	if _, err := tx.Exec(ctx, "LOCK TABLE river_migration IN ACCESS EXCLUSIVE MODE"); err != nil {
+		t.Fatal(err)
+	}
+	go func() { results <- Migrate(ctx, second) }()
+
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		var blocked bool
+		err := tx.QueryRow(ctx, `
+			SELECT EXISTS (
+				SELECT FROM pg_locks
+				WHERE relation = 'river_migration'::regclass
+				  AND NOT granted
+				  AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
+			)`).Scan(&blocked)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if blocked {
+			break
+		}
+		select {
+		case <-ticker.C:
+		case err := <-results:
+			t.Fatalf("migration returned before waiting for River: %v", err)
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		}
+	}
+	var acquired bool
+	if err := tx.QueryRow(ctx, "SELECT pg_try_advisory_xact_lock($1, 0)", migrationLockClass).Scan(&acquired); err != nil {
+		t.Fatal(err)
+	}
+	if acquired {
+		t.Error("migration lock was available while River was blocked")
+	}
+	if err := tx.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-results; err != nil {
+		t.Fatal(err)
+	}
 }
