@@ -827,6 +827,10 @@ func TestLostFolderFileComesInAgain(t *testing.T) {
 		},
 	}
 	for name, send := range ways {
+		back := "a.jpg"
+		if name == "archive" {
+			back = "renamed.jpg"
+		}
 		t.Run(name, func(t *testing.T) {
 			e := setup(t)
 			e.put("a.jpg", "landscape.jpg")
@@ -850,6 +854,16 @@ func TestLostFolderFileComesInAgain(t *testing.T) {
 			if photo := e.wantStored(id, data); photo.DeletedAt == nil {
 				t.Fatal("the photo left the trash")
 			}
+
+			// The file comes back, under its own name or another: so does the photo.
+			e.scan()
+			e.put(back, "landscape.jpg")
+			if res := e.scan(); res.Returned != 1 {
+				t.Fatalf("scan = %+v, want 1 returned", res)
+			}
+			if photo := e.wantStored(id, data); photo.DeletedAt != nil {
+				t.Fatal("the photo stayed in the trash")
+			}
 		})
 	}
 }
@@ -868,4 +882,48 @@ func (e *env) file(rel string) store.PhotoFile {
 	}
 	e.t.Fatalf("no row for %s", rel)
 	return store.PhotoFile{}
+}
+
+func TestScanRestoresAnOriginalLostAfterTheDuplicateWasRecorded(t *testing.T) {
+	e := setup(t)
+	data := e.fixture("landscape.jpg")
+	added, err := e.service.Ingest.Import(context.Background(), e.owner, bytes.NewReader(data), "one.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.put("one.jpg", "landscape.jpg")
+	e.scan()
+	if err := os.Remove(e.layout.Original(e.owner, added.Photo.Sha256, added.Photo.Mime)); err != nil {
+		t.Fatal(err)
+	}
+	if res := e.scan(); res.Duplicates != 1 {
+		t.Fatalf("scan = %+v, want the duplicate read again", res)
+	}
+	e.wantStored(added.Photo.ID, data)
+}
+
+// A folder file overwritten with something else no longer holds its photo, so a copy of the
+// old content is taken rather than asked to try again for good.
+func TestOverwrittenFolderFileIsTakenFromAnUpload(t *testing.T) {
+	for name, content := range map[string]func(*env) []byte{
+		"another photo": func(e *env) []byte { return e.fixture("rotated.jpg") },
+		"not a photo":   func(*env) []byte { return []byte("not a photo") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := setup(t)
+			e.put("a.jpg", "landscape.jpg")
+			e.put("b.jpg", "rotated.jpg")
+			e.scan()
+			id := *e.file("a.jpg").PhotoID
+			e.putBytes("a.jpg", content(e))
+			e.scan()
+
+			data := e.fixture("landscape.jpg")
+			res, err := e.service.Ingest.Receive(context.Background(), e.owner, bytes.NewReader(data), "a.jpg")
+			if err != nil || res.Photo.ID != id {
+				t.Fatalf("upload = %+v, %v; want photo %d", res, err, id)
+			}
+			e.wantStored(id, data)
+		})
+	}
 }

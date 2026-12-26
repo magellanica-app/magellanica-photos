@@ -249,7 +249,7 @@ func (s *Service) Import(ctx context.Context, ownerID int64, file io.ReadSeeker,
 	queries := store.New(s.Pool)
 	existing, err := queries.GetPhotoByHash(ctx, store.GetPhotoByHashParams{OwnerID: ownerID, Sha256: hash.Sum(nil)})
 	if err == nil {
-		present, err := s.originalPresent(existing)
+		present, err := s.originalPresent(ctx, queries, existing)
 		if err != nil {
 			return Result{}, err
 		}
@@ -444,7 +444,7 @@ func (s *Service) store(ctx context.Context, tmp string, params store.InsertPhot
 	case err == nil && existing.PurgedAt != nil && keepDeleted:
 		return importedDuplicate(existing), nil
 	case err == nil && existing.PurgedAt == nil:
-		present, err := s.originalPresent(existing)
+		present, err := s.originalPresent(ctx, queries, existing)
 		if err != nil {
 			return Result{}, err
 		}
@@ -504,9 +504,18 @@ func (s *Service) store(ctx context.Context, tmp string, params store.InsertPhot
 	return Result{Photo: photo}, nil
 }
 
-func (s *Service) originalPresent(photo store.Photo) (bool, error) {
+func (s *Service) originalPresent(ctx context.Context, queries *store.Queries, photo store.Photo) (bool, error) {
 	if photo.PurgedAt != nil {
 		return true, nil // A tombstone is enough for an import to skip this hash.
+	}
+	if photo.SourcePath != nil {
+		file, err := queries.GetPhotoFileOfPhoto(ctx, &photo.ID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return false, fmt.Errorf("look up the photo's file: %w", err)
+		}
+		if err == nil && Overwritten(file.Problem, file.Detail) {
+			return false, nil
+		}
 	}
 	present, err := s.Layout.HasOriginal(photo.OwnerID, photo.Sha256, photo.Mime, photo.SourcePath, photo.Size)
 	if err != nil {
@@ -528,16 +537,31 @@ func moveOriginal(tmp, path string) error {
 	return nil
 }
 
+// Overwritten tells from what a scan recorded that a library folder file now holds something
+// else than its photo: the content of another photo, or no photo at all.
+func Overwritten(problem, detail *string) bool {
+	if problem == nil {
+		return false
+	}
+	return *problem == "conflict" || *problem == "failed" && detail != nil && *detail == ErrUnsupported.Error()
+}
+
 // fileGone tells whether a photo read from a library folder has lost its file for good: a scan
-// found it away twice, and it cannot be read now. A share that is only not mounted for a while
+// found other content there, or found it away twice and it cannot be read now. A share that is only not mounted for a while
 // is not that, or an upload during the outage would take the photo out of its folder, where the
 // next edit of the file in Lightroom would make a new photo.
 func (s *Service) fileGone(ctx context.Context, queries *store.Queries, photo store.Photo) bool {
-	if photo.SourcePath == nil || !s.Layout.Unavailable(photo.SourcePath, s.Layout.OriginalOf(photo.OwnerID, photo.Sha256, photo.Mime, photo.SourcePath)) {
+	if photo.SourcePath == nil {
 		return false
 	}
 	file, err := queries.GetPhotoFileOfPhoto(ctx, &photo.ID)
-	return err == nil && file.MissingSince != nil
+	if err != nil {
+		return false
+	}
+	if Overwritten(file.Problem, file.Detail) {
+		return true
+	}
+	return file.MissingSince != nil && s.Layout.Unavailable(photo.SourcePath, s.Layout.OriginalOf(photo.OwnerID, photo.Sha256, photo.Mime, photo.SourcePath))
 }
 
 // adopt keeps an uploaded file as the original of a photo that was read from a

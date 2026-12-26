@@ -14,6 +14,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -156,6 +157,10 @@ type scanRun struct {
 	rows    map[string]store.PhotoFile
 	seen    map[string]bool
 	moved   map[int64]bool
+	// lost are the photos stored in the library whose original is gone, and awaited those a
+	// scan trashed that were stored there since; a duplicate of either is read again.
+	lost    map[int64]bool
+	awaited map[int64]bool
 }
 
 func (r *scanRun) scan(ctx context.Context) error {
@@ -179,12 +184,16 @@ func (r *scanRun) scan(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("list known files: %w", err)
 	}
-	if len(files) == 0 && len(rows) > 0 {
+	// Rows kept only for a file to come back to do not say the folder had any.
+	if len(files) == 0 && slices.ContainsFunc(rows, func(row store.PhotoFile) bool { return row.State != stateDuplicate || !row.TrashedByScan }) {
 		return ErrEmpty
 	}
 	r.rows = make(map[string]store.PhotoFile, len(rows))
 	for _, row := range rows {
 		r.rows[row.Path] = row
+	}
+	if err := r.findDuplicatesToRead(ctx); err != nil {
+		return err
 	}
 	for _, f := range files {
 		r.seen[f.path] = true
@@ -282,11 +291,38 @@ func sameTime(a, b time.Time) bool {
 }
 
 // known handles a file at a path the folder has seen before. It never reads the file.
+// findDuplicatesToRead fills lost and awaited from what the folder remembers.
+func (r *scanRun) findDuplicatesToRead(ctx context.Context) error {
+	r.lost, r.awaited = map[int64]bool{}, map[int64]bool{}
+	for _, row := range r.rows {
+		if row.State == stateDuplicate && row.TrashedByScan && row.PhotoID != nil {
+			r.awaited[*row.PhotoID] = true
+		}
+	}
+	originals, err := r.queries.ListDuplicatedOriginals(ctx, r.folder.ID)
+	if err != nil {
+		return fmt.Errorf("look up duplicated photos: %w", err)
+	}
+	for _, p := range originals {
+		present, err := r.Ingest.Layout.HasOriginal(p.OwnerID, p.Sha256, p.Mime, nil, p.Size)
+		// An original that cannot be checked is not known to be lost.
+		if err == nil && !present {
+			r.lost[p.ID] = true
+		}
+	}
+	return nil
+}
+
 func (r *scanRun) known(ctx context.Context, row store.PhotoFile, f listed) error {
 	changed := row.Size != f.size || !sameTime(row.Mtime, f.mtime)
 	switch row.State {
 	case stateDuplicate:
-		if !changed {
+		again := row.PhotoID != nil && (r.lost[*row.PhotoID] || row.TrashedByScan)
+		if !changed && !again {
+			return nil
+		}
+		if again && time.Since(f.mtime) < r.Stable {
+			r.result.Waiting++ // The row is kept until the file can be read.
 			return nil
 		}
 	case stateUnsupported:
@@ -451,6 +487,15 @@ func (r *scanRun) add(ctx context.Context, f listed) error {
 		return r.record(ctx, f, &res.Photo.ID, stateSource)
 	}
 	existing := res.Photo
+	if r.awaited[existing.ID] {
+		// The file a scan missed is back, under this or another name.
+		if err := r.restore(ctx, existing.ID); err != nil {
+			return err
+		}
+		delete(r.awaited, existing.ID)
+		r.result.Returned++
+		return r.record(ctx, f, &existing.ID, stateDuplicate)
+	}
 	switch {
 	case existing.PurgedAt != nil:
 		r.result.Purged++
@@ -560,6 +605,9 @@ func (r *scanRun) missing(ctx context.Context, rows []store.PhotoFile) error {
 	for _, row := range rows {
 		if r.seen[row.Path] || r.moved[row.ID] {
 			continue
+		}
+		if row.State == stateDuplicate && row.TrashedByScan {
+			continue // Remembered until the file comes back.
 		}
 		if row.State != stateSource {
 			gone = append(gone, row.ID) // A copy, or a file that was not a photo, and it is gone.

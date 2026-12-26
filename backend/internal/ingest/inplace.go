@@ -59,7 +59,7 @@ func (s *Service) ImportInPlace(ctx context.Context, ownerID int64, file io.Read
 		// The library's own copy may be lost while the folder holds the same file: store it
 		// again, as a scan of an import folder does, so this is not the only copy left.
 		if existing.SourcePath == nil {
-			present, err := s.originalPresent(existing)
+			present, err := s.originalPresent(ctx, queries, existing)
 			if err != nil {
 				return Result{}, err
 			}

@@ -99,11 +99,16 @@ func (q *Queries) ForgetPhotoEmbedding(ctx context.Context, id int64) error {
 }
 
 const forgetSourceOfPhoto = `-- name: ForgetSourceOfPhoto :exec
-WITH file_removed AS (DELETE FROM photo_files WHERE photo_id = $1 AND state = 'source')
+WITH file_kept AS (
+    UPDATE photo_files SET state = 'duplicate', missed_scans = 0, missing_since = NULL, problem = NULL, detail = NULL
+    WHERE photo_id = $1 AND state = 'source' AND trashed_by_scan
+), file_removed AS (DELETE FROM photo_files WHERE photo_id = $1 AND state = 'source' AND NOT trashed_by_scan)
 UPDATE photos p SET source_path = NULL, updated_at = now() WHERE p.id = $1
 `
 
-// A photo that is now stored in the library no longer has a source in a library folder.
+// A photo that is now stored in the library no longer has a source in a library folder. If a
+// scan put it in the trash, the row stays as that of a duplicate, so that the scan brings the
+// photo back when the file returns.
 func (q *Queries) ForgetSourceOfPhoto(ctx context.Context, photoID int64) error {
 	_, err := q.db.Exec(ctx, forgetSourceOfPhoto, photoID)
 	return err
@@ -266,6 +271,49 @@ func (q *Queries) ListDuplicateFilesOfPhotos(ctx context.Context, photoIds []int
 	return items, nil
 }
 
+const listDuplicatedOriginals = `-- name: ListDuplicatedOriginals :many
+SELECT p.id, p.owner_id, p.sha256, p.mime, p.size
+FROM photo_files f
+JOIN photos p ON p.id = f.photo_id
+WHERE f.folder_id = $1 AND f.state = 'duplicate' AND p.source_path IS NULL AND p.purged_at IS NULL
+`
+
+type ListDuplicatedOriginalsRow struct {
+	ID      int64
+	OwnerID int64
+	Sha256  []byte
+	Mime    string
+	Size    int64
+}
+
+// The photos stored in the library that a folder's duplicates repeat, for the scan to see
+// whether their originals are still there.
+func (q *Queries) ListDuplicatedOriginals(ctx context.Context, folderID int64) ([]ListDuplicatedOriginalsRow, error) {
+	rows, err := q.db.Query(ctx, listDuplicatedOriginals, folderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDuplicatedOriginalsRow
+	for rows.Next() {
+		var i ListDuplicatedOriginalsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerID,
+			&i.Sha256,
+			&i.Mime,
+			&i.Size,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLibraryFiles = `-- name: ListLibraryFiles :many
 SELECT f.path, f.state, f.problem, f.detail, f.photo_id, (p.purged_at IS NOT NULL)::boolean AS purged
 FROM photo_files f
@@ -273,7 +321,7 @@ LEFT JOIN photos p ON p.id = f.photo_id
 WHERE f.folder_id = $1
   AND CASE $2::text
         WHEN 'problems' THEN f.state = 'failed' OR f.problem IS NOT NULL
-        WHEN 'duplicates' THEN f.state = 'duplicate'
+        WHEN 'duplicates' THEN f.state = 'duplicate' AND NOT f.trashed_by_scan
         WHEN 'unsupported' THEN f.state = 'unsupported'
         ELSE false
       END
@@ -678,7 +726,7 @@ const summarizeLibraryFolders = `-- name: SummarizeLibraryFolders :many
 SELECT f.folder_id,
        count(*) FILTER (WHERE f.state = 'source')::bigint AS photos,
        count(*) FILTER (WHERE f.state = 'source' AND f.missing_since IS NOT NULL)::bigint AS missing,
-       count(*) FILTER (WHERE f.state = 'duplicate')::bigint AS duplicates,
+       count(*) FILTER (WHERE f.state = 'duplicate' AND NOT f.trashed_by_scan)::bigint AS duplicates,
        count(*) FILTER (WHERE f.state = 'unsupported')::bigint AS unsupported,
        count(*) FILTER (WHERE f.state = 'failed' OR f.problem IS NOT NULL)::bigint AS problems
 FROM photo_files f

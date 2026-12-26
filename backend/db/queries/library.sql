@@ -39,7 +39,7 @@ WHERE f.folder_id = @folder_id AND f.state = 'source' AND p.purged_at IS NULL;
 SELECT f.folder_id,
        count(*) FILTER (WHERE f.state = 'source')::bigint AS photos,
        count(*) FILTER (WHERE f.state = 'source' AND f.missing_since IS NOT NULL)::bigint AS missing,
-       count(*) FILTER (WHERE f.state = 'duplicate')::bigint AS duplicates,
+       count(*) FILTER (WHERE f.state = 'duplicate' AND NOT f.trashed_by_scan)::bigint AS duplicates,
        count(*) FILTER (WHERE f.state = 'unsupported')::bigint AS unsupported,
        count(*) FILTER (WHERE f.state = 'failed' OR f.problem IS NOT NULL)::bigint AS problems
 FROM photo_files f
@@ -141,14 +141,27 @@ LEFT JOIN photos p ON p.id = f.photo_id
 WHERE f.folder_id = @folder_id
   AND CASE @kind::text
         WHEN 'problems' THEN f.state = 'failed' OR f.problem IS NOT NULL
-        WHEN 'duplicates' THEN f.state = 'duplicate'
+        WHEN 'duplicates' THEN f.state = 'duplicate' AND NOT f.trashed_by_scan
         WHEN 'unsupported' THEN f.state = 'unsupported'
         ELSE false
       END
 ORDER BY f.path
 LIMIT @max_rows;
 
--- A photo that is now stored in the library no longer has a source in a library folder.
+-- A photo that is now stored in the library no longer has a source in a library folder. If a
+-- scan put it in the trash, the row stays as that of a duplicate, so that the scan brings the
+-- photo back when the file returns.
 -- name: ForgetSourceOfPhoto :exec
-WITH file_removed AS (DELETE FROM photo_files WHERE photo_id = @photo_id AND state = 'source')
+WITH file_kept AS (
+    UPDATE photo_files SET state = 'duplicate', missed_scans = 0, missing_since = NULL, problem = NULL, detail = NULL
+    WHERE photo_id = @photo_id AND state = 'source' AND trashed_by_scan
+), file_removed AS (DELETE FROM photo_files WHERE photo_id = @photo_id AND state = 'source' AND NOT trashed_by_scan)
 UPDATE photos p SET source_path = NULL, updated_at = now() WHERE p.id = @photo_id;
+
+-- The photos stored in the library that a folder's duplicates repeat, for the scan to see
+-- whether their originals are still there.
+-- name: ListDuplicatedOriginals :many
+SELECT p.id, p.owner_id, p.sha256, p.mime, p.size
+FROM photo_files f
+JOIN photos p ON p.id = f.photo_id
+WHERE f.folder_id = @folder_id AND f.state = 'duplicate' AND p.source_path IS NULL AND p.purged_at IS NULL;
