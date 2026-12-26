@@ -6,7 +6,9 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -16,6 +18,9 @@ import (
 
 //go:embed migrations/*.sql
 var migrations embed.FS
+
+// The two-key namespace separates migrations from the single-key owner locks.
+const migrationLockClass int32 = 0x4d504442 // MPDB
 
 // Open connects to PostgreSQL and verifies the connection.
 func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
@@ -32,6 +37,20 @@ func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 
 // Migrate applies all pending application and River queue migrations.
 func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
+	// Keep the lock on a dedicated session so Goose and River can use the pool.
+	lockConn, err := pgx.ConnectConfig(ctx, pool.Config().ConnConfig)
+	if err != nil {
+		return fmt.Errorf("connect for migration lock: %w", err)
+	}
+	defer func() {
+		closeCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = lockConn.Close(closeCtx)
+	}()
+	if _, err := lockConn.Exec(ctx, "SELECT pg_advisory_lock($1, 0)", migrationLockClass); err != nil {
+		return fmt.Errorf("acquire migration lock: %w", err)
+	}
+
 	sqlDB := stdlib.OpenDBFromPool(pool)
 	defer sqlDB.Close()
 
