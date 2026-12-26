@@ -140,3 +140,26 @@ func TestRemuxBrokenVideo(t *testing.T) {
 		t.Error("a partial file was left in place")
 	}
 }
+
+// x264 writes its settings into an information unit of the stream, which stands here for the
+// place an AVCHD camera writes there.
+func TestRemuxDropsWhatACameraWritesIntoTheStream(t *testing.T) {
+	in := filepath.Join("testdata", "camcorder.mts")
+	before, err := os.ReadFile(in)
+	if err != nil || !bytes.Contains(before, []byte("x264 - core")) {
+		t.Fatalf("the fixture lacks the unit: %v", err)
+	}
+	for _, name := range []string{"camcorder.mts", "camera.avi", "film.mkv"} {
+		out := filepath.Join(t.TempDir(), "clean.mov")
+		if err := Remux(context.Background(), filepath.Join("testdata", name), out); err != nil {
+			t.Fatal(err)
+		}
+		after, err := os.ReadFile(out)
+		if err != nil || len(after) == 0 {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if name == "camcorder.mts" && bytes.Contains(after, []byte("x264 - core")) {
+			t.Error("the unit is still there")
+		}
+	}
+}

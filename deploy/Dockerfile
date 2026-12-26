@@ -41,9 +41,10 @@ ENV FFMPEG_OPTIONS="--prefix=/opt/ffmpeg \
     --disable-ffplay --disable-avdevice --disable-network \
     --enable-zlib --enable-libzimg --enable-libdav1d \
     --enable-protocol=file,pipe \
-    --enable-demuxer=mov \
-    --enable-parser=h264,hevc,vp9,av1,mpeg4video,mjpeg,aac \
-    --enable-decoder=h264,hevc,vp9,libdav1d,mpeg4,h263,mjpeg,prores,aac \
+    --enable-demuxer=mov,avi,matroska,mpegts \
+    --enable-parser=h264,hevc,vp9,av1,mpeg4video,mpegvideo,mjpeg,aac,ac3,mpegaudio \
+    --enable-decoder=h264,hevc,vp9,libdav1d,mpeg4,h263,mjpeg,prores,aac,mpeg1video,mpeg2video,msmpeg4v1,msmpeg4v2,msmpeg4v3,dvvideo,svq1,svq3,cinepak \
+    --enable-bsf=filter_units,h264_metadata,hevc_metadata,aac_adtstoasc \
     --enable-filter=scale,format,null,transpose,hflip,vflip,zscale,tonemap \
     --enable-encoder=png \
     --enable-muxer=image2,mov"
@@ -64,7 +65,7 @@ RUN ./configure $FFMPEG_OPTIONS \
         --enable-vaapi --enable-opencl \
         --enable-hwaccel=h264_vaapi,hevc_vaapi,vp9_vaapi,av1_vaapi \
         --enable-filter=scale_vaapi,tonemap_opencl,hwmap,hwupload,hwdownload,aformat,aresample,anull \
-        --enable-decoder=alac,pcm_s16le,pcm_s24le \
+        --enable-decoder=alac,pcm_s16le,pcm_s24le,pcm_u8,ac3,eac3,mp2,mp3 \
         --enable-encoder=h264_vaapi,aac \
         --enable-muxer=mp4 \
     && grep -q '^#define HAVE_VAAPI_DRM 1' config.h \
@@ -83,7 +84,7 @@ RUN ./configure $FFMPEG_OPTIONS \
         --enable-vaapi \
         --enable-hwaccel=h264_vaapi,hevc_vaapi,vp9_vaapi,av1_vaapi \
         --enable-filter=scale_vaapi,hwmap,hwupload,hwdownload,aformat,aresample,anull \
-        --enable-decoder=alac,pcm_s16le,pcm_s24le \
+        --enable-decoder=alac,pcm_s16le,pcm_s24le,pcm_u8,ac3,eac3,mp2,mp3 \
         --enable-encoder=h264_vaapi,aac \
         --enable-muxer=mp4 \
     && grep -q '^#define HAVE_VAAPI_DRM 1' config.h \

@@ -12,7 +12,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 - A file deleted from a library folder can be uploaded again from a phone; its photo is then kept in the library and stays in the trash until the file returns to the folder. While no scan has found the file away, uploads are asked to try again.
 - A library folder scan restores a lost original from a file it had recorded as a duplicate, and uploads are no longer refused for good after a folder file is overwritten with something else.
 - The details of a folder or Google Takeout import list the paths of unsupported files. Imports finished before this version show only their number.
-- MP4 videos branded XAVC, 3GP videos and old MOV files without a file type header are imported. Library folders read files skipped before again at their next scan. Some old codecs can be imported but not processed.
+- MP4 videos branded XAVC, 3GP videos and old MOV files without a file type header are imported. Library folders read files skipped before again at their next scan. AVI, MKV and MTS (AVCHD) videos and Sorenson and Cinepak codecs are imported too; most browsers cannot play them, so they show a still image and can be downloaded.
 - Uploads in the browser belong to the account that started them: they stop when the account changes, and logging out during an upload asks first.
 - On a new installation, `create-admin` run while the server is starting no longer fails on the database migrations.
 

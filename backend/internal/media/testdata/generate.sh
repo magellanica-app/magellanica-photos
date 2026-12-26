@@ -58,6 +58,13 @@ exiftool -q -overwrite_original '-Keys:CreationDate=2024:05:01 12:00:00+02:00' v
 ffmpeg -hide_banner -loglevel error -y -f lavfi -i color=c=red:s=176x144:r=15:d=1 \
     -c:v h263 -threads 1 phone.3gp
 
+# Videos of old cameras and camcorders.
+clip -c:v msmpeg4 -f avi camera.avi
+clip -f matroska film.mkv
+clip -f mpegts -mpegts_m2ts_mode 1 camcorder.mts
+ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc=size=160x112:rate=10 -t 1 -c:v svq1 sorenson.mov
+ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc=size=160x112:rate=10 -t 1 -c:v cinepak cinepak.mov
+
 # Tagged as HLG, as an iPhone records by default, so the poster is tone mapped.
 clip -pix_fmt yuv420p10le -vf setparams=color_primaries=bt2020:color_trc=arib-std-b67:colorspace=bt2020nc hdr.mp4
 

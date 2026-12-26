@@ -960,7 +960,7 @@ const ru: typeof en = {
     pairingNeedsHttps: 'Откройте эту страницу по HTTPS или задайте в PUBLIC_URL адрес с HTTPS.',
     fileTooLarge: 'Файл слишком большой',
     demoLibraryFull: 'В демо на одну учётную запись не больше 100 файлов и 300 МБ.',
-    unsupportedFormat: 'Поддерживаются только фото JPEG, PNG, WebP, HEIC, TIFF и RAW с камер, а также видео MP4, MOV и 3GP',
+    unsupportedFormat: 'Поддерживаются только фото JPEG, PNG, WebP, HEIC, TIFF и RAW с камер, а также видео MP4, MOV, 3GP, AVI, MKV и MTS',
     bulkLimit: 'Действие применяется к 1–{max} фото за раз',
     searchUnavailable: 'Поиск по описанию недоступен, пока ML-сервис выключен',
     queryLength: 'Описание — от 1 до {max} символов',

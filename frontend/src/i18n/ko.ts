@@ -959,7 +959,7 @@ const ko: typeof en = {
     pairingNeedsHttps: 'HTTPS로 이 페이지를 열거나 PUBLIC_URL을 HTTPS 주소로 설정하세요.',
     fileTooLarge: '파일이 너무 큽니다',
     demoLibraryFull: '데모에서는 계정당 최대 100개 파일과 300MB까지 허용됩니다.',
-    unsupportedFormat: 'JPEG, PNG, WebP, HEIC, TIFF 및 카메라 RAW 사진과 MP4, MOV, 3GP 동영상만 지원합니다',
+    unsupportedFormat: 'JPEG, PNG, WebP, HEIC, TIFF 및 카메라 RAW 사진과 MP4, MOV, 3GP, AVI, MKV, MTS 동영상만 지원합니다',
     bulkLimit: '한 번에 1~{max}장의 사진에만 작업할 수 있습니다',
     searchUnavailable: 'ML 서비스가 꺼져 있어 설명으로 검색을 사용할 수 없습니다',
     queryLength: '설명은 1~{max}자여야 합니다',

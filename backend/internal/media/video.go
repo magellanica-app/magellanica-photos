@@ -100,7 +100,12 @@ func Poster(ctx context.Context, path string, video Video) ([]byte, error) {
 		}
 		slog.Warn("tone map video poster, using the frame as it is", "path", path, "error", err)
 	}
-	return frame(ctx, path, at, "")
+	png, err := frame(ctx, path, at, "")
+	if err == nil || ToolMissing(err) || at == 0 {
+		return png, err
+	}
+	// A seek in a transport stream may land between key frames, where nothing decodes.
+	return frame(ctx, path, 0, "")
 }
 
 func frame(ctx context.Context, path string, at float64, filter string) ([]byte, error) {

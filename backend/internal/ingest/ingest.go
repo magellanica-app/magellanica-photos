@@ -59,10 +59,10 @@ var (
 // folder scan remembers the files it found unsupported and reads them again only after
 // they change or this number grows, so a format added later brings its files in at the
 // next scan with no migration. Raise it in the commit that adds a format.
-const SupportVersion = 3
+const SupportVersion = 4
 
 // ErrUnsupportedMessage tells a client which files are supported.
-const ErrUnsupportedMessage = "only JPEG, PNG, WebP, HEIC, TIFF and camera RAW photos and MP4, MOV and 3GP videos are supported"
+const ErrUnsupportedMessage = "only JPEG, PNG, WebP, HEIC, TIFF and camera RAW photos and MP4, MOV, 3GP, AVI, MKV and MTS videos are supported"
 
 // Service adds photos and videos to the library.
 type Service struct {
@@ -659,13 +659,33 @@ func detectNamedMIME(head []byte, name string) (string, bool) {
 	if mime, ok := detectMIME(head); ok {
 		return mime, true
 	}
+	if len(head) >= 12 && string(head[:4]) == "RIFF" && string(head[8:12]) == "AVI " {
+		return "video/x-msvideo", true
+	}
+	// Matroska names its document type in the header; WebM, which shares the magic, is not taken.
+	if len(head) >= 4 && string(head[:4]) == "\x1a\x45\xdf\xa3" && bytes.Contains(head, []byte("matroska")) {
+		return "video/x-matroska", true
+	}
 	switch strings.ToLower(filepath.Ext(cleanName(name))) {
+	case ".mts", ".m2ts":
+		if isTransportStream(head) {
+			return "video/mp2t", true
+		}
 	case ".mov", ".qt":
 		if isLegacyQuickTime(head) {
 			return "video/quicktime", true
 		}
 	}
 	return "", false
+}
+
+// isTransportStream looks for the sync byte of three packets in a row: the 188 bytes of an
+// MPEG transport stream, or the 192 of AVCHD, which puts a time code before each.
+func isTransportStream(head []byte) bool {
+	synced := func(first, size int) bool {
+		return len(head) > first+2*size && head[first] == 0x47 && head[first+size] == 0x47 && head[first+2*size] == 0x47
+	}
+	return synced(0, 188) || synced(4, 192)
 }
 
 // isLegacyQuickTime looks for a movie header or media data behind optional

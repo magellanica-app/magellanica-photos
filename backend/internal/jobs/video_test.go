@@ -97,6 +97,11 @@ func TestProcessAdditionalVideoFormats(t *testing.T) {
 		{"sony.mp4", "video/mp4", xavc},
 		{"legacy.mov", "video/quicktime", legacy},
 		{"phone.3gp", "video/3gpp", fixture("phone.3gp")},
+		{"camera.avi", "video/x-msvideo", fixture("camera.avi")},
+		{"film.mkv", "video/x-matroska", fixture("film.mkv")},
+		{"camcorder.mts", "video/mp2t", fixture("camcorder.mts")},
+		{"sorenson.mov", "video/quicktime", fixture("sorenson.mov")},
+		{"cinepak.mov", "video/quicktime", fixture("cinepak.mov")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
