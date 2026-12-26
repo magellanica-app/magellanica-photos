@@ -7,6 +7,7 @@ import AlbumCard from '../components/AlbumCard.vue'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import EmptyState from '../components/EmptyState.vue'
+import LoadFailed from '../components/LoadFailed.vue'
 import { apiError } from '../i18n/apiErrors'
 import NameDialog from '../components/NameDialog.vue'
 import ShareDialog from '../components/ShareDialog.vue'
@@ -29,6 +30,7 @@ const withShared = computed(() => auth.user?.albumsIncludeShared ?? true)
 const savingScope = ref(false)
 const albums = computed(() => (withShared.value ? [...own.value, ...others.value].sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id) : own.value))
 const loaded = ref(false)
+const failed = ref(false)
 const error = ref('')
 
 const createOpen = ref(false)
@@ -46,6 +48,7 @@ onMounted(() => {
 
 async function load() {
   const [mine, shared] = await Promise.all([api.GET('/albums'), api.GET('/albums/shared')])
+  failed.value = !mine.data || !shared.data
   own.value = mine.data ?? []
   others.value = shared.data ?? []
   loaded.value = true
@@ -139,8 +142,9 @@ function startDelete(album: Album) {
     <div class="page-section pt-0">
       <v-alert v-if="error" type="error" density="compact" class="mb-4" :title="error" />
 
+      <LoadFailed v-if="failed" @retry="load" />
       <EmptyState
-        v-if="loaded && albums.length === 0"
+        v-else-if="loaded && albums.length === 0"
         icon="fa-book-open"
         :title="t('albums.none')"
         :text="t('albums.noneText')"

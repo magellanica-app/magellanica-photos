@@ -5,6 +5,7 @@ import { api, type Tag } from '../api/client'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import EmptyState from '../components/EmptyState.vue'
+import LoadFailed from '../components/LoadFailed.vue'
 import { apiError } from '../i18n/apiErrors'
 import NameDialog from '../components/NameDialog.vue'
 import { useTagsStore } from '../stores/tags'
@@ -19,10 +20,14 @@ const renameOpen = ref(false)
 const deleting = shallowRef<Tag | null>(null)
 const deleteOpen = ref(false)
 
-onMounted(async () => {
-  await tags.load()
+const failed = ref(false)
+
+async function load() {
+  failed.value = !(await tags.load())
   loaded.value = true
-})
+}
+
+onMounted(load)
 
 async function rename(name: string) {
   const { error: failure } = await api.PATCH('/tags/{id}', { params: { path: { id: renaming.value!.id } }, body: { name } })
@@ -56,7 +61,9 @@ function startDelete(tag: Tag) {
     <div class="page-section">
       <v-alert v-if="error" type="error" density="compact" class="mb-4" :title="error" />
 
-      <EmptyState v-if="loaded && tags.tags.length === 0" icon="fa-tags" :title="t('tags.none')" :text="t('tags.noneText')">
+      <LoadFailed v-if="failed" @retry="load" />
+
+      <EmptyState v-else-if="loaded && tags.tags.length === 0" icon="fa-tags" :title="t('tags.none')" :text="t('tags.noneText')">
         <template #actions>
           <v-btn :text="t('common.openTimeline')" color="primary" to="/" />
         </template>

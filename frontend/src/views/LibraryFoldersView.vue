@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadFailed from '../components/LoadFailed.vue'
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 
 import { api, type LibraryFile, type LibraryFolder } from '../api/client'
@@ -24,6 +25,7 @@ const available = shallowRef<string[]>([])
 const owner = ref<number | null>(null)
 const path = ref<string | null>(null)
 const interval = ref(600)
+const failed = ref(false)
 const error = ref('')
 type FileKind = 'problems' | 'duplicates' | 'unsupported'
 
@@ -63,7 +65,9 @@ onUnmounted(() => clearInterval(timer))
 
 async function load() {
   const { data } = await api.GET('/library-folders')
-  folders.value = data ?? []
+  // A failed poll keeps the list shown.
+  failed.value = !data && folders.value.length === 0
+  if (data) folders.value = data
 }
 
 async function loadAvailable() {
@@ -174,7 +178,8 @@ function summary(folder: LibraryFolder) {
         <v-btn type="submit" color="primary" :text="t('library.add')" :disabled="owner === null || path === null" />
       </v-form>
 
-      <v-table v-if="folders.length > 0">
+      <LoadFailed v-if="failed" @retry="load" />
+      <v-table v-else-if="folders.length > 0">
         <thead>
           <tr>
             <th>{{ t('folderAlbum.folder') }}</th>

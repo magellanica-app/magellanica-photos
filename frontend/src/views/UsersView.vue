@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadFailed from '../components/LoadFailed.vue'
 import { computed, onMounted, ref, shallowRef } from 'vue'
 
 import { api, type Role, type User } from '../api/client'
@@ -23,6 +24,7 @@ const roles = computed<{ title: string; value: Role }[]>(() => [
 const createOpen = ref(false)
 const form = ref<{ login: string; password: string; role: Role }>({ login: '', password: '', role: 'user' })
 const formError = ref('')
+const failed = ref(false)
 
 const passwordFor = shallowRef<User | null>(null)
 const newPassword = ref('')
@@ -32,6 +34,7 @@ onMounted(load)
 
 async function load() {
   const { data } = await api.GET('/users')
+  failed.value = !data
   users.value = data ?? []
 }
 
@@ -95,7 +98,8 @@ async function savePassword() {
 
       <v-alert v-if="error" type="error" density="compact" class="mb-4" :title="error" />
 
-      <v-table>
+      <LoadFailed v-if="failed" @retry="load" />
+      <v-table v-else>
         <thead>
           <tr>
             <th>{{ t('users.login') }}</th>

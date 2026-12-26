@@ -8,6 +8,7 @@ type Known = [RegExp, (match: RegExpMatchArray) => string]
 
 const known: Known[] = [
   [/^wrong login or password$/, () => t('apiErrors.wrongLogin')],
+  [/^the server cannot be reached$/, () => t('apiErrors.unreachable')],
   [/^the current password is wrong$/, () => t('apiErrors.wrongPassword')],
   [/^a password must be (\d+) to (\d+) characters$/, (m) => t('apiErrors.passwordLength', { min: m[1], max: m[2] })],
   [/^a login must be 2 to 64 characters/, () => t('apiErrors.loginFormat')],

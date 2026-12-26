@@ -4,6 +4,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- Albums, tags and other lists show an error with Retry when the server cannot be reached or fails, instead of looking empty.
 - The administration page shows the last database dump and warns when it is old. The backup service checks each new dump, tries a failed one again, makes up for a missed night and refuses a `BACKUP_KEEP` below 1. **Take the `backup` service from the new Compose file:** a new image alone does not change it.
 
 - Failed photos can be processed again: a button in the queue on the administration page, and `render-previews`. Photos left in processing after crashes are queued again or shown as failed.

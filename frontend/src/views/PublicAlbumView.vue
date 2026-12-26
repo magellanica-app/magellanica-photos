@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // What a visitor of a public link sees: the album's photos as previews, with a viewer, and a password
 // form first when the link has one. It uses the public API only and needs no account.
+import LoadFailed from '../components/LoadFailed.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -22,20 +23,24 @@ const loading = ref(true)
 
 const password = ref('')
 const error = ref('')
+const failed = ref(false)
 const submitting = ref(false)
 
 async function load() {
   loading.value = true
   const params = { params: { path: { token: token.value } } }
   const { data, response } = await api.GET('/public/{token}', params)
+  failed.value = false
   if (!data) {
     missing.value = response.status === 404
+    failed.value = !missing.value
     loading.value = false
     return
   }
   album.value = data
   if (data.unlocked) {
     const list = await api.GET('/public/{token}/photos', params)
+    failed.value = !list.data
     photos.value = list.data ?? []
   }
   loading.value = false
@@ -142,6 +147,7 @@ onBeforeUnmount(() => {
     </header>
 
     <v-progress-linear v-if="loading" indeterminate />
+    <LoadFailed v-else-if="failed" @retry="load" />
     <v-container v-else-if="missing" class="publicAlbum__message" data-testid="public-missing">
       <h1 class="mb-2">{{ t('publicAlbum.missing') }}</h1>
       <p class="text-medium-emphasis">{{ t('publicAlbum.missingText') }}</p>

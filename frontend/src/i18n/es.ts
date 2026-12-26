@@ -3,6 +3,7 @@ import type en from './en'
 
 const es: typeof en = {
   common: {
+    loadFailed: 'No se pudo cargar la página',
     cancel: 'Cancelar',
     close: 'Cerrar',
     create: 'Crear',
@@ -947,6 +948,7 @@ const es: typeof en = {
     },
   },
   apiErrors: {
+    unreachable: 'No se puede conectar con el servidor',
     sourceUnavailable: 'El archivo de esta foto en la carpeta de la biblioteca no se puede leer ahora. Vuelve a intentarlo después del próximo análisis.',
     noSpace: 'No hay suficiente espacio libre en el servidor. Contacte con el administrador del sistema.',
     demoNoSpace: 'La demo se ha quedado sin espacio. Las subidas están en pausa hasta el reinicio diario.',

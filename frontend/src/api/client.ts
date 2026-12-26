@@ -68,7 +68,15 @@ export function notifyUnauthorized() {
   onUnauthorized()
 }
 
+// What a request answers when there is no response at all, so that every caller sees an error
+// as it does for one from the server.
+export const UNREACHABLE = 'the server cannot be reached'
+
 api.use({
+  onError({ request }) {
+    if (request.signal.aborted) return undefined // Given up on by the caller: it throws.
+    return Response.json({ error: UNREACHABLE }, { status: 503 })
+  },
   onResponse({ request, response }) {
     if (!request.signal.aborted && response.status === 401 && !request.url.endsWith('/login') && !request.url.endsWith('/me')) {
       onUnauthorized()

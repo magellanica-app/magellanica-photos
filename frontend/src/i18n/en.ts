@@ -3,6 +3,7 @@
 // English writes as "one | other". A literal @, {, } or | must be written as {'@'} and so on.
 export default {
   common: {
+    loadFailed: 'Could not load this page',
     cancel: 'Cancel',
     close: 'Close',
     create: 'Create',
@@ -948,6 +949,7 @@ export default {
     },
   },
   apiErrors: {
+    unreachable: 'The server cannot be reached',
     sourceUnavailable: "The photo's file in the library folder cannot be read right now. Try again after the next scan.",
     noSpace: 'There is not enough free disk space on the server. Contact the system administrator.',
     demoNoSpace: 'The demo is out of disk space. Uploads are paused until the daily reset.',

@@ -4,6 +4,7 @@ import type en from './en'
 
 const it: typeof en = {
   common: {
+    loadFailed: 'Impossibile caricare la pagina',
     cancel: 'Annulla',
     close: 'Chiudi',
     create: 'Crea',
@@ -948,6 +949,7 @@ const it: typeof en = {
     },
   },
   apiErrors: {
+    unreachable: 'Il server non è raggiungibile',
     sourceUnavailable: 'Il file di questa foto nella cartella della libreria non è leggibile al momento. Riprova dopo la prossima scansione.',
     noSpace: 'Sul server non c’è abbastanza spazio libero. Contatta l’amministratore di sistema.',
     demoNoSpace: 'La demo ha esaurito lo spazio. I caricamenti sono sospesi fino al ripristino giornaliero.',

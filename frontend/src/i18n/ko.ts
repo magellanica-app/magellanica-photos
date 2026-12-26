@@ -4,6 +4,7 @@ import type en from './en'
 
 const ko: typeof en = {
   common: {
+    loadFailed: '페이지를 불러올 수 없습니다',
     cancel: '취소',
     close: '닫기',
     create: '만들기',
@@ -947,6 +948,7 @@ const ko: typeof en = {
     },
   },
   apiErrors: {
+    unreachable: '서버에 연결할 수 없습니다',
     sourceUnavailable: '라이브러리 폴더에 있는 이 사진의 파일을 지금 읽을 수 없습니다. 다음 스캔 후 다시 시도하세요.',
     noSpace: '서버의 디스크 공간이 부족합니다. 시스템 관리자에게 문의하세요.',
     demoNoSpace: '데모의 디스크 공간이 모두 찼습니다. 매일 초기화할 때까지 업로드가 중지됩니다.',

@@ -4,6 +4,7 @@ import type en from './en'
 
 const zh: typeof en = {
   common: {
+    loadFailed: '无法加载页面',
     cancel: '取消',
     close: '关闭',
     create: '创建',
@@ -947,6 +948,7 @@ const zh: typeof en = {
     },
   },
   apiErrors: {
+    unreachable: '无法连接服务器',
     sourceUnavailable: '资料库文件夹中这张照片的文件目前无法读取。请在下次扫描后重试。',
     noSpace: '服务器磁盘空间不足。请联系系统管理员。',
     demoNoSpace: '演示站点的磁盘空间已用完。上传暂停，每日重置后恢复。',

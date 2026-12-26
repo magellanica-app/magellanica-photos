@@ -3,6 +3,7 @@ import type en from './en'
 
 const de: typeof en = {
   common: {
+    loadFailed: 'Die Seite konnte nicht geladen werden',
     cancel: 'Abbrechen',
     close: 'Schließen',
     create: 'Erstellen',
@@ -947,6 +948,7 @@ const de: typeof en = {
     },
   },
   apiErrors: {
+    unreachable: 'Der Server ist nicht erreichbar',
     sourceUnavailable: 'Die Datei dieses Fotos im Bibliotheksordner kann derzeit nicht gelesen werden. Versuchen Sie es nach dem nächsten Scan erneut.',
     noSpace: 'Auf dem Server ist nicht genug Speicherplatz frei. Wenden Sie sich an den Systemadministrator.',
     demoNoSpace: 'In der Demo ist der Speicherplatz aufgebraucht. Uploads sind bis zum täglichen Zurücksetzen pausiert.',

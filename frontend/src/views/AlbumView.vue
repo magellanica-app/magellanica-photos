@@ -7,6 +7,7 @@ import AppPageHeader from '../components/AppPageHeader.vue'
 import AlbumLinksDialog from '../components/AlbumLinksDialog.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import EmptyState from '../components/EmptyState.vue'
+import LoadFailed from '../components/LoadFailed.vue'
 import { apiError } from '../i18n/apiErrors'
 import NameDialog from '../components/NameDialog.vue'
 import PhotoBrowser, { type ExtraAction } from '../components/PhotoBrowser.vue'
@@ -48,19 +49,27 @@ const notice = computed(() => {
 const breadcrumbs = computed(() => [{ title: t('nav.albums'), to: '/albums' }])
 const photoCount = computed(() => t('common.photos', album.value?.photoCount ?? 0))
 
-onMounted(async () => {
+async function open() {
   await loadAlbum()
   if (album.value) {
     await photos.open({ album: id.value })
   }
-})
+}
+
+onMounted(open)
+
+const failed = ref(false)
 
 async function loadAlbum() {
-  const { data } = await api.GET('/albums/{id}', { params: { path: { id: id.value } } })
+  const { data, response } = await api.GET('/albums/{id}', { params: { path: { id: id.value } } })
   if (!data) {
-    await router.replace('/albums')
+    // Only an album that is not there sends the user away. A failed reread of the header
+    // keeps the one shown.
+    if (response.status === 404) await router.replace('/albums')
+    else failed.value = !album.value
     return
   }
+  failed.value = false
   album.value = data
 }
 
@@ -155,7 +164,10 @@ async function resetCover() {
 </script>
 
 <template>
-  <UploadDropZone v-if="album" :hint="t('album.drop')" :disabled="!canAdd" @files="(chosen) => uploads.add(chosen.files, uploadTarget, chosen.skipped)">
+  <div v-if="failed" class="page">
+    <LoadFailed @retry="open" />
+  </div>
+  <UploadDropZone v-else-if="album" :hint="t('album.drop')" :disabled="!canAdd" @files="(chosen) => uploads.add(chosen.files, uploadTarget, chosen.skipped)">
     <PhotoBrowser ref="browser" :mode="mode" :extra-actions="mode === 'library' ? albumActions : undefined" :set-cover="owned ? setCover : undefined" :selects-others="owned" @tagged="loadAlbum">
       <template #header>
         <AppPageHeader :title="album.name" :description="photoCount" keep-description :breadcrumbs="breadcrumbs">

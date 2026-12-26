@@ -4,6 +4,7 @@ import type en from './en'
 
 const ja: typeof en = {
   common: {
+    loadFailed: 'ページを読み込めませんでした',
     cancel: 'キャンセル',
     close: '閉じる',
     create: '作成',
@@ -947,6 +948,7 @@ const ja: typeof en = {
     },
   },
   apiErrors: {
+    unreachable: 'サーバーに接続できません',
     sourceUnavailable: 'ライブラリフォルダー内のこの写真のファイルは、現在読み込めません。次回のスキャン後にもう一度お試しください。',
     noSpace: 'サーバーのディスク容量が足りません。システム管理者に連絡してください。',
     demoNoSpace: 'デモのディスク容量がなくなりました。毎日のリセットまでアップロードを停止しています。',
