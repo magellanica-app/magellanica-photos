@@ -21,6 +21,7 @@ import (
 
 	"github.com/magellanica-app/magellanica-photos/backend/internal/auth"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ingest"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 )
 
@@ -349,6 +350,10 @@ func (s *server) checkPhotos(w http.ResponseWriter, r *http.Request) {
 			state = "purged"
 		} else {
 			present, err := s.Layout.HasOriginal(ownerID, row.Sha256, row.Mime, row.SourcePath, row.Size)
+			if errors.Is(err, storage.ErrNoLibrary) {
+				internalError(w, r, err)
+				return
+			}
 			switch {
 			case err != nil || !present:
 				state = "missing"

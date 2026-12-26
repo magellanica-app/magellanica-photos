@@ -35,6 +35,9 @@ func setup(t *testing.T) *env {
 	if err := layout.Ensure(); err != nil {
 		t.Fatal(err)
 	}
+	if err := layout.Mark(); err != nil {
+		t.Fatal(err)
+	}
 	client, err := jobs.NewInsertClient(pool)
 	if err != nil {
 		t.Fatal(err)
@@ -116,8 +119,8 @@ func TestScan(t *testing.T) {
 			t.Errorf("status = %s, want pending", photo.Status)
 		}
 	}
-	if entries, _ := os.ReadDir(filepath.Join(e.layout.Library, "originals")); len(entries) != 0 {
-		t.Errorf("the library holds %d owner folders, want none: nothing is copied", len(entries))
+	if entries, _ := os.ReadDir(filepath.Join(e.layout.Library, "originals")); len(entries) != 1 { // The marker.
+		t.Errorf("the library holds %d entries, want the marker only: nothing is copied", len(entries))
 	}
 
 	// A second scan reads no file: the known ones are unchanged, the unsupported one is looked at again.

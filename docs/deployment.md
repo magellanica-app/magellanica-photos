@@ -393,6 +393,8 @@ The dump and the snapshot of the originals are taken at different times. A photo
 This works on the same installation or on a new one. Use the same version of the application or a newer one: migrations run forward only, so a newer version upgrades an older dump when it starts.
 
 1. Restore the originals into `LIBRARY_DIR` from the snapshot, unless they are intact. Empty `CACHE_DIR`, as every preview is made again.
+
+   The application marks its library folder with `originals/.magellanica-library` and does not start when the database lists photos and neither the marker nor any of their files is there, as when the disk is not mounted. If the originals are really lost and you want to upload them again, create that file by hand, empty, owned by the user the application runs as.
 2. Copy the dump into `BACKUP_DIR`.
 3. Stop the application, leaving the database and the `backup` container running. On a new installation, start only those two:
 

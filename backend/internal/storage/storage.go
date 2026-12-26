@@ -92,6 +92,13 @@ func (l Layout) HasOriginal(ownerID int64, sha256 []byte, mime string, sourcePat
 	// Do not follow a link at the last step or block on an unexpected FIFO.
 	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if errors.Is(err, os.ErrNotExist) {
+		if sourcePath == nil {
+			marked, err := l.Marked()
+			if err == nil && !marked {
+				err = ErrNoLibrary
+			}
+			return false, err
+		}
 		return false, nil
 	}
 	if err != nil {

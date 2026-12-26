@@ -188,6 +188,9 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 	monitor := &disk.Monitor{Queries: store.New(pool), MinReserve: cfg.DiskReserve, Paths: map[string]string{
 		disk.Library: cfg.LibraryDir, disk.Cache: cfg.CacheDir, disk.Import: cfg.ImportDir, disk.Folders: cfg.FoldersDir,
 	}}
+	if err := ingest.CheckLibrary(ctx, store.New(pool), layout); err != nil {
+		return err
+	}
 	if err := layout.Ensure(); err != nil {
 		return err
 	}

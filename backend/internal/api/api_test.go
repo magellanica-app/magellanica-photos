@@ -90,6 +90,9 @@ func setupWith(t *testing.T, change func(*Deps)) *env {
 	if err := layout.Ensure(); err != nil {
 		t.Fatal(err)
 	}
+	if err := layout.Mark(); err != nil {
+		t.Fatal(err)
+	}
 	client, err := jobs.NewInsertClient(pool)
 	if err != nil {
 		t.Fatal(err)
