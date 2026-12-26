@@ -68,19 +68,20 @@ This runs release `0.8.0` with PostgreSQL and the nightly backup, over HTTPS. Ru
 mkdir magellanica-photos && cd magellanica-photos
 curl -fsSL -o docker-compose.yml \
   https://raw.githubusercontent.com/magellanica-app/magellanica-photos/v0.8.0/deploy/compose.image.yaml
-cat > .env <<ENV
+(umask 077; cat > .env <<ENV
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 APP_DB_PASSWORD=$(openssl rand -hex 24)
 MEDIA_TOKEN=$(openssl rand -hex 32)
 IMAGE_TAG=0.8.0
 ENV
+)
 mkdir -p data/library data/cache data/import data/folders data/tls
 sudo chown 1000:1000 data/library data/cache data/tls
 docker compose up -d
 docker compose exec app magellanica-photos create-admin admin
 ```
 
-The passwords are made for you and kept in `.env`. The last command waits for the administrator's password. Then open `https://<address of the NAS>:10304/`; to use another port, set `HTTPS_PORT` in `.env`. The application makes its own certificate, so the browser warns about it once; you can also use [a certificate of your own](docs/deployment.md#a-certificate-of-your-own).
+The passwords are made for you and kept in `.env`, which only your user can read. The last command waits for the administrator's password. Then open `https://<address of the NAS>:10304/`; to use another port, set `HTTPS_PORT` in `.env`. The application makes its own certificate, so the browser warns about it once; you can also use [a certificate of your own](docs/deployment.md#a-certificate-of-your-own).
 
 The [deployment guide](docs/deployment.md) covers the settings, TrueNAS, WebDAV, folder imports and backups. The `.env` above keeps you on this release, so `docker compose pull` alone brings nothing new: follow [Updating](docs/deployment.md#updating).
 

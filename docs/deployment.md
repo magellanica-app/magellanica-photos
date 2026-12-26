@@ -6,6 +6,7 @@ The application runs on the NAS as containers: the application, its [media servi
 
 ```sh
 cp deploy/.env.example deploy/.env
+chmod 600 deploy/.env
 ```
 
 Edit `deploy/.env`:
@@ -432,6 +433,8 @@ docker compose logs backup
 
 A dump made by hand, as in [Operations](#operations), is kept as long as its name does not start with `photos-`.
 
+The nightly dumps are readable by root alone, as they hold password hashes, link tokens and the places of photos: copy them elsewhere with `sudo`. A dump made by hand, and files made before this, keep wider rights. On an installation that exists, close them and `.env` once: `chmod 600 .env` and `sudo chmod 600 data/backups/*.dump`, with your `BACKUP_DIR` if you set one.
+
 The dump and the snapshot of the originals are taken at different times. A photo uploaded in between has an original but no record after a restore, which is harmless: uploading it again reuses the original. A photo permanently deleted in between has a record but no original, and shows as failed after a restore. Taking the snapshot shortly after the dump keeps this window small.
 
 ### Restoring
@@ -807,6 +810,8 @@ services:
     command:
       - |
         trap 'exit 0' TERM INT
+        # A dump holds password hashes, link tokens and places: for its owner alone.
+        umask 077
         case "$$BACKUP_KEEP" in
           ''|*[!0-9]*) keep=0 ;;
           *) keep=$$BACKUP_KEEP ;;
