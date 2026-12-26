@@ -1,6 +1,6 @@
 # Deployment
 
-The application runs on the NAS as containers: the application, its [media service](#media-service), PostgreSQL and the nightly backup. All commands below run from the repository root.
+The application runs on the NAS as containers: the application, its [media service](#media-service), PostgreSQL and the nightly backup. [First start](#first-start) builds the application from the source. [Running from an image](#running-from-an-image), which the README's quick start does, needs no source. Commands for an installation that exists are written for the latter: run them in the folder with your `docker-compose.yml`. From the source, run them at the repository root and add `-f deploy/compose.yaml` after `docker compose`.
 
 ## First start
 
@@ -109,15 +109,15 @@ To keep Caddy, for example with a public domain, run it on its own and point it 
 
 | Task | Command |
 |---|---|
-| Show container status | `docker compose -f deploy/compose.yaml ps` |
-| Follow application logs | `docker compose -f deploy/compose.yaml logs -f app` |
-| Stop | `docker compose -f deploy/compose.yaml down` |
-| Update after pulling new code | `docker compose -f deploy/compose.yaml up -d --build` |
-| Apply migrations by hand | `docker compose -f deploy/compose.yaml exec app magellanica-photos migrate` |
-| Open psql | `docker compose -f deploy/compose.yaml exec postgres psql -U photos photos` |
-| Dump the database now | `docker compose -f deploy/compose.yaml exec backup pg_dump --format=custom --file=/backups/manual.dump` |
-| Make all previews again | `docker compose -f deploy/compose.yaml exec app magellanica-photos render-previews` |
-| Check that the stored originals are intact | `docker compose -f deploy/compose.yaml exec app magellanica-photos verify-originals` |
+| Show container status | `docker compose ps` |
+| Follow application logs | `docker compose logs -f app` |
+| Stop | `docker compose down` |
+| Update to a newer version | See [Updating](#updating) |
+| Apply migrations by hand | `docker compose exec app magellanica-photos migrate` |
+| Open psql | `docker compose exec postgres psql -U photos photos` |
+| Dump the database now | `docker compose exec backup pg_dump --format=custom --file=/backups/manual.dump` |
+| Make all previews again | `docker compose exec app magellanica-photos render-previews` |
+| Check that the stored originals are intact | `docker compose exec app magellanica-photos verify-originals` |
 
 Migrations are also applied automatically each time the application starts.
 
@@ -140,20 +140,61 @@ The **Queue** section of the administration page shows the background jobs by ki
 Preview settings apply to new photos. After changing the grid preview size, or after an update that changes how grid previews are made, queue new grid previews of all photos:
 
 ```sh
-docker compose -f deploy/compose.yaml exec app magellanica-photos render-grid
+docker compose exec app magellanica-photos render-grid
 ```
 
 The running server makes them in the background, from the viewer previews, after any new photos waiting for processing. Each photo keeps its preview format. Running the command again while jobs are waiting does not queue a photo twice. An open timeline picks up the new previews without reloading.
+
+## Updating
+
+The application applies database migrations when it starts, and they run forward only: the way back to an older version is a dump made before the update. TrueNAS has [steps of its own](#updates). With an image, in the folder of your `docker-compose.yml`:
+
+1. Dump the database. A name that starts with `photos-` would be removed in turn with the nightly dumps:
+
+   ```sh
+   docker compose exec backup pg_dump --format=custom --file=/backups/before-update.dump
+   ```
+
+2. Read [the changelog](../CHANGELOG.md) for every release after yours, up to the new one, beginning with **Before you update** where a release has it.
+3. If those notes call for the new Compose file, download it from the release, and copy your own changes, such as a [transcoder](#video-copies), into it:
+
+   ```sh
+   cp docker-compose.yml docker-compose.yml.old
+   curl -fsSL -o docker-compose.yml \
+     https://raw.githubusercontent.com/magellanica-app/magellanica-photos/vX.Y.Z/deploy/compose.image.yaml
+   ```
+
+4. In `.env`, set `IMAGE_TAG` to the new release, such as `IMAGE_TAG=X.Y.Z`. The README's quick start sets it, and while it names the old release, `pull` brings nothing new. Without `IMAGE_TAG` you run `latest`, the newest build of `master`.
+5. Pull the image and start it:
+
+   ```sh
+   docker compose pull
+   docker compose up -d
+   ```
+
+6. Check the version: reload the page and look at the foot of the sign-in page, or under **Source code** in the account menu. A release shows as `vX.Y.Z-0-g<commit>`; in a build of `master`, the number counts the commits since that release. If the page does not open, see `docker compose logs app`.
+
+From the source, make the same dump and read the changelog, then `git pull` and `docker compose -f deploy/compose.yaml up -d --build`.
+
+### Going back
+
+An older version does not check how new the database is: it may start and go wrong later. So do not only change the version back: restore the dump made before the update.
+
+1. Stop the application: `docker compose stop app`.
+2. Set `IMAGE_TAG` back to the old version, and put back the old Compose file if you replaced it.
+3. Follow [Restoring](#restoring) with `before-update.dump`. The originals are in place already.
+
+Photos added since the update are not in the restored database. Their files stay in the library, and uploading them again brings them back.
 
 ## Place names
 
 The viewer shows coordinates until the places are loaded. An administrator presses **Load place names** under **Administration → Photo metadata**, or runs once:
 
 ```sh
-docker compose -f deploy/compose.yaml exec app magellanica-photos load-places
+docker compose exec app magellanica-photos load-places
 ```
 
-Running from an image, use your compose file in place of `deploy/compose.yaml`. On TrueNAS, open the shell of the app's `app` container and run `magellanica-photos load-places`.
+On TrueNAS, open the shell of the app's `app` container and run `magellanica-photos load-places`.
 
 It downloads about 220 MB from [geonames.org](https://www.geonames.org) (data licensed CC BY 4.0) into the cache volume, removes the files afterwards, and takes a few minutes. No coordinates are sent. The photos get their names within a few minutes, and new ones about a minute after processing; reload an open page to see them. Run it again to update the data, or after a release adds a language to the interface.
 
@@ -384,7 +425,7 @@ Back up the dumps and the originals together, and keep a copy off the NAS: a sna
 The `backup` container runs `pg_dump` every day at `BACKUP_TIME` in the `TZ` time zone. It writes `photos-YYYY-MM-DD-HHMM.dump` in the PostgreSQL custom format and keeps the latest `BACKUP_KEEP` of them. Its log shows each dump with its size, or the error:
 
 ```sh
-docker compose -f deploy/compose.yaml logs backup
+docker compose logs backup
 ```
 
 A dump made by hand, as in [Operations](#operations), is kept as long as its name does not start with `photos-`.
@@ -393,35 +434,41 @@ The dump and the snapshot of the originals are taken at different times. A photo
 
 ### Restoring
 
-This works on the same installation or on a new one. Use the same version of the application or a newer one: migrations run forward only, so a newer version upgrades an older dump when it starts.
+This works on the same installation or on a new one. Use the same version of the application or a newer one: migrations run forward only, so a newer version upgrades an older dump when it starts. On a new installation, first get the Compose file, write `.env` and create the folders, as in [Running from an image](#running-from-an-image) (from the source, [First start](#first-start)), and do not start anything yet.
 
-1. Restore the originals into `LIBRARY_DIR` from the snapshot, unless they are intact. Empty `CACHE_DIR`, as every preview is made again.
+1. Restore the originals into `LIBRARY_DIR` from the snapshot, unless they are intact. Then hand the library to the user the application runs as, UID 1000 (568 on TrueNAS), with your `LIBRARY_DIR` in place of `data/library`:
+
+   ```sh
+   sudo chown -R 1000:1000 data/library
+   ```
+
+   Files that another user copied are otherwise closed to the application: it does not start, or cannot read and add photos. Empty `CACHE_DIR`, but keep the folder itself and its owner, as every preview is made again.
 
    The application marks its library folder with `originals/.magellanica-library` and does not start when the database lists photos and neither the marker nor any of their files is there, as when the disk is not mounted. If the originals are really lost and you want to upload them again, create that file by hand, empty, owned by the user the application runs as.
-2. Copy the dump into `BACKUP_DIR`.
+2. Copy the dump into `BACKUP_DIR`, creating the folder if it is not there.
 3. Stop the application, leaving the database and the `backup` container running. On a new installation, start only those two:
 
    ```sh
-   docker compose -f deploy/compose.yaml stop app
-   docker compose -f deploy/compose.yaml up -d postgres backup
+   docker compose stop app
+   docker compose up -d postgres backup
    ```
 
 4. Replace the database with the dump:
 
    ```sh
-   docker compose -f deploy/compose.yaml exec backup pg_restore --clean --if-exists --create --dbname=postgres /backups/photos-2026-11-10-0300.dump
+   docker compose exec backup pg_restore --clean --if-exists --create --dbname=postgres /backups/photos-2026-11-10-0300.dump
    ```
 
 5. Move photo numbers past the ones used since the dump. Browsers keep previews for a year by photo number, so a new photo must not get the number of one uploaded after the dump:
 
    ```sh
-   docker compose -f deploy/compose.yaml exec backup psql -c "SELECT setval(pg_get_serial_sequence('photos', 'id'), nextval(pg_get_serial_sequence('photos', 'id')) + 1000000)"
+   docker compose exec backup psql -c "SELECT setval(pg_get_serial_sequence('photos', 'id'), nextval(pg_get_serial_sequence('photos', 'id')) + 1000000)"
    ```
 
 6. If the dump was made before the installation got its [database role](#database-role), hand the restored database to it:
 
    ```sh
-   docker compose -f deploy/compose.yaml run --rm --no-deps app magellanica-photos db-role-sql | docker compose -f deploy/compose.yaml exec -T postgres psql -U photos -d photos -v ON_ERROR_STOP=1
+   docker compose run --rm --no-deps app magellanica-photos db-role-sql | docker compose exec -T postgres psql -U photos -d photos -v ON_ERROR_STOP=1
    ```
 
    It does no harm to a newer dump.
@@ -429,13 +476,17 @@ This works on the same installation or on a new one. Use the same version of the
 7. Start everything and queue new previews of all photos:
 
    ```sh
-   docker compose -f deploy/compose.yaml up -d
-   docker compose -f deploy/compose.yaml exec app magellanica-photos render-previews
+   docker compose up -d
+   docker compose exec app magellanica-photos render-previews
    ```
 
 Logins and passwords are those of the dump. The previews are made in the background, after any new photos, and the **Queue** section of the administration page shows how far they are. Until a photo has them, its tile stays empty. A photo whose original is missing shows as failed.
 
-On TrueNAS, run the commands in the shell with `sudo docker exec` and the container name in place of `docker compose -f deploy/compose.yaml exec` and the service name, as in [Running on TrueNAS](#running-on-truenas). Stop and start the application container with `sudo docker stop` and `sudo docker start`.
+On TrueNAS, run the commands in the shell with `sudo docker exec` and the container name in place of `docker compose exec` and the service name (add `-i` where a command reads from a pipe), and take the names from `sudo docker ps -a`. Stop and start the application container with `sudo docker stop` and `sudo docker start`. In step 6 the application is stopped, so print the SQL from its image:
+
+```sh
+sudo docker run --rm ghcr.io/magellanica-app/magellanica-photos:latest magellanica-photos db-role-sql | sudo docker exec -i <postgres container> psql -U photos -d photos -v ON_ERROR_STOP=1
+```
 
 ## Database role
 
@@ -558,14 +609,7 @@ docker compose up -d
 docker compose exec app magellanica-photos create-admin admin
 ```
 
-To update:
-
-```sh
-docker compose pull
-docker compose up -d
-```
-
-To run a specific release or build, set `IMAGE_TAG=0.1.0` or `IMAGE_TAG=sha-<commit>` in `.env`. Going back to an older build is safe only if no migrations were added since: migrations run forward only, so after a new one an older build may not start against the database.
+To run a specific release or build, set `IMAGE_TAG=X.Y.Z` or `IMAGE_TAG=sha-<commit>` in `.env`. To move to a newer one, follow [Updating](#updating).
 
 ### Video copies
 
@@ -891,7 +935,15 @@ sudo docker exec -it <container> magellanica-photos create-admin admin
 
 ### Updates
 
-TrueNAS compares the `latest` image on the NAS with the one in the registry and shows **Update** on the app when they differ. Updating pulls the new image and recreates the containers, and migrations run on start. A pinned tag such as `0.1.0` or `sha-<commit>` never shows an update.
+TrueNAS compares the `latest` image on the NAS with the one in the registry and shows **Update** on the app when they differ. Updating pulls the new image and recreates the containers, and migrations run on start. A pinned tag such as `X.Y.Z` or `sha-<commit>` never shows an update: change it in **Edit**, in both `app` and `media`.
+
+Before updating, dump the database in the TrueNAS shell, with the name of the `backup` container from `sudo docker ps`:
+
+```sh
+sudo docker exec <backup container> pg_dump --format=custom --file=/backups/before-update.dump
+```
+
+Then read [the changelog](../CHANGELOG.md): `latest` is the newest build of `master`, so it includes what is under "Unreleased". After the update, the sign-in page shows the version. To [go back](#going-back), stop the application container, restore that dump as in [Restoring](#restoring), and only then set the old version's tag in **Edit**, which starts the application.
 
 The check needs **Check for image updates** turned on in the **Apps** settings. It runs once a day and when the Docker service starts. To check right away, run this in the TrueNAS shell and then reload the Apps page:
 

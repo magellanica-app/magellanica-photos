@@ -77,7 +77,7 @@ docker compose exec app magellanica-photos create-admin admin
 
 The passwords are made for you and kept in `.env`. The last command waits for the administrator's password. Then open `https://<address of the NAS>:10304/`; to use another port, set `HTTPS_PORT` in `.env`. The application makes its own certificate, so the browser warns about it once; you can also use [a certificate of your own](docs/deployment.md#a-certificate-of-your-own).
 
-The [deployment guide](docs/deployment.md) covers the settings, TrueNAS, WebDAV, folder imports, backups and updates.
+The [deployment guide](docs/deployment.md) covers the settings, TrueNAS, WebDAV, folder imports and backups. The `.env` above keeps you on this release, so `docker compose pull` alone brings nothing new: follow [Updating](docs/deployment.md#updating).
 
 For tens of thousands of photos, prefer copying them to the NAS and running a folder scan over uploading through the browser.
 

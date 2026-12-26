@@ -1,8 +1,10 @@
 # Changelog
 
-Changes in each release. Add changes under "Unreleased" as they are made; `make release` turns that section into the version, and CI takes the release notes from it. See [Releases](docs/development.md#releases).
+Changes in each release. Add changes under "Unreleased" as they are made; `make release` turns that section into the version, and CI takes the release notes from it. See [Releases](docs/development.md#releases). A release that asks for manual steps begins with **Before you update**. How to update is in [the deployment guide](docs/deployment.md#updating).
 
 ## Unreleased
+
+**Before you update:** dump the database: this version changes it, and an older version cannot go back without that dump. Check that the disk of the library is mounted, as the server now refuses to start when it finds none of the originals. The Compose files have not changed.
 
 - A new command, `magellanica-photos verify-originals`, reads every stored original and marks the damaged ones; uploading or importing such a file again replaces it.
 
@@ -17,6 +19,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 - On a new installation, `create-admin` run while the server is starting no longer fails on the database migrations.
 
 ## 0.8.0 - 2026-12-25
+
+**Before you update:** if you take the new Compose file, first make the `TLS_DIR` folder and follow "Moving from Caddy" in the deployment guide. An install with its own Compose file or TrueNAS YAML needs the new `backup` service to show the space for the database and backups.
 
 - **The Compose files no longer run Caddy: the application serves HTTPS itself**, on the same port, with a certificate it makes once or one of yours. An existing installation that takes the new Compose file needs a `TLS_DIR` folder first, and browsers and sync apps have to accept the new certificate; see "Moving from Caddy" in the deployment guide. Updating only the image changes nothing.
 - The application compresses its pages and API answers with gzip, over HTTP and HTTPS, so they load faster without a proxy.
@@ -36,6 +40,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## 0.7.0 - 2026-12-19
 
+**Before you update:** replace any password or token that still holds `change-me`, the database role's in the database too ("Database role" in the deployment guide), or the application does not start.
+
 - Profile and Administration now show one section at a time, with searchable settings and a section menu on phones. Administrators can save or cancel changes at the bottom of the screen and are prompted before leaving an edited section.
 - The Map page no longer asks OpenStreetMap for tiles when an administrator has hidden locations or the library has no located photos, and says under its title that OpenStreetMap sees the visitor's IP address and the area viewed, never which photos are there.
 - A paired phone that does not call the server for 90 days stops working; it stays in Profile → Phones, marked as expired, until it is disconnected, and an expired phone does not count towards the limit of 20. A phone that backs up is not affected. WebDAV app passwords do not expire.
@@ -52,6 +58,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 - A paired phone can search by description, see its owner's people and their photos, and mark favorites.
 - A paired phone can send a large file in pieces with the [tus protocol](https://tus.io) and go on after a broken connection. Unfinished uploads are kept in `library/tmp/uploads` for 14 days after their last piece. `RESUMABLE_UPLOADS=false` turns it off.
 ## 0.6.0 - 2026-12-07
+
+**Before you update:** with a Compose file, follow "Moving an existing installation" in the deployment guide, and add `MEDIA_TOKEN` to `.env` when you take the new file.
 
 - The viewer shows a photo or video in full screen, by a button or the F key.
 - A field with several chosen values, such as the filters or the people to share with, has a button that clears them all.
@@ -98,6 +106,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## 0.5.0 - 2026-11-29
 
+**Before you update:** if you use the ML service, update it together with the application.
+
 - Compare photos: a full-screen window shows two or three photos side by side, with a slider that wipes one over the other, or blinking between two. Zoom and position are shared, and the original is loaded for JPEG, PNG and WebP once you zoom in. It opens from the Similar photos page, where each group has a Compare button and the window can choose the photo to keep, and from the selection bar on any photo page when two or three photos are selected. It changes nothing by itself.
 - A Spectrum theme, chosen in the appearance menu next to Standard: its own colorful backdrop with cyan controls and an amber Upload button, lightly darkened under the top bar, navigation and the page panel, so the wallpaper stays visible. It is kept per device and does not change the Standard color scheme and contrast. With the system's higher contrast setting its surfaces become opaque.
 - Rotate a photo: the owner turns it left or right in the viewer. The original is not changed and downloads as it is; the previews turn at once, with a RAW or the original of an edited copy hidden under the photo. Search, similar photos and People follow: the photo gets a new search vector and hash, and its faces are scanned again, keeping groups you named or placed by hand. A turned photo zooms into its preview, and its Live Photo motion plays as filmed. A library file edited in another program shows the way it was saved again. Videos cannot be rotated yet, nor several photos at once. One migration runs forward only on the first start.
@@ -123,6 +133,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 - An optional activity journal for the public demo: with `ACTIVITY_LOG=true`, web sign-ins and uploads are recorded in the `activity` schema of PostgreSQL, with the outcome, the browser and system family and a random session ID, and without IP addresses or credentials. Administrators read it on a new Activity journal page. It is off by default. See [Demo activity journal](docs/development.md#demo-activity-journal).
 
 ## 0.3.0 - 2026-11-22
+
+**Before you update:** stop the old installation with `docker compose down`, using the old Compose file. The new file has another project name, so the old containers would otherwise keep running, with a second PostgreSQL on the same database folder.
 
 - The project is renamed from Fuchsia Photos to Magellanica Photos. The command is now `magellanica-photos`, the images are `ghcr.io/magellanica-app/magellanica-photos` and `magellanica-photos-transcoder` (the old images stay but are no longer updated), and the session cookie is `magellanica_session`, so everyone signs in once more. To move an existing installation, change the `image:` lines of your Compose file or TrueNAS app and use `magellanica-photos` in `docker compose exec`; the data and settings are unchanged. Old GitHub links redirect to the new repository.
 
