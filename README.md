@@ -2,7 +2,7 @@
 
 A self-hosted photo library for a home NAS. Formerly Fuchsia Photos. Photos come in from the browser, from phones over WebDAV or from a folder on the NAS, and are organized into albums and tags and shared between the people who use the server.
 
-It is built for modest hardware. It is developed and measured on an Intel N150 with 4 cores and 16 GB of memory, and runs as one Go binary next to PostgreSQL, with no Redis or other services. Search by description is optional and can run on another machine.
+It is built for modest hardware. It is developed and measured on an Intel N150 with 4 cores and 16 GB of memory, and the application is one Go binary next to PostgreSQL, with no Redis or other services. The quick start runs it as seven containers: the application, four replicas of the [media service](docs/deployment.md#media-service) that reads files in isolation, PostgreSQL and the nightly backup. Search by description is optional and can run on another machine.
 
 **Status:** in active development. See [releases](https://github.com/magellanica-app/magellanica-photos/releases) and the [roadmap](docs/roadmap.md).
 
@@ -54,6 +54,11 @@ Supported formats: JPEG, PNG, WebP, HEIC and TIFF photos, MP4 (including XAVC), 
 - Docker with Compose 2.23 or later
 - A `linux/amd64` or `linux/arm64` machine. The `arm64` image has not been tried on an ARM NAS yet
 - An SSD for the database and the previews is recommended. Originals can stay on a hard disk
+
+## Before you trust it with your photos
+
+- **The nightly dump holds the database, not the photos.** Keep a second copy of the library folder and of the dumps off the NAS: a snapshot on the same pool is lost with the pool. See [Backups](docs/deployment.md#backups).
+- **Originals are stored under names made from their content.** File names, albums, tags and descriptions are only in the database, so a copy of the library alone is a pile of unnamed files. Export is [not built yet](https://github.com/magellanica-app/magellanica-photos/issues/65). Photos in [library folders](docs/deployment.md#library-folders) keep their own names and places.
 
 ## Quick start
 

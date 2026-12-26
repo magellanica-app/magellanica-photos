@@ -14,7 +14,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       # For the role the application uses, made when the database is new.
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:-}
-    command: ["postgres", "-c", "shared_buffers=1GB", "-c", "effective_cache_size=4GB"]
+    command: ["postgres", "-c", "shared_buffers=${POSTGRES_SHARED_BUFFERS:-1GB}", "-c", "effective_cache_size=4GB"]
     volumes:
       - ${POSTGRES_DIR:-./data/postgres}:/var/lib/postgresql
     configs:

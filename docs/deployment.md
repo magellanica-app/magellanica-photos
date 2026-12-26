@@ -27,6 +27,7 @@ Edit `deploy/.env`:
 | `MEDIA_REPLICAS` | `4` | Files the media service reads at once; one more than `WORKERS` |
 | `MEDIA_SOCKET` | `/run/media/socket` | Leave it out. Set to nothing, the application reads the files itself. See [Small machines](#small-machines) |
 | `MEDIA_MEMORY_LIMIT` | `1536M` | Memory each replica of the media service may take. See [RAW photos](#raw-photos) |
+| `POSTGRES_SHARED_BUFFERS` | `1GB` | Memory PostgreSQL holds for itself, such as `256MB` where memory is short |
 | `MEMORY_LIMIT` | `1G` | Memory the application container may take |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. See [Logs](#logs) |
 | `LOG_FORMAT` | `text` | `text`, or `json` for a log collector |
