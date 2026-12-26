@@ -765,3 +765,104 @@ func TestInterruptedScanMarksNothing(t *testing.T) {
 		}
 	}
 }
+
+func (e *env) fixture(name string) []byte {
+	e.t.Helper()
+	data, err := os.ReadFile(filepath.Join(fixtures, name))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return data
+}
+
+// wantStored checks that the library holds its own copy of a photo's original.
+func (e *env) wantStored(id int64, data []byte) store.Photo {
+	e.t.Helper()
+	photo, err := e.queries.GetPhoto(context.Background(), id)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	stored, err := os.ReadFile(e.layout.Original(photo.OwnerID, photo.Sha256, photo.Mime))
+	if err != nil || !bytes.Equal(stored, data) || photo.SourcePath != nil {
+		e.t.Fatalf("photo %d is not stored in the library: source %v, %v", id, photo.SourcePath, err)
+	}
+	return photo
+}
+
+func TestScanRestoresALostOriginalOfAnUploadedPhoto(t *testing.T) {
+	e := setup(t)
+	data := e.fixture("landscape.jpg")
+	added, err := e.service.Ingest.Import(context.Background(), e.owner, bytes.NewReader(data), "one.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := e.layout.Original(e.owner, added.Photo.Sha256, added.Photo.Mime)
+	if err := os.Remove(p); err != nil {
+		t.Fatal(err)
+	}
+	e.put("one.jpg", "landscape.jpg")
+
+	res := e.scan()
+	if res.Duplicates != 1 || res.Added != 0 {
+		t.Fatalf("scan = %+v, want 1 duplicate", res)
+	}
+	e.wantStored(added.Photo.ID, data)
+}
+
+// A photo the scan put in the trash is stored again by every way a copy of its file can
+// come in, and stays in the trash.
+func TestLostFolderFileComesInAgain(t *testing.T) {
+	ways := map[string]func(*ingest.Service, int64, []byte) (ingest.Result, error){
+		"webdav or phone": func(s *ingest.Service, owner int64, data []byte) (ingest.Result, error) {
+			return s.Receive(context.Background(), owner, bytes.NewReader(data), "a.jpg")
+		},
+		"import folder": func(s *ingest.Service, owner int64, data []byte) (ingest.Result, error) {
+			return s.Import(context.Background(), owner, bytes.NewReader(data), "a.jpg")
+		},
+		"archive": func(s *ingest.Service, owner int64, data []byte) (ingest.Result, error) {
+			return s.ImportStream(context.Background(), owner, bytes.NewReader(data), "a.jpg")
+		},
+	}
+	for name, send := range ways {
+		t.Run(name, func(t *testing.T) {
+			e := setup(t)
+			e.put("a.jpg", "landscape.jpg")
+			e.put("b.jpg", "rotated.jpg") // An empty folder is taken for one that is not mounted.
+			e.scan()
+			e.scan()
+			id := *e.file("a.jpg").PhotoID
+			if err := os.Remove(filepath.Join(e.layout.Folders, "lightroom", "a.jpg")); err != nil {
+				t.Fatal(err)
+			}
+			e.scan()
+			if res := e.scan(); res.Trashed != 1 {
+				t.Fatalf("scan = %+v, want the photo trashed", res)
+			}
+
+			data := e.fixture("landscape.jpg")
+			res, err := send(e.service.Ingest, e.owner, data)
+			if err != nil || !res.InTrash || res.Photo.ID != id {
+				t.Fatalf("result = %+v, %v; want photo %d in the trash", res, err, id)
+			}
+			if photo := e.wantStored(id, data); photo.DeletedAt == nil {
+				t.Fatal("the photo left the trash")
+			}
+		})
+	}
+}
+
+// file returns what the folder remembers about one of its files.
+func (e *env) file(rel string) store.PhotoFile {
+	e.t.Helper()
+	files, err := e.queries.ListPhotoFiles(context.Background(), e.folder.ID)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	for _, f := range files {
+		if f.Path == rel {
+			return f
+		}
+	}
+	e.t.Fatalf("no row for %s", rel)
+	return store.PhotoFile{}
+}

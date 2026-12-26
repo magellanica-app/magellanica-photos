@@ -56,6 +56,25 @@ func (s *Service) ImportInPlace(ctx context.Context, ownerID int64, file io.Read
 	existing, err := queries.GetPhotoByHash(ctx, store.GetPhotoByHashParams{OwnerID: ownerID, Sha256: sum})
 	if err == nil {
 		res := importedDuplicate(existing)
+		// The library's own copy may be lost while the folder holds the same file: store it
+		// again, as a scan of an import folder does, so this is not the only copy left.
+		if existing.SourcePath == nil {
+			present, err := s.originalPresent(existing)
+			if err != nil {
+				return Result{}, err
+			}
+			if !present {
+				if err := tx.Rollback(ctx); err != nil {
+					return Result{}, fmt.Errorf("end transaction: %w", err)
+				}
+				if _, err := file.Seek(0, io.SeekStart); err != nil {
+					return Result{}, fmt.Errorf("read file: %w", err)
+				}
+				if res, err = s.Import(ctx, ownerID, file, name); err != nil {
+					return Result{}, err
+				}
+			}
+		}
 		res.MIME, res.Size = mime, size
 		return res, nil
 	}
