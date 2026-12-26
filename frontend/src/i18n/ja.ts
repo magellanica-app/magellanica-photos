@@ -794,7 +794,7 @@ const ja: typeof en = {
     duplicates: '既存',
     inTrash: 'ゴミ箱内',
     purged: '削除済み',
-    unsupported: '写真以外',
+    unsupported: '未対応',
     sidecars: 'JSON ファイル',
     matching: '編集済み {edited}、JSON のない写真 {withoutSidecar}、写真のない JSON {unmatched}',
     albumTrash: 'ゴミ箱にあるアルバムの写真',

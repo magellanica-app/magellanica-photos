@@ -794,7 +794,7 @@ const es: typeof en = {
     duplicates: 'Ya estaban',
     inTrash: 'En la papelera',
     purged: 'Eliminadas',
-    unsupported: 'No son fotos',
+    unsupported: 'No compatibles',
     sidecars: 'Archivos JSON',
     matching: '{edited} editadas, {withoutSidecar} fotos sin JSON, {unmatched} JSON sin foto',
     albumTrash: 'Fotos de álbumes en la papelera',

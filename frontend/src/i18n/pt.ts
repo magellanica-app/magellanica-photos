@@ -795,7 +795,7 @@ const pt: typeof en = {
     duplicates: 'Já existentes',
     inTrash: 'Na lixeira',
     purged: 'Excluídas',
-    unsupported: 'Não são fotos',
+    unsupported: 'Não compatíveis',
     sidecars: 'Arquivos JSON',
     matching: '{edited} editadas, {withoutSidecar} fotos sem JSON, {unmatched} JSON sem foto',
     albumTrash: 'Fotos de álbuns na lixeira',

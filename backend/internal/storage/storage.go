@@ -80,6 +80,30 @@ func (l Layout) OriginalOf(ownerID int64, sha256 []byte, mime string, sourcePath
 	return l.Original(ownerID, sha256, mime)
 }
 
+// HasOriginal checks that the original is a regular file of the recorded size.
+func (l Layout) HasOriginal(ownerID int64, sha256 []byte, mime string, sourcePath *string, size int64) (bool, error) {
+	path := l.OriginalOf(ownerID, sha256, mime, sourcePath)
+	if sourcePath != nil {
+		if err := l.CheckSource(path); err != nil {
+			return false, err
+		}
+	}
+	// Do not follow a link at the last step or block on an unexpected FIFO.
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return false, err
+	}
+	return info.Mode().IsRegular() && info.Size() == size, nil
+}
+
 // ErrUnsafeSource means a file of a library folder is, or lies behind, a symbolic link, or is not
 // a regular file. The scan never indexes a link, so a source path through one means somebody
 // changed the share after the scan, as a way to read files of the application or of others.

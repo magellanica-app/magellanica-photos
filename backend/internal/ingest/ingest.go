@@ -48,6 +48,8 @@ var (
 	ErrUnsupported = errors.New("unsupported file format")
 	// ErrTooLarge means an upload is larger than its kind of file may be.
 	ErrTooLarge = errors.New("the file is too large")
+	// ErrSourceUnavailable means the matching original in a library folder cannot be read.
+	ErrSourceUnavailable = errors.New("the original in the library folder is unavailable")
 )
 
 // SupportVersion changes whenever the formats the application supports do. A library
@@ -244,9 +246,17 @@ func (s *Service) Import(ctx context.Context, ownerID int64, file io.ReadSeeker,
 	queries := store.New(s.Pool)
 	existing, err := queries.GetPhotoByHash(ctx, store.GetPhotoByHashParams{OwnerID: ownerID, Sha256: hash.Sum(nil)})
 	if err == nil {
-		return importedDuplicate(existing), nil
-	}
-	if !errors.Is(err, pgx.ErrNoRows) {
+		present, err := s.originalPresent(existing)
+		if err != nil {
+			return Result{}, err
+		}
+		if present {
+			return importedDuplicate(existing), nil
+		}
+		if existing.SourcePath != nil {
+			return Result{}, ErrSourceUnavailable
+		}
+	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return Result{}, fmt.Errorf("look up photo: %w", err)
 	}
 
@@ -427,10 +437,17 @@ func (s *Service) store(ctx context.Context, tmp string, params store.InsertPhot
 
 	existing, err := queries.GetPhotoByHash(ctx, store.GetPhotoByHashParams{OwnerID: params.OwnerID, Sha256: params.Sha256})
 	switch {
-	case err == nil && keepDeleted:
+	case err == nil && existing.PurgedAt != nil && keepDeleted:
 		return importedDuplicate(existing), nil
 	case err == nil && existing.PurgedAt == nil:
-		if s.fileGone(ctx, queries, existing) {
+		present, err := s.originalPresent(existing)
+		if err != nil {
+			return Result{}, err
+		}
+		if !present && existing.SourcePath != nil {
+			if keepDeleted || !s.fileGone(ctx, queries, existing) {
+				return Result{}, ErrSourceUnavailable
+			}
 			// The photo was read from a library folder whose file a scan found away, and
 			// somebody has the file to upload: it becomes the photo's original in the
 			// library, so the photo works again. The file in the folder, if it comes back,
@@ -439,6 +456,20 @@ func (s *Service) store(ctx context.Context, tmp string, params store.InsertPhot
 			if err != nil {
 				return Result{}, err
 			}
+		} else if !present {
+			if _, err := s.Jobs.InsertTx(ctx, tx, jobs.ProcessPhotoArgs{PhotoID: existing.ID}, &river.InsertOpts{Priority: priority}); err != nil {
+				return Result{}, fmt.Errorf("queue repaired photo: %w", err)
+			}
+			path := s.Layout.Original(existing.OwnerID, existing.Sha256, existing.Mime)
+			if err := moveOriginal(tmp, path); err != nil {
+				return Result{}, err
+			}
+		}
+		if keepDeleted {
+			if err := tx.Commit(ctx); err != nil {
+				return Result{}, fmt.Errorf("commit: %w", err)
+			}
+			return importedDuplicate(existing), nil
 		}
 		return s.duplicate(ctx, tx, queries, existing)
 	case err == nil:
@@ -451,11 +482,8 @@ func (s *Service) store(ctx context.Context, tmp string, params store.InsertPhot
 	}
 
 	path := s.Layout.Original(params.OwnerID, params.Sha256, params.Mime)
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		return Result{}, fmt.Errorf("create photo folder: %w", err)
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		return Result{}, fmt.Errorf("move photo into place: %w", err)
+	if err := moveOriginal(tmp, path); err != nil {
+		return Result{}, err
 	}
 
 	photo, err := queries.InsertPhoto(ctx, params)
@@ -470,6 +498,30 @@ func (s *Service) store(ctx context.Context, tmp string, params store.InsertPhot
 		return Result{}, fmt.Errorf("commit: %w", err)
 	}
 	return Result{Photo: photo}, nil
+}
+
+func (s *Service) originalPresent(photo store.Photo) (bool, error) {
+	if photo.PurgedAt != nil {
+		return true, nil // A tombstone is enough for an import to skip this hash.
+	}
+	present, err := s.Layout.HasOriginal(photo.OwnerID, photo.Sha256, photo.Mime, photo.SourcePath, photo.Size)
+	if err != nil {
+		if photo.SourcePath != nil {
+			return false, nil // Only an interactive upload may adopt an unavailable source.
+		}
+		return false, fmt.Errorf("check original: %w", err)
+	}
+	return present, nil
+}
+
+func moveOriginal(tmp, path string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		return fmt.Errorf("create photo folder: %w", err)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return fmt.Errorf("move photo into place: %w", err)
+	}
+	return nil
 }
 
 // fileGone tells whether a photo read from a library folder has lost its file for good: a scan
@@ -489,11 +541,8 @@ func (s *Service) fileGone(ctx context.Context, queries *store.Queries, photo st
 // albums and previews.
 func (s *Service) adopt(ctx context.Context, queries *store.Queries, tmp string, photo store.Photo) (store.Photo, error) {
 	path := s.Layout.Original(photo.OwnerID, photo.Sha256, photo.Mime)
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		return store.Photo{}, fmt.Errorf("create photo folder: %w", err)
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		return store.Photo{}, fmt.Errorf("move photo into place: %w", err)
+	if err := moveOriginal(tmp, path); err != nil {
+		return store.Photo{}, err
 	}
 	if err := queries.ForgetSourceOfPhoto(ctx, photo.ID); err != nil {
 		return store.Photo{}, fmt.Errorf("forget source: %w", err)

@@ -794,7 +794,7 @@ const zh: typeof en = {
     duplicates: '已存在',
     inTrash: '在回收站中',
     purged: '已删除',
-    unsupported: '非照片',
+    unsupported: '不支持',
     sidecars: 'JSON 文件',
     matching: '已编辑 {edited} 张，无 JSON 的照片 {withoutSidecar} 张，无照片的 JSON {unmatched} 个',
     albumTrash: '回收站中的相册照片',

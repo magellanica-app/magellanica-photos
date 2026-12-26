@@ -794,7 +794,7 @@ const ko: typeof en = {
     duplicates: '이미 있음',
     inTrash: '휴지통에 있음',
     purged: '삭제됨',
-    unsupported: '사진 아님',
+    unsupported: '지원되지 않음',
     sidecars: 'JSON 파일',
     matching: '편집본 {edited}개, JSON 없는 사진 {withoutSidecar}장, 사진 없는 JSON {unmatched}개',
     albumTrash: '휴지통에 있는 앨범 사진',

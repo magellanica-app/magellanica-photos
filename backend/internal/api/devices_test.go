@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/magellanica-app/magellanica-photos/backend/internal/auth"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/ingest"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 )
 
@@ -334,6 +335,69 @@ func TestCheckPhotos(t *testing.T) {
 	wantStatus(t, phone{e: e}.json(http.MethodPost, "/api/v1/photos/check", map[string]any{"hashes": asked}), http.StatusUnauthorized)
 	// A browser asks the same.
 	wantStatus(t, anna.json(http.MethodPost, "/api/v1/photos/check", map[string]any{"hashes": asked}), http.StatusOK)
+}
+
+func TestRepairManagedOriginal(t *testing.T) {
+	var service *ingest.Service
+	e := setupWith(t, func(deps *Deps) { service = deps.Ingest })
+	owner := e.addUser("anna", auth.RoleUser)
+	anna := e.loggedIn("anna")
+	iphone := pairPhone(t, e, anna, "iPhone")
+	data, err := os.ReadFile(filepath.Join("..", "media", "testdata", "landscape.jpg"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := anna.addPhoto("landscape.jpg")
+	sum := sha256.Sum256(data)
+	path := e.layout.Original(owner.ID, sum[:], "image/jpeg")
+	check := func(want string) {
+		t.Helper()
+		res := iphone.json(http.MethodPost, "/api/v1/photos/check", map[string]any{"hashes": []string{hex.EncodeToString(sum[:])}})
+		wantStatus(t, res, http.StatusOK)
+		got := decode[struct {
+			Results []struct{ Status string }
+		}](t, res).Results
+		if len(got) != 1 || got[0].Status != want {
+			t.Fatalf("check = %+v, want %s", got, want)
+		}
+	}
+	assertFile := func() {
+		t.Helper()
+		repaired, err := os.ReadFile(path)
+		if err != nil || !bytes.Equal(repaired, data) {
+			t.Fatalf("original did not match uploaded bytes: %v", err)
+		}
+	}
+
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	check("missing")
+	res := iphone.put("/api/v1/device/files?name=recovered.jpg", data)
+	wantStatus(t, res, http.StatusOK)
+	if got := decode[uploadResult](t, res); got.Photo.ID != id {
+		t.Fatalf("repair returned photo %d, want %d", got.Photo.ID, id)
+	}
+	assertFile()
+	check("present")
+
+	wantStatus(t, anna.json(http.MethodPost, "/api/v1/photos/trash", ids(id)), http.StatusNoContent)
+	if err := os.Truncate(path, 1); err != nil {
+		t.Fatal(err)
+	}
+	check("missing")
+	imported, err := service.Import(context.Background(), owner.ID, bytes.NewReader(data), "recovered.jpg")
+	if err != nil || imported.Photo.ID != id || !imported.InTrash {
+		t.Fatalf("import did not repair the trashed photo: %+v, %v", imported, err)
+	}
+	assertFile()
+	check("trashed")
+
+	var queued int
+	err = e.pool.QueryRow(context.Background(), "SELECT count(*) FROM river_job WHERE kind = 'process_photo'").Scan(&queued)
+	if err != nil || queued != 3 {
+		t.Fatalf("processing jobs = %d, want 3: %v", queued, err)
+	}
 }
 
 func TestDeviceUpload(t *testing.T) {

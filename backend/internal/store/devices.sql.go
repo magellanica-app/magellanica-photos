@@ -172,7 +172,7 @@ func (q *Queries) ListDevices(ctx context.Context, userID int64) ([]AppPassword,
 }
 
 const listPhotoStatesByHash = `-- name: ListPhotoStatesByHash :many
-SELECT sha256, deleted_at, purged_at FROM photos WHERE owner_id = $1 AND sha256 = ANY($2::bytea[])
+SELECT sha256, deleted_at, purged_at, mime, source_path, size FROM photos WHERE owner_id = $1 AND sha256 = ANY($2::bytea[])
 `
 
 type ListPhotoStatesByHashParams struct {
@@ -181,9 +181,12 @@ type ListPhotoStatesByHashParams struct {
 }
 
 type ListPhotoStatesByHashRow struct {
-	Sha256    []byte
-	DeletedAt *time.Time
-	PurgedAt  *time.Time
+	Sha256     []byte
+	DeletedAt  *time.Time
+	PurgedAt   *time.Time
+	Mime       string
+	SourcePath *string
+	Size       int64
 }
 
 // What an upload of each file would meet, by the same key ingest looks it up with.
@@ -196,7 +199,14 @@ func (q *Queries) ListPhotoStatesByHash(ctx context.Context, arg ListPhotoStates
 	var items []ListPhotoStatesByHashRow
 	for rows.Next() {
 		var i ListPhotoStatesByHashRow
-		if err := rows.Scan(&i.Sha256, &i.DeletedAt, &i.PurgedAt); err != nil {
+		if err := rows.Scan(
+			&i.Sha256,
+			&i.DeletedAt,
+			&i.PurgedAt,
+			&i.Mime,
+			&i.SourcePath,
+			&i.Size,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

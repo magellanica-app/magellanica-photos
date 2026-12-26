@@ -794,7 +794,7 @@ const de: typeof en = {
     duplicates: 'Schon vorhanden',
     inTrash: 'Im Papierkorb',
     purged: 'Gelöscht',
-    unsupported: 'Keine Fotos',
+    unsupported: 'Nicht unterstützt',
     sidecars: 'JSON-Dateien',
     matching: '{edited} bearbeitet, {withoutSidecar} Fotos ohne JSON, {unmatched} JSON ohne Foto',
     albumTrash: 'Albumfotos im Papierkorb',

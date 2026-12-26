@@ -795,7 +795,7 @@ const it: typeof en = {
     duplicates: 'Già presenti',
     inTrash: 'Nel cestino',
     purged: 'Eliminate',
-    unsupported: 'Non sono foto',
+    unsupported: 'Non supportati',
     sidecars: 'File JSON',
     matching: '{edited} modificate, {withoutSidecar} foto senza JSON, {unmatched} JSON senza foto',
     albumTrash: 'Foto di album nel cestino',

@@ -242,6 +242,9 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, fs *fileSystem) {
 		_, _ = io.Copy(io.Discard, body)
 		http.Error(w, "there is not enough free disk space; contact the administrator", http.StatusInsufficientStorage)
 		return
+	case errors.Is(err, ingest.ErrSourceUnavailable):
+		http.Error(w, ingest.ErrSourceUnavailable.Error(), http.StatusServiceUnavailable)
+		return
 	case errors.Is(err, ingest.ErrUnsupported):
 		http.Error(w, ingest.ErrUnsupportedMessage, http.StatusUnsupportedMediaType)
 		return

@@ -38,4 +38,4 @@ RETURNING user_id, expires_at;
 
 -- name: ListPhotoStatesByHash :many
 -- What an upload of each file would meet, by the same key ingest looks it up with.
-SELECT sha256, deleted_at, purged_at FROM photos WHERE owner_id = @owner_id AND sha256 = ANY(@hashes::bytea[]);
+SELECT sha256, deleted_at, purged_at, mime, source_path, size FROM photos WHERE owner_id = @owner_id AND sha256 = ANY(@hashes::bytea[]);

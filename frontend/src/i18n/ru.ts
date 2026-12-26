@@ -795,7 +795,7 @@ const ru: typeof en = {
     duplicates: 'Уже есть',
     inTrash: 'В корзине',
     purged: 'Удалены',
-    unsupported: 'Не фото',
+    unsupported: 'Не поддерживаются',
     sidecars: 'Файлы JSON',
     matching: 'правок {edited}, фото без JSON {withoutSidecar}, JSON без фото {unmatched}',
     albumTrash: 'Фото альбомов в корзине',

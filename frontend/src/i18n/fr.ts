@@ -795,7 +795,7 @@ const fr: typeof en = {
     duplicates: 'Déjà présentes',
     inTrash: 'Dans la corbeille',
     purged: 'Supprimées',
-    unsupported: 'Pas des photos',
+    unsupported: 'Non pris en charge',
     sidecars: 'Fichiers JSON',
     matching: '{edited} modifiées, {withoutSidecar} photos sans JSON, {unmatched} JSON sans photo',
     albumTrash: 'Photos d’album dans la corbeille',

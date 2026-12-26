@@ -795,7 +795,7 @@ export default {
     duplicates: 'Already there',
     inTrash: 'In trash',
     purged: 'Deleted',
-    unsupported: 'Not photos',
+    unsupported: 'Unsupported',
     sidecars: 'JSON files',
     matching: '{edited} edited, {withoutSidecar} photos without JSON, {unmatched} JSON without photo',
     albumTrash: 'Album photos in the trash',
