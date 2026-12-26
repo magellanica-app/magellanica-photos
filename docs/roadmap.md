@@ -19,4 +19,4 @@ What the application does today is in the [README](../README.md), how it is buil
 - **Restarts:** a restart during processing loses no jobs, and every photo ends up with previews or a clear error.
 - **Folder scans:** a second scan of the same folder adds nothing, and the source folder stays unchanged.
 - **Backups:** a dump restores on a clean installation.
-- **Speed:** the figures under [Performance](../README.md#performance).
+- **Speed:** the import times under [Warm processes](deployment.md#warm-processes).

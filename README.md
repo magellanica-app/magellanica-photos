@@ -79,17 +79,6 @@ The passwords are made for you and kept in `.env`. The last command waits for th
 
 The [deployment guide](docs/deployment.md) covers the settings, TrueNAS, WebDAV, folder imports, backups and updates.
 
-## Performance
-
-Measured on the NAS with JPEG photos, WebP previews on the SSD and 3 workers, at 3.0 photos/s. See the [benchmark results](docs/benchmark.md#results).
-
-| Photos | Time |
-|---|---|
-| 1,000 | about 5.5 min |
-| 10,000 | about 56 min |
-
-The real pipeline is somewhat slower, because these numbers leave out EXIF extraction and database writes. HEIC has not been measured, and takes longer to decode.
-
 For tens of thousands of photos, prefer copying them to the NAS and running a folder scan over uploading through the browser.
 
 ## Documentation
