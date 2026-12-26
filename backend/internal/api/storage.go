@@ -15,6 +15,15 @@ type storageSettingsJSON struct {
 	// MinReserveBytes is the reserve set in the environment, which the setting cannot go below.
 	MinReserveBytes int64        `json:"minReserveBytes"`
 	Volumes         []volumeJSON `json:"volumes"`
+	Backup          *backupJSON  `json:"backup"`
+}
+
+type backupJSON struct {
+	ReportedAt    time.Time  `json:"reportedAt"`
+	Running       bool       `json:"running"`
+	ReportsDumps  bool       `json:"reportsDumps"`
+	LastDumpAt    *time.Time `json:"lastDumpAt"`
+	LastDumpBytes *int64     `json:"lastDumpBytes"`
 }
 
 // volumeJSON is one filesystem and the components that use it.
@@ -63,7 +72,16 @@ func (s *server) writeStorageSettings(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, storageSettingsJSON{ReserveBytes: reserve, MinReserveBytes: s.Disk.MinReserve, Volumes: volumeRows(volumes)})
+	status, err := s.Disk.Backup(r.Context())
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	var backup *backupJSON
+	if status != nil {
+		backup = &backupJSON{status.ReportedAt, status.Running, status.Dumps, status.LastDumpAt, status.LastDumpBytes}
+	}
+	writeJSON(w, http.StatusOK, storageSettingsJSON{ReserveBytes: reserve, MinReserveBytes: s.Disk.MinReserve, Volumes: volumeRows(volumes), Backup: backup})
 }
 
 func (s *server) getStorageSettings(w http.ResponseWriter, r *http.Request) {

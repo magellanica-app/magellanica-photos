@@ -445,12 +445,15 @@ type VisiblePhotoFace struct {
 }
 
 type VolumeReport struct {
-	Component  string
-	Device     string
-	FreeBytes  int64
-	TotalBytes int64
-	ReportedAt time.Time
-	SkippedAt  *time.Time
+	Component      string
+	Device         string
+	FreeBytes      int64
+	TotalBytes     int64
+	ReportedAt     time.Time
+	SkippedAt      *time.Time
+	LastDumpAt     *time.Time
+	LastDumpBytes  *int64
+	DumpReportedAt *time.Time
 }
 
 type WebdavAlbum struct {

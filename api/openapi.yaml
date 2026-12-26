@@ -3610,8 +3610,28 @@ components:
           type: [number, "null"]
     StorageSettings:
       type: object
-      required: [reserveBytes, minReserveBytes, volumes]
+      required: [reserveBytes, minReserveBytes, volumes, backup]
       properties:
+        backup:
+          description: What the backup service last reported, null where none ever did
+          type: [object, "null"]
+          required: [reportedAt, running, reportsDumps, lastDumpAt, lastDumpBytes]
+          properties:
+            reportedAt:
+              type: string
+              format: date-time
+            running:
+              description: It reported within the last ten minutes
+              type: boolean
+            reportsDumps:
+              description: False for a backup service from an older Compose file
+              type: boolean
+            lastDumpAt:
+              type: [string, "null"]
+              format: date-time
+            lastDumpBytes:
+              type: [integer, "null"]
+              format: int64
         reserveBytes:
           description: Nothing new is written to a volume with less free space than this
           type: integer

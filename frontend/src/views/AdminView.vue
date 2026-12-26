@@ -13,7 +13,7 @@ import QueueStatus from '../components/QueueStatus.vue'
 import { adminSection, useSettingsSection } from '../lib/settings'
 import { useAuthStore } from '../stores/auth'
 import { useNoticesStore } from '../stores/notices'
-import { formatBytes, formatDate, t } from '../i18n'
+import { formatBytes, formatDate, formatDateTime, t } from '../i18n'
 
 const formats = [
   { title: 'WebP', value: 'webp' },
@@ -149,6 +149,22 @@ const valid = computed(() => {
   if (storage) return reserveRule(storage.reserveGB) === true
   if (faces) return retryScoreRule(faces.retryMinScore) === true
   return !previews || (compressionValid.value && rules.gridEdge[0](previews.gridEdge) === true && rules.viewerEdge[0](previews.viewerEdge) === true)
+})
+
+const lastDump = computed(() => {
+  const backup = draft.value.storage?.backup
+  if (!backup?.lastDumpAt) return ''
+  return t('admin.lastDump', { date: formatDateTime(backup.lastDumpAt), size: formatBytes(backup.lastDumpBytes ?? 0) })
+})
+
+// A dump is made every day, so two days without one mean that something is wrong.
+const backupWarning = computed(() => {
+  const backup = draft.value.storage?.backup
+  if (!backup) return ''
+  if (!backup.running) return [t('admin.backupStopped', { date: formatDateTime(backup.reportedAt) }), lastDump.value].join(' ')
+  if (!backup.reportsDumps) return t('admin.backupOld')
+  if (!backup.lastDumpAt) return t('admin.backupNone')
+  return Date.now() - Date.parse(backup.lastDumpAt) > 2 * 24 * 60 * 60 * 1000 ? lastDump.value : ''
 })
 
 async function put({ previews, metadata, video, media, storage, faces, signIn }: Draft): Promise<Draft> {
@@ -397,6 +413,10 @@ onBeforeUnmount(() => finish?.(false))
               persistent-hint
             />
           </AppFormGroup>
+        </section>
+        <section v-if="draft.storage.backup" class="settings-card" data-testid="backup-status">
+          <v-alert v-if="backupWarning" type="warning" variant="tonal" density="compact">{{ backupWarning }}</v-alert>
+          <div v-else>{{ lastDump }}</div>
         </section>
         <section class="settings-card">
           <div v-for="volume in draft.storage.volumes" :key="volume.components.join()" class="volume" data-testid="volume">

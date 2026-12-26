@@ -21,7 +21,7 @@ func (q *Queries) GetStorageSettings(ctx context.Context) (StorageSetting, error
 }
 
 const listVolumeReports = `-- name: ListVolumeReports :many
-SELECT component, device, free_bytes, total_bytes, reported_at, skipped_at FROM volume_reports ORDER BY component
+SELECT component, device, free_bytes, total_bytes, reported_at, skipped_at, last_dump_at, last_dump_bytes, dump_reported_at FROM volume_reports ORDER BY component
 `
 
 func (q *Queries) ListVolumeReports(ctx context.Context) ([]VolumeReport, error) {
@@ -40,6 +40,9 @@ func (q *Queries) ListVolumeReports(ctx context.Context) ([]VolumeReport, error)
 			&i.TotalBytes,
 			&i.ReportedAt,
 			&i.SkippedAt,
+			&i.LastDumpAt,
+			&i.LastDumpBytes,
+			&i.DumpReportedAt,
 		); err != nil {
 			return nil, err
 		}

@@ -174,14 +174,16 @@ services:
     command:
       - |
         trap 'exit 0' TERM INT
-        echo "backup: every day at $$BACKUP_TIME $$TZ, keeping $$BACKUP_KEEP dumps"
+        case "$$BACKUP_KEEP" in
+          ''|*[!0-9]*) keep=0 ;;
+          *) keep=$$BACKUP_KEEP ;;
+        esac
+        [ "$$keep" -ge 1 ] || { echo "backup: BACKUP_KEEP must be 1 or more, not '$$BACKUP_KEEP'" >&2; sleep 60; exit 1; }
+        # Any date without a clock change will do: only the hours and minutes are read.
+        at=$$(date -d "2000-06-01 $$BACKUP_TIME" +%H%M) || { sleep 60; exit 1; }
+        echo "backup: every day at $$BACKUP_TIME $$TZ, keeping $$keep dumps"
         floor=$$(numfmt --from=iec "$$(echo "$${DISK_RESERVE:-0}" | tr a-z A-Z)" 2>/dev/null) || floor=0
         query() { psql -qAtX -v ON_ERROR_STOP=1 -c "$$1" 2>/dev/null; }
-        next_run() {
-          at=$$(date -d "today $$BACKUP_TIME" +%s) || exit 1
-          [ "$$at" -gt "$$(date +%s)" ] || at=$$(date -d "tomorrow $$BACKUP_TIME" +%s)
-          echo "$$at"
-        }
         # Tells the application the free space of a volume it does not mount. It fails
         # harmlessly until the application has made the table.
         report() {
@@ -201,29 +203,51 @@ services:
           [ -z "$$last" ] || size=$$(stat -c %s "$$last")
           [ $$(($$1 * $$2 - size)) -ge "$$reserve" ]
         }
-        next=$$(next_run) || exit 1
+        newest() { ls -1 /backups/photos-*.dump 2>/dev/null | tail -n 1; }
+        # Whether there is no dump since the last time one was due. Names hold the local time,
+        # so this also works across a change of the clocks, and makes up for a night the
+        # machine was off or the dump failed.
+        due() {
+          day=$$(date +%F)
+          [ "$$(date +%H%M)" -ge "$$at" ] || day=$$(date -d "$$day 12:00 yesterday" +%F)
+          last=$$(newest)
+          [ -z "$$last" ] && return 0
+          [ "$$(printf '%s\n' "$$last" "/backups/photos-$$day-$$at.dump" | LC_ALL=C sort | head -n 1)" = "$$last" ] &&
+            [ "$$last" != "/backups/photos-$$day-$$at.dump" ]
+        }
+        dump() {
+          # A database without users is new or has lost its files: its dumps must not
+          # push out the good ones.
+          users=$$(query 'SELECT count(*) FROM users') || return 0
+          [ "$$users" -gt 0 ] || return 0
+          name=photos-$$(date +%Y-%m-%d-%H%M).dump
+          if pg_dump --format=custom --file=/backups/.partial &&
+            pg_restore --list /backups/.partial | grep -q 'TABLE DATA public photos '; then
+            mv /backups/.partial "/backups/$$name"
+            echo "backup: wrote $$name, $$(du -h "/backups/$$name" | cut -f1)"
+            ls -1 /backups/photos-*.dump | head -n -"$$keep" | grep -vx "/backups/$$name" | xargs -r rm -v
+          else
+            echo "backup: the dump failed, trying again in an hour" >&2
+            rm -f /backups/.partial
+            retry=$$(($$(date +%s) + 3600))
+          fi
+        }
+        # Tells the application which dump is the latest.
+        report_dump() {
+          last=$$(newest)
+          values='NULL, NULL'
+          [ -z "$$last" ] || values="to_timestamp($$(stat -c %Y "$$last")), $$(stat -c %s "$$last")"
+          query "UPDATE volume_reports SET (last_dump_at, last_dump_bytes) = ($$values), dump_reported_at = now()
+            WHERE component = 'backup'" >/dev/null || true
+        }
+        retry=0
         # A dump that waits for room is kept in the database, so a restart does not forget it.
         waiting=$$(query "SELECT extract(epoch FROM skipped_at)::bigint FROM volume_reports WHERE component = 'backup'") || waiting=
-        due=
-        [ -z "$$waiting" ] || due=1
         while true; do
-          if [ "$$(date +%s)" -ge "$$next" ]; then
-            due=1
-            next=$$(next_run) || exit 1
-          fi
-          if [ -n "$$due" ]; then
+          if due && [ "$$(date +%s)" -ge "$$retry" ]; then
             if room; then
-              due=
               waiting=
-              name=photos-$$(date +%Y-%m-%d-%H%M).dump
-              if pg_dump --format=custom --file=/backups/.partial; then
-                mv /backups/.partial "/backups/$$name"
-                echo "backup: wrote $$name, $$(du -h "/backups/$$name" | cut -f1)"
-                ls -1 /backups/photos-*.dump | head -n -"$$BACKUP_KEEP" | xargs -r rm -v
-              else
-                echo "backup: pg_dump failed" >&2
-                rm -f /backups/.partial
-              fi
+              dump
             elif [ -z "$$waiting" ]; then
               waiting=$$(date +%s)
               echo "backup: not enough free disk space, the dump waits for room" >&2
@@ -232,6 +256,7 @@ services:
           skipped=NULL
           [ -z "$$waiting" ] || skipped="to_timestamp($$waiting)"
           report backup /backups "$$skipped"
+        report_dump
           [ ! -d /pgspace ] || report database /pgspace NULL
           sleep 60 & wait $$!
         done

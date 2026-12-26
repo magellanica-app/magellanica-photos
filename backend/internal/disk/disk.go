@@ -189,6 +189,37 @@ func (m *Monitor) volumes(ctx context.Context, components []string) ([]Volume, i
 	return volumes, reserve, nil
 }
 
+// BackupStatus is what the backup service last reported about its dumps.
+type BackupStatus struct {
+	ReportedAt time.Time
+	// Running tells whether it reported lately.
+	Running bool
+	// Dumps is false for a service from an older Compose file, which reports only space.
+	Dumps         bool
+	LastDumpAt    *time.Time
+	LastDumpBytes *int64
+}
+
+// Backup returns the state of the backup service, or nil where none ever reported.
+func (m *Monitor) Backup(ctx context.Context) (*BackupStatus, error) {
+	reports, err := m.Queries.ListVolumeReports(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("load volume reports: %w", err)
+	}
+	for _, r := range reports {
+		if r.Component != Backup {
+			continue
+		}
+		status := &BackupStatus{ReportedAt: r.ReportedAt, Running: time.Since(r.ReportedAt) <= reportMaxAge}
+		// The service writes the dumps right after the space, so both times move together.
+		if r.DumpReportedAt != nil && r.ReportedAt.Sub(*r.DumpReportedAt) <= reportMaxAge {
+			status.Dumps, status.LastDumpAt, status.LastDumpBytes = true, r.LastDumpAt, r.LastDumpBytes
+		}
+		return status, nil
+	}
+	return nil, nil
+}
+
 func state(free, reserve int64) string {
 	switch {
 	case free < reserve:

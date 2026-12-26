@@ -4,6 +4,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- The administration page shows the last database dump and warns when it is old. The backup service checks each new dump, tries a failed one again, makes up for a missed night and refuses a `BACKUP_KEEP` below 1. **Take the `backup` service from the new Compose file:** a new image alone does not change it.
+
 - Failed photos can be processed again: a button in the queue on the administration page, and `render-previews`. Photos left in processing after crashes are queued again or shown as failed.
 
 **Before you update:** dump the database: this version changes it, and you cannot go back to an older version without that dump. Check that the disk of the library is mounted, as the server now refuses to start when it finds none of the originals. The Compose files have not changed since 0.8.0.

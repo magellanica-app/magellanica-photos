@@ -2277,6 +2277,19 @@ export interface components {
             retryFloor: number | null;
         };
         StorageSettings: {
+            /** @description What the backup service last reported, null where none ever did */
+            backup: {
+                /** Format: date-time */
+                reportedAt: string;
+                /** @description It reported within the last ten minutes */
+                running: boolean;
+                /** @description False for a backup service from an older Compose file */
+                reportsDumps: boolean;
+                /** Format: date-time */
+                lastDumpAt: string | null;
+                /** Format: int64 */
+                lastDumpBytes: number | null;
+            } | null;
             /**
              * Format: int64
              * @description Nothing new is written to a volume with less free space than this
