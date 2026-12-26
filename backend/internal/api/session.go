@@ -395,6 +395,8 @@ func (s *server) changePassword(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		CurrentPassword string `json:"currentPassword"`
 		NewPassword     string `json:"newPassword"`
+		// DisconnectApps also ends the access of paired phones and WebDAV app passwords.
+		DisconnectApps bool `json:"disconnectApps"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -420,7 +422,7 @@ func (s *server) changePassword(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
-	if err := s.Queries.SetUserPassword(r.Context(), store.SetUserPasswordParams{ID: user.ID, PasswordHash: hash}); err != nil {
+	if err := s.setPassword(r.Context(), user.ID, hash, req.DisconnectApps); err != nil {
 		internalError(w, r, err)
 		return
 	}
@@ -442,4 +444,19 @@ func (s *server) changePassword(w http.ResponseWriter, r *http.Request) {
 	// The grant is spent.
 	http.SetCookie(w, &http.Cookie{Name: setPasswordCookie, Path: "/api/v1/me/password", MaxAge: -1, HttpOnly: true, Secure: s.CookieSecure, SameSite: http.SameSiteLaxMode})
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// setPassword stores a new password. With disconnect it also removes, in the same transaction,
+// the phones and app passwords that would keep their access without it.
+func (s *server) setPassword(ctx context.Context, userID int64, hash string, disconnect bool) error {
+	return pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		queries := s.Queries.WithTx(tx)
+		if err := queries.SetUserPassword(ctx, store.SetUserPasswordParams{ID: userID, PasswordHash: hash}); err != nil {
+			return err
+		}
+		if !disconnect {
+			return nil
+		}
+		return queries.DisconnectUserApps(ctx, userID)
+	})
 }

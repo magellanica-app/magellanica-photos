@@ -207,6 +207,9 @@ func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {
 		Role     *string `json:"role"`
 		Disabled *bool   `json:"disabled"`
 		Password *string `json:"password"`
+		// DisconnectApps goes with Password: it also ends the access of paired phones and
+		// WebDAV app passwords.
+		DisconnectApps bool `json:"disconnectApps"`
 		// ResetTwoFactor turns off two-factor sign-in for a user who lost the authenticator and the codes.
 		ResetTwoFactor *bool `json:"resetTwoFactor"`
 	}
@@ -263,7 +266,7 @@ func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if req.Password != nil {
-		if err := s.Queries.SetUserPassword(ctx, store.SetUserPasswordParams{ID: id, PasswordHash: hash}); err != nil {
+		if err := s.setPassword(ctx, id, hash, req.DisconnectApps); err != nil {
 			internalError(w, r, err)
 			return
 		}

@@ -747,3 +747,39 @@ func TestVerifyOriginalsAndRepair(t *testing.T) {
 		t.Fatalf("the damaged original was not replaced: %v", err)
 	}
 }
+
+func TestPasswordChangeDisconnectsApps(t *testing.T) {
+	e := setup(t)
+	user := e.addUser("anna", auth.RoleUser)
+	e.addUser("root", auth.RoleAdmin)
+	anna, root := e.loggedIn("anna"), e.loggedIn("root")
+	iphone := pairPhone(t, e, anna, "iPhone")
+	wantStatus(t, anna.json(http.MethodPost, "/api/v1/me/app-passwords", map[string]string{"name": "sync"}), http.StatusCreated)
+	left := func() (n int) {
+		t.Helper()
+		if err := e.pool.QueryRow(context.Background(),
+			`SELECT (SELECT count(*) FROM app_passwords) + (SELECT count(*) FROM device_pairings)`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	reset := "/api/v1/users/" + itoa(user.ID)
+
+	// Unasked, phones and app passwords stay.
+	wantStatus(t, root.json(http.MethodPatch, reset, map[string]any{"password": "another password 1"}), http.StatusOK)
+	wantStatus(t, iphone.get("/api/v1/me"), http.StatusOK)
+	anna = e.browser()
+	wantStatus(t, anna.json(http.MethodPost, "/api/v1/login", map[string]string{"login": "anna", "password": "another password 1"}), http.StatusOK)
+
+	startPairing(t, anna)
+	wantStatus(t, anna.json(http.MethodPost, "/api/v1/me/password",
+		map[string]any{"currentPassword": "another password 1", "newPassword": "another password 2", "disconnectApps": true}), http.StatusNoContent)
+	wantStatus(t, iphone.get("/api/v1/me"), http.StatusUnauthorized)
+	if n := left(); n != 0 {
+		t.Errorf("%d phones, app passwords and codes left", n)
+	}
+
+	iphone = pairPhone(t, e, anna, "iPhone")
+	wantStatus(t, root.json(http.MethodPatch, reset, map[string]any{"password": "another password 3", "disconnectApps": true}), http.StatusOK)
+	wantStatus(t, iphone.get("/api/v1/me"), http.StatusUnauthorized)
+}

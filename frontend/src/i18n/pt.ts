@@ -380,7 +380,9 @@ const pt: typeof en = {
     title: 'Alterar a senha',
     current: 'Senha atual',
     new: 'Nova senha',
-    hint: 'Seus outros dispositivos serão desconectados.',
+    disconnect: 'Desconectar telefones e apps WebDAV',
+    hint: 'Os seus outros navegadores serão desconectados. Telefones e apps WebDAV continuam conectados.',
+    hintAll: 'Os seus outros navegadores, telefones e apps WebDAV serão desconectados.',
   },
   appPassword: {
     new: 'Nova senha de app',
@@ -679,7 +681,8 @@ const pt: typeof en = {
     resetTwoFactor: 'Redefinir 2FA',
     resetTwoFactorTitle: 'Redefinir o login em duas etapas de {login}',
     resetTwoFactorText: '{login} entrará só com a senha até configurar de novo. Faça isso apenas se o aplicativo e os códigos de recuperação foram perdidos.',
-    resetHint: 'Este usuário será desconectado em todos os lugares.',
+    resetHint: 'Este usuário sairá de todos os navegadores. Telefones e apps WebDAV continuam conectados.',
+    resetHintAll: 'Este usuário sairá de todos os navegadores, e os telefones e apps WebDAV dele serão desconectados.',
     disabledAuthor: '{login} (conta desativada)',
   },
   logs: {

@@ -165,6 +165,12 @@ const folderAlbums = ref<WebDAVAlbum[]>([])
 const folderAlbumsLoaded = ref(false)
 const folderAlbumDialog = ref(false)
 
+// Reads the lists of phones and app passwords again after they were all removed.
+function reloadApps() {
+  void loadDevices()
+  void loadAppPasswords()
+}
+
 async function loadFolderAlbums(signal?: AbortSignal) {
   const { data } = await api.GET('/me/webdav-albums', { signal })
   if (signal?.aborted) return
@@ -436,7 +442,7 @@ onMounted(showLinkOutcome)
         </template>
         <template v-else>
           <v-btn prepend-icon="fa-key" variant="tonal" :text="t('changePassword.title')" @click="passwordDialog = true" />
-          <ChangePasswordDialog v-model="passwordDialog" />
+          <ChangePasswordDialog v-model="passwordDialog" @disconnected="reloadApps" />
         </template>
       </section>
       <section v-if="auth.user.hasPassword && twoFactor" class="settings-card">

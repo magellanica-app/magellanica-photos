@@ -379,7 +379,9 @@ const de: typeof en = {
     title: 'Passwort ändern',
     current: 'Aktuelles Passwort',
     new: 'Neues Passwort',
-    hint: 'Deine anderen Geräte werden abgemeldet.',
+    disconnect: 'Telefone und WebDAV-Apps trennen',
+    hint: 'Ihre anderen Browser werden abgemeldet. Telefone und WebDAV-Apps bleiben verbunden.',
+    hintAll: 'Ihre anderen Browser, Telefone und WebDAV-Apps werden getrennt.',
   },
   appPassword: {
     new: 'Neues App-Passwort',
@@ -678,7 +680,8 @@ const de: typeof en = {
     resetTwoFactor: '2FA zurücksetzen',
     resetTwoFactorTitle: 'Anmeldung in zwei Schritten von {login} zurücksetzen',
     resetTwoFactorText: '{login} meldet sich nur mit dem Passwort an, bis es neu eingerichtet ist. Nur tun, wenn App und Wiederherstellungscodes verloren sind.',
-    resetHint: 'Dieser Benutzer wird überall abgemeldet.',
+    resetHint: 'Dieser Benutzer wird in allen Browsern abgemeldet. Telefone und WebDAV-Apps bleiben verbunden.',
+    resetHintAll: 'Dieser Benutzer wird in allen Browsern abgemeldet, und seine Telefone und WebDAV-Apps werden getrennt.',
     disabledAuthor: '{login} (Konto deaktiviert)',
   },
   logs: {

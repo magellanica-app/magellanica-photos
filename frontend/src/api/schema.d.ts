@@ -3461,6 +3461,8 @@ export interface operations {
                     /** @description Required unless the account has no password */
                     currentPassword?: string;
                     newPassword: string;
+                    /** @description Also disconnect paired phones and delete WebDAV app passwords */
+                    disconnectApps?: boolean;
                 };
             };
         };
@@ -4307,6 +4309,8 @@ export interface operations {
                     role?: components["schemas"]["Role"];
                     disabled?: boolean;
                     password?: string;
+                    /** @description With password, also disconnect the user's phones and delete their WebDAV app passwords */
+                    disconnectApps?: boolean;
                     /** @description Turn two-factor sign-in off for a user who lost the authenticator and the recovery codes */
                     resetTwoFactor?: boolean;
                 };

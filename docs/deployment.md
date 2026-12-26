@@ -268,7 +268,7 @@ A Live Photo plays its motion only when both of its files reach the library, the
 
 The picker also exports a video anew each time it is chosen, with the export time written into the file. So the same video chosen twice from Photos is stored twice, as the two files differ. Videos chosen from the Finder, or exported once, are recognized as duplicates.
 
-Revoke a password in the profile if a device is lost. Whoever has it can upload photos as that user and download the originals uploaded over WebDAV, but not log in to the web interface.
+Revoke a password in the profile if a device is lost. A change of the account password leaves app passwords and paired phones connected, unless **Disconnect phones and WebDAV apps** is chosen; it is chosen by default when an administrator resets the password. Whoever has it can upload photos as that user and download the originals uploaded over WebDAV, but not log in to the web interface.
 
 The server logs a WebDAV request with its method, status, duration and the user's number, never its path, login or agent. An app password is 100 random bits and cannot be guessed, so the application does not limit wrong ones; limit the rate of requests to `/webdav` in the proxy if the server is public.
 

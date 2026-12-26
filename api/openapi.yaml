@@ -271,6 +271,9 @@ paths:
                   type: string
                 newPassword:
                   type: string
+                disconnectApps:
+                  description: Also disconnect paired phones and delete WebDAV app passwords
+                  type: boolean
       responses:
         "204":
           description: The password is changed
@@ -979,6 +982,9 @@ paths:
                   type: boolean
                 password:
                   type: string
+                disconnectApps:
+                  description: With password, also disconnect the user's phones and delete their WebDAV app passwords
+                  type: boolean
                 resetTwoFactor:
                   description: Turn two-factor sign-in off for a user who lost the authenticator and the recovery codes
                   type: boolean

@@ -379,7 +379,9 @@ const ko: typeof en = {
     title: '비밀번호 변경',
     current: '현재 비밀번호',
     new: '새 비밀번호',
-    hint: '다른 기기에서는 로그아웃됩니다.',
+    disconnect: '휴대전화와 WebDAV 앱 연결 해제',
+    hint: '다른 브라우저에서 로그아웃됩니다. 휴대전화와 WebDAV 앱은 연결된 상태로 유지됩니다.',
+    hintAll: '다른 브라우저, 휴대전화, WebDAV 앱의 연결이 해제됩니다.',
   },
   appPassword: {
     new: '새 앱 비밀번호',
@@ -678,7 +680,8 @@ const ko: typeof en = {
     resetTwoFactor: '2단계 인증 초기화',
     resetTwoFactorTitle: '{login}의 2단계 인증 초기화',
     resetTwoFactorText: '다시 설정하기 전까지 {login}은(는) 비밀번호만으로 로그인합니다. 앱과 복구 코드를 모두 잃어버렸을 때만 하세요.',
-    resetHint: '이 사용자는 모든 곳에서 로그아웃됩니다.',
+    resetHint: '이 사용자는 모든 브라우저에서 로그아웃됩니다. 휴대전화와 WebDAV 앱은 연결된 상태로 유지됩니다.',
+    resetHintAll: '이 사용자는 모든 브라우저에서 로그아웃되고 휴대전화와 WebDAV 앱의 연결도 해제됩니다.',
     disabledAuthor: '{login} (비활성화된 계정)',
   },
   logs: {

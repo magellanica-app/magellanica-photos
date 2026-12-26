@@ -379,7 +379,9 @@ const zh: typeof en = {
     title: '更改密码',
     current: '当前密码',
     new: '新密码',
-    hint: '你的其他设备将被退出登录。',
+    disconnect: '断开手机和 WebDAV 应用',
+    hint: '您的其他浏览器将退出登录。手机和 WebDAV 应用保持连接。',
+    hintAll: '您的其他浏览器、手机和 WebDAV 应用将被断开。',
   },
   appPassword: {
     new: '新建应用密码',
@@ -678,7 +680,8 @@ const zh: typeof en = {
     resetTwoFactor: '重置两步验证',
     resetTwoFactorTitle: '重置 {login} 的两步验证',
     resetTwoFactorText: '在重新设置之前，{login} 将只用密码登录。仅在应用和恢复码都丢失时才这样做。',
-    resetHint: '此用户将在所有设备上退出登录。',
+    resetHint: '该用户将在所有浏览器中退出登录。手机和 WebDAV 应用保持连接。',
+    resetHintAll: '该用户将在所有浏览器中退出登录，其手机和 WebDAV 应用也将被断开。',
     disabledAuthor: '{login}（账户已停用）',
   },
   logs: {

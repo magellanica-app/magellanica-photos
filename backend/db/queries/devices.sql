@@ -42,3 +42,8 @@ SELECT p.sha256, p.deleted_at, p.purged_at, p.mime, p.source_path, p.size, p.dam
 FROM photos p
 LEFT JOIN photo_files f ON f.photo_id = p.id AND f.state = 'source'
 WHERE p.owner_id = @owner_id AND p.sha256 = ANY(@hashes::bytea[]);
+
+-- Every phone and WebDAV app password of a user, and a pairing code still waiting.
+-- name: DisconnectUserApps :exec
+WITH codes AS (DELETE FROM device_pairings d WHERE d.user_id = @user_id)
+DELETE FROM app_passwords p WHERE p.user_id = @user_id;

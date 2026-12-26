@@ -28,6 +28,7 @@ const failed = ref(false)
 
 const passwordFor = shallowRef<User | null>(null)
 const newPassword = ref('')
+const disconnectApps = ref(true)
 const passwordError = ref('')
 
 onMounted(load)
@@ -71,13 +72,14 @@ async function update(user: User, body: { role?: Role; disabled?: boolean; reset
 function openPassword(user: User) {
   passwordFor.value = user
   newPassword.value = ''
+  disconnectApps.value = true
   passwordError.value = ''
 }
 
 async function savePassword() {
   const { error: failure } = await api.PATCH('/users/{id}', {
     params: { path: { id: passwordFor.value!.id } },
-    body: { password: newPassword.value },
+    body: { password: newPassword.value, disconnectApps: disconnectApps.value },
   })
   if (failure) {
     passwordError.value = apiError(failure)
@@ -176,9 +178,11 @@ async function savePassword() {
             v-model="newPassword"
             type="password"
             autocomplete="new-password"
-            :hint="t('users.resetHint')"
+            :hint="disconnectApps ? t('users.resetHintAll') : t('users.resetHint')"
+            persistent-hint
           />
         </AppFormGroup>
+        <v-checkbox v-model="disconnectApps" :label="t('changePassword.disconnect')" hide-details data-testid="disconnect-apps" />
       </AppDialog>
     </div>
   </div>

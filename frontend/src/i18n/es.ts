@@ -379,7 +379,9 @@ const es: typeof en = {
     title: 'Cambiar la contraseña',
     current: 'Contraseña actual',
     new: 'Contraseña nueva',
-    hint: 'Se cerrará la sesión en tus otros dispositivos.',
+    disconnect: 'Desconectar teléfonos y aplicaciones WebDAV',
+    hint: 'Se cerrará la sesión en sus otros navegadores. Los teléfonos y las aplicaciones WebDAV siguen conectados.',
+    hintAll: 'Se desconectarán sus otros navegadores, teléfonos y aplicaciones WebDAV.',
   },
   appPassword: {
     new: 'Nueva contraseña de aplicación',
@@ -678,7 +680,8 @@ const es: typeof en = {
     resetTwoFactor: 'Restablecer 2FA',
     resetTwoFactorTitle: 'Restablecer el inicio de sesión en dos pasos de {login}',
     resetTwoFactorText: '{login} entrará solo con la contraseña hasta que lo configure de nuevo. Hazlo solo si se han perdido la aplicación y los códigos de recuperación.',
-    resetHint: 'Se cerrará la sesión de este usuario en todas partes.',
+    resetHint: 'Se cerrará la sesión de este usuario en todos los navegadores. Los teléfonos y las aplicaciones WebDAV siguen conectados.',
+    resetHintAll: 'Se cerrará la sesión de este usuario en todos los navegadores y se desconectarán sus teléfonos y aplicaciones WebDAV.',
     disabledAuthor: '{login} (cuenta desactivada)',
   },
   logs: {

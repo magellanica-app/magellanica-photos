@@ -379,7 +379,9 @@ const ja: typeof en = {
     title: 'パスワードを変更',
     current: '現在のパスワード',
     new: '新しいパスワード',
-    hint: 'ほかのデバイスはログアウトされます。',
+    disconnect: 'スマートフォンと WebDAV アプリの接続を解除',
+    hint: 'ほかのブラウザはログアウトされます。スマートフォンと WebDAV アプリは接続されたままです。',
+    hintAll: 'ほかのブラウザ、スマートフォン、WebDAV アプリの接続が解除されます。',
   },
   appPassword: {
     new: '新しいアプリパスワード',
@@ -678,7 +680,8 @@ const ja: typeof en = {
     resetTwoFactor: '2段階認証をリセット',
     resetTwoFactorTitle: '{login} の2段階認証をリセット',
     resetTwoFactorText: '再設定するまで、{login} はパスワードだけでログインします。アプリとリカバリーコードの両方を紛失した場合にのみ行ってください。',
-    resetHint: 'このユーザーはすべての場所でログアウトされます。',
+    resetHint: 'このユーザーはすべてのブラウザからログアウトされます。スマートフォンと WebDAV アプリは接続されたままです。',
+    resetHintAll: 'このユーザーはすべてのブラウザからログアウトされ、スマートフォンと WebDAV アプリの接続も解除されます。',
     disabledAuthor: '{login}（アカウント無効）',
   },
   logs: {

@@ -379,7 +379,9 @@ export default {
     title: 'Change password',
     current: 'Current password',
     new: 'New password',
-    hint: 'Your other devices will be logged out.',
+    disconnect: 'Disconnect phones and WebDAV apps',
+    hint: 'Your other browsers will be signed out. Phones and WebDAV apps stay connected.',
+    hintAll: 'Your other browsers, phones and WebDAV apps will be disconnected.',
   },
   appPassword: {
     new: 'New app password',
@@ -679,7 +681,8 @@ export default {
     resetTwoFactor: 'Reset two-factor',
     resetTwoFactorTitle: 'Reset two-factor sign-in of {login}',
     resetTwoFactorText: '{login} will sign in with the password alone until they set it up again. Do it only when the app and the recovery codes are lost.',
-    resetHint: 'This user will be logged out everywhere.',
+    resetHint: 'This user will be signed out of all browsers. Phones and WebDAV apps stay connected.',
+    resetHintAll: 'This user will be signed out of all browsers, and their phones and WebDAV apps will be disconnected.',
     disabledAuthor: '{login} (account disabled)',
   },
   logs: {

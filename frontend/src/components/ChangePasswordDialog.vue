@@ -11,25 +11,29 @@ const open = defineModel<boolean>({ required: true })
 
 const currentPassword = ref('')
 const newPassword = ref('')
+const disconnectApps = ref(false)
+const emit = defineEmits<{ disconnected: [] }>()
 const error = ref('')
 const saving = ref(false)
 
 watch(open, () => {
   currentPassword.value = ''
   newPassword.value = ''
+  disconnectApps.value = false
   error.value = ''
 })
 
 async function save() {
   saving.value = true
   const { error: failure } = await api.POST('/me/password', {
-    body: { currentPassword: currentPassword.value, newPassword: newPassword.value },
+    body: { currentPassword: currentPassword.value, newPassword: newPassword.value, disconnectApps: disconnectApps.value },
   })
   saving.value = false
   if (failure) {
     error.value = apiError(failure)
     return
   }
+  if (disconnectApps.value) emit('disconnected')
   open.value = false
 }
 </script>
@@ -45,8 +49,10 @@ async function save() {
         v-model="newPassword"
         type="password"
         autocomplete="new-password"
-        :hint="t('changePassword.hint')"
+        :hint="disconnectApps ? t('changePassword.hintAll') : t('changePassword.hint')"
+        persistent-hint
       />
     </AppFormGroup>
+    <v-checkbox v-model="disconnectApps" :label="t('changePassword.disconnect')" hide-details data-testid="disconnect-apps" />
   </AppDialog>
 </template>

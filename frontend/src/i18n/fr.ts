@@ -380,7 +380,9 @@ const fr: typeof en = {
     title: 'Changer le mot de passe',
     current: 'Mot de passe actuel',
     new: 'Nouveau mot de passe',
-    hint: 'Vos autres appareils seront déconnectés.',
+    disconnect: 'Déconnecter les téléphones et les applications WebDAV',
+    hint: 'Vos autres navigateurs seront déconnectés. Les téléphones et les applications WebDAV restent connectés.',
+    hintAll: 'Vos autres navigateurs, téléphones et applications WebDAV seront déconnectés.',
   },
   appPassword: {
     new: 'Nouveau mot de passe d’application',
@@ -679,7 +681,8 @@ const fr: typeof en = {
     resetTwoFactor: 'Réinitialiser la 2FA',
     resetTwoFactorTitle: 'Réinitialiser la connexion en deux étapes de {login}',
     resetTwoFactorText: "{login} se connectera avec le mot de passe seul jusqu'à une nouvelle configuration. À faire seulement si l'application et les codes de récupération sont perdus.",
-    resetHint: 'Cet utilisateur sera déconnecté partout.',
+    resetHint: 'Cet utilisateur sera déconnecté de tous les navigateurs. Les téléphones et les applications WebDAV restent connectés.',
+    resetHintAll: 'Cet utilisateur sera déconnecté de tous les navigateurs, ainsi que ses téléphones et applications WebDAV.',
     disabledAuthor: '{login} (compte désactivé)',
   },
   logs: {

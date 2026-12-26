@@ -92,6 +92,17 @@ func (q *Queries) DeleteOwnDevice(ctx context.Context, tokenHash []byte) (int64,
 	return result.RowsAffected(), nil
 }
 
+const disconnectUserApps = `-- name: DisconnectUserApps :exec
+WITH codes AS (DELETE FROM device_pairings d WHERE d.user_id = $1)
+DELETE FROM app_passwords p WHERE p.user_id = $1
+`
+
+// Every phone and WebDAV app password of a user, and a pairing code still waiting.
+func (q *Queries) DisconnectUserApps(ctx context.Context, userID int64) error {
+	_, err := q.db.Exec(ctx, disconnectUserApps, userID)
+	return err
+}
+
 const getDeviceUser = `-- name: GetDeviceUser :one
 SELECT u.id, u.login, u.password_hash, u.role, u.disabled, u.created_at, u.shared_includes_albums, u.viewer_shows_originals, u.viewer_hidden_fields, u.navigation_hidden_on_phones, u.grid_squares, u.timeline_includes_shared, u.language, u.grid_size, u.email, u.totp_secret, u.totp_enabled, u.totp_last_step, u.albums_include_shared, u.faces_in_albums_only, p.id AS device_id, p.last_used_at, p.created_at AS device_created_at
 FROM app_passwords p
