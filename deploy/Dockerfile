@@ -100,6 +100,10 @@ RUN apt-get update \
         liblcms2-dev libjpeg-dev pkgconf xz-utils \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
+# Fixes from LibRaw's repository that no release holds yet, both in the reading
+# of CR3. Drop each once the backported source holds it. A patch changes an internal
+# function, so the check of the exported symbols is off.
+COPY deploy/libraw/*.patch patches/
 # The source comes from snapshot.debian.org: the archive itself drops a version
 # as soon as a newer one replaces it, which breaks the build.
 RUN base=https://snapshot.debian.org/archive/debian/20261106T082430Z/pool/main/libr/libraw \
@@ -109,9 +113,10 @@ RUN base=https://snapshot.debian.org/archive/debian/20261106T082430Z/pool/main/l
     && echo '4d42ba9326350dd1186ae3330f0bd49ad16cfaa1c8b6ed267c29a6a3139c02b9  libraw_0.22.3-1exp1.dsc' | sha256sum -c - \
     && dpkg-source --no-check-signature -x libraw_0.22.3-1exp1.dsc \
     && cd libraw-0.22.3 \
+    && for fix in ../patches/*.patch; do patch -p1 --fuzz=0 < "$fix" || exit 1; done \
     && grep -q 'debhelper-compat (= 14)' debian/control \
     && sed -i 's/debhelper-compat (= 14)/debhelper-compat (= 13)/' debian/control \
-    && dpkg-buildpackage -B -us -uc \
+    && DPKG_GENSYMBOLS_CHECK_LEVEL=0 dpkg-buildpackage -B -us -uc \
     && mkdir /out \
     && cp ../libraw25_*.deb ../libraw-dev_*.deb /out/
 

@@ -4,6 +4,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- Fixes for CVE-2026-150694 and CVE-2026-150718 in LibRaw, which reads camera RAW files, and `golang.org/x/net` 0.64.0. The deployment guide now puts the transcoder on a network with no way out: add the `networks` lines to one you already run.
 - New database dumps and the `.env` of the quick start are readable by their owner only. The dumps need the new Compose file. On an installation that exists, run `chmod 600 .env` and `sudo chmod 600 data/backups/*.dump`.
 - Changing a password can also disconnect paired phones and WebDAV apps. It is on by default when an administrator resets a password.
 - `POSTGRES_SHARED_BUFFERS` in `.env` sets the memory of PostgreSQL, `1GB` by default. It needs the new Compose file.

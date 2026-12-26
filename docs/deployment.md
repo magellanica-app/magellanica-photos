@@ -636,6 +636,7 @@ The transcoder reads the videos from the library and the cache, and writes the c
    ```yaml
    services:
      app:
+       networks: [default, transcoder]
        environment:
          TRANSCODER_URL: http://transcoder:8091
          TRANSCODER_TOKEN: <change-me>
@@ -645,6 +646,7 @@ The transcoder reads the videos from the library and the cache, and writes the c
        restart: unless-stopped
        cap_drop: [ALL]
        security_opt: ['no-new-privileges:true']
+       networks: [transcoder]
        environment:
          TRANSCODER_TOKEN: <change-me>
        devices:
@@ -655,9 +657,13 @@ The transcoder reads the videos from the library and the cache, and writes the c
          - ${LIBRARY_DIR:-./data/library}:/data/library:ro
          - ${FOLDERS_DIR:-./data/folders}:/data/folders:ro
          - ${CACHE_DIR:-./data/cache}:/data/cache
+
+   networks:
+     transcoder:
+       internal: true
    ```
 
-   Give the transcoder the same `user:` as the application, if it has one, and the same folders. Its port is not published: only the application calls it.
+   Give the transcoder the same `user:` as the application, if it has one, and the same folders. Its port is not published: only the application calls it. It reads videos itself, without the isolation of the media service, so it is on a network with no way out. A transcoder added before needs the same `networks` lines.
 
 4. After `docker compose up -d`, the transcoder's log says `graphics can make H.264 copies`, with the driver, or why they cannot. The application asks it every 30 seconds; its log and the administration page, under **Videos**, say whether copies can be made.
 
@@ -935,7 +941,7 @@ To make H.264 copies as described in [Video copies](#video-copies), add two line
       TRANSCODER_TOKEN: <change-me-too>
 ```
 
-and the transcoder under `services`, with the image for your graphics, the group of the render node from `stat -c %g /dev/dri/renderD128`, the same token and the datasets of the application:
+give `app` the line `networks: [default, transcoder]`, add at the top level of the YAML a `networks` section holding `transcoder` with `internal: true`, and add the transcoder under `services`, with the image for your graphics, the group of the render node from `stat -c %g /dev/dri/renderD128`, the same token and the datasets of the application:
 
 ```yaml
   transcoder:
@@ -944,6 +950,7 @@ and the transcoder under `services`, with the image for your graphics, the group
     user: '568:568'
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
+    networks: [transcoder]
     group_add:
       - '107'
     devices:
