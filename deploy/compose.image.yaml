@@ -223,8 +223,16 @@ services:
         dump() {
           # A database without users is new or has lost its files: its dumps must not
           # push out the good ones.
-          users=$$(query 'SELECT count(*) FROM users') || return 0
+          if ! users=$$(query 'SELECT count(*) FROM users'); then
+            # Said once, as this is tried every minute.
+            [ -n "$$unreadable" ] || echo "backup: no dump, the database cannot be read: $$(psql -qAtX -c 'SELECT count(*) FROM users' 2>&1 | head -n 1)" >&2
+            unreadable=1
+            return 0
+          fi
+          unreadable=
           [ "$$users" -gt 0 ] || return 0
+          # A database being restored is not whole yet.
+          [ "$$(query "SELECT count(*) FROM pg_stat_activity WHERE application_name = 'pg_restore'")" = 0 ] || return 0
           name=photos-$$(date +%Y-%m-%d-%H%M).dump
           if pg_dump --format=custom --file=/backups/.partial &&
             pg_restore --list /backups/.partial | grep -q 'TABLE DATA public photos '; then
@@ -246,6 +254,7 @@ services:
             WHERE component = 'backup'" >/dev/null || true
         }
         retry=0
+        unreadable=
         # A dump that waits for room is kept in the database, so a restart does not forget it.
         waiting=$$(query "SELECT extract(epoch FROM skipped_at)::bigint FROM volume_reports WHERE component = 'backup'") || waiting=
         while true; do

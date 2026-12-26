@@ -15,25 +15,30 @@ import (
 // How often photos that no job is going to process are looked for.
 const stuckInterval = 5 * time.Minute
 
-// Whether a job is still going to process photo p. These queries read the queue's own table,
-// which sqlc does not know.
-const hasJob = `EXISTS (SELECT 1 FROM river_job j
-	WHERE j.kind = 'process_photo' AND j.args @> jsonb_build_object('photo_id', p.id)
-	  AND j.state IN ('available', 'pending', 'retryable', 'running', 'scheduled'))`
+// The photos with a process_photo job in one of these states. The queries read the queue's own
+// table, which sqlc does not know. They collect the ids once: a lookup for each photo took a
+// minute with 100,000 of them waiting.
+const (
+	liveJobs = `SELECT (args->>'photo_id')::bigint AS id FROM river_job
+	WHERE kind = 'process_photo' AND state IN ('available', 'pending', 'retryable', 'running', 'scheduled')`
+	endedJobs = `SELECT (args->>'photo_id')::bigint AS id FROM river_job
+	WHERE kind = 'process_photo' AND state IN ('cancelled', 'discarded')`
+)
 
 // Failed photos that are not queued already.
-const failedPhotos = `SELECT p.id FROM photos p
-WHERE p.status = 'failed' AND p.purged_at IS NULL AND NOT ` + hasJob + ` ORDER BY p.id`
+const failedPhotos = `WITH live AS (` + liveJobs + `)
+SELECT p.id FROM photos p
+WHERE p.status = 'failed' AND p.purged_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM live WHERE live.id = p.id) ORDER BY p.id`
 
 // Photos still to be processed that no job is going to process, and whether the queue stopped
 // trying rather than lost the job. A trashed photo of a library folder may wait for its file
 // without a job.
-const stuckPhotos = `SELECT p.id, EXISTS (SELECT 1 FROM river_job j
-	WHERE j.kind = 'process_photo' AND j.args @> jsonb_build_object('photo_id', p.id)
-	  AND j.state IN ('cancelled', 'discarded'))
+const stuckPhotos = `WITH live AS (` + liveJobs + `), ended AS (` + endedJobs + `)
+SELECT p.id, EXISTS (SELECT 1 FROM ended WHERE ended.id = p.id)
 FROM photos p
 WHERE p.status = 'pending' AND p.purged_at IS NULL AND (p.deleted_at IS NULL OR p.source_path IS NULL)
-  AND NOT ` + hasJob + ` ORDER BY p.id`
+  AND NOT EXISTS (SELECT 1 FROM live WHERE live.id = p.id) ORDER BY p.id`
 
 // SweepStuckArgs queues the looking for photos left pending: by a job that ran out of attempts
 // without saying so, as after crashes, or by a job that is gone.
@@ -42,10 +47,18 @@ type SweepStuckArgs struct{}
 // Kind implements river.JobArgs.
 func (SweepStuckArgs) Kind() string { return "sweep_stuck" }
 
+// InsertOpts implements river.JobArgsWithInsertOpts. A sweep still waiting is not queued again.
+func (SweepStuckArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{UniqueOpts: RenderGridArgs{}.InsertOpts().UniqueOpts}
+}
+
 type sweepStuckWorker struct {
 	river.WorkerDefaults[SweepStuckArgs]
 	pool *pgxpool.Pool
 }
+
+// Timeout gives a large library room: the default is a minute.
+func (w *sweepStuckWorker) Timeout(*river.Job[SweepStuckArgs]) time.Duration { return 10 * time.Minute }
 
 func (w *sweepStuckWorker) Work(ctx context.Context, _ *river.Job[SweepStuckArgs]) error {
 	rows, err := w.pool.Query(ctx, stuckPhotos)

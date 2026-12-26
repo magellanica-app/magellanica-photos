@@ -160,7 +160,7 @@ const lastDump = computed(() => {
 // A dump is made every day, so two days without one mean that something is wrong.
 const backupWarning = computed(() => {
   const backup = draft.value.storage?.backup
-  if (!backup) return ''
+  if (!backup) return t('admin.backupNone')
   if (!backup.running) return [t('admin.backupStopped', { date: formatDateTime(backup.reportedAt) }), lastDump.value].join(' ')
   if (!backup.reportsDumps) return t('admin.backupOld')
   if (!backup.lastDumpAt) return t('admin.backupNone')
@@ -414,7 +414,7 @@ onBeforeUnmount(() => finish?.(false))
             />
           </AppFormGroup>
         </section>
-        <section v-if="draft.storage.backup" class="settings-card" data-testid="backup-status">
+        <section class="settings-card" data-testid="backup-status">
           <v-alert v-if="backupWarning" type="warning" variant="tonal" density="compact">{{ backupWarning }}</v-alert>
           <div v-else>{{ lastDump }}</div>
         </section>
