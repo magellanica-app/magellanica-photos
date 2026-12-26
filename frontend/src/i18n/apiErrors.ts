@@ -24,7 +24,7 @@ const known: Known[] = [
   // The demo has no administrator a visitor could ask: its reset makes room.
   [/^there is not enough free disk space/, () => t(useAuthStore().user?.demo ? 'apiErrors.demoNoSpace' : 'apiErrors.noSpace')],
   [/^the demo allows at most 100 files and 300 MB for each account$/, () => t('apiErrors.demoLibraryFull')],
-  [/^only JPEG, PNG, WebP(?: and HEIC|, HEIC(?:, TIFF)? and camera RAW) photos and MP4 and MOV videos are supported$/, () => t('apiErrors.unsupportedFormat')],
+  [/^only JPEG, PNG, WebP(?: and HEIC|, HEIC(?:, TIFF)? and camera RAW) photos and MP4(?: and MOV|, MOV and 3GP) videos are supported$/, () => t('apiErrors.unsupportedFormat')],
   [/^unsupported file format$/, () => t('apiErrors.unsupportedFormat')],
   [/^a bulk action takes 1 to (\d+) photos$/, (m) => t('apiErrors.bulkLimit', { max: m[1] })],
   [/^search by description is unavailable/, () => t('apiErrors.searchUnavailable')],

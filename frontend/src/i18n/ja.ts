@@ -955,7 +955,7 @@ const ja: typeof en = {
     pairingNeedsHttps: 'このページを HTTPS で開くか、PUBLIC_URL に HTTPS のアドレスを設定してください。',
     fileTooLarge: 'ファイルが大きすぎます',
     demoLibraryFull: 'デモでは 1 アカウントにつき最大 100 ファイル、300 MB までです。',
-    unsupportedFormat: '対応しているのは JPEG、PNG、WebP、HEIC、TIFF、カメラの RAW 写真と MP4、MOV の動画です',
+    unsupportedFormat: '対応しているのは JPEG、PNG、WebP、HEIC、TIFF、カメラの RAW 写真と MP4、MOV、3GP の動画です',
     bulkLimit: '一度に操作できる写真は 1〜{max} 枚です',
     searchUnavailable: 'ML サービスが停止しているため、説明による検索は利用できません',
     queryLength: '説明は 1〜{max} 文字にしてください',

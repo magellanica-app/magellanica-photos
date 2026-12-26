@@ -956,7 +956,7 @@ export default {
     pairingNeedsHttps: 'Open this page over HTTPS, or set PUBLIC_URL to an HTTPS address.',
     fileTooLarge: 'The file is too large',
     demoLibraryFull: 'The demo allows at most 100 files and 300 MB for each account.',
-    unsupportedFormat: 'Only JPEG, PNG, WebP, HEIC, TIFF and camera RAW photos and MP4 and MOV videos are supported',
+    unsupportedFormat: 'Only JPEG, PNG, WebP, HEIC, TIFF and camera RAW photos and MP4, MOV and 3GP videos are supported',
     bulkLimit: 'An action takes 1 to {max} photos at a time',
     searchUnavailable: 'Search by description is unavailable while the ML service is off',
     queryLength: 'A description must be 1 to {max} characters',

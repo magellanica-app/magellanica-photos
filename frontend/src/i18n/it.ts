@@ -956,7 +956,7 @@ const it: typeof en = {
     pairingNeedsHttps: 'Apri questa pagina tramite HTTPS oppure imposta in PUBLIC_URL un indirizzo HTTPS.',
     fileTooLarge: 'Il file è troppo grande',
     demoLibraryFull: 'La demo consente al massimo 100 file e 300 MB per account.',
-    unsupportedFormat: 'Sono supportate solo foto JPEG, PNG, WebP, HEIC, TIFF e RAW della fotocamera e video MP4 e MOV',
+    unsupportedFormat: 'Sono supportate solo foto JPEG, PNG, WebP, HEIC, TIFF e RAW della fotocamera e video MP4, MOV e 3GP',
     bulkLimit: 'Un’azione riguarda da 1 a {max} foto alla volta',
     searchUnavailable: 'La ricerca per descrizione non è disponibile finché il servizio di ML è spento',
     queryLength: 'Una descrizione deve avere da 1 a {max} caratteri',

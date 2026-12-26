@@ -955,7 +955,7 @@ const zh: typeof en = {
     pairingNeedsHttps: '请通过 HTTPS 打开此页面，或将 PUBLIC_URL 设置为 HTTPS 地址。',
     fileTooLarge: '文件太大',
     demoLibraryFull: '演示中每个账户最多 100 个文件和 300 MB。',
-    unsupportedFormat: '仅支持 JPEG、PNG、WebP、HEIC、TIFF 和相机 RAW 照片以及 MP4 和 MOV 视频',
+    unsupportedFormat: '仅支持 JPEG、PNG、WebP、HEIC、TIFF 和相机 RAW 照片以及 MP4、MOV 和 3GP 视频',
     bulkLimit: '一次操作只能针对 1 到 {max} 张照片',
     searchUnavailable: '机器学习服务已关闭，按描述搜索不可用',
     queryLength: '描述长度必须为 1 到 {max} 个字符',

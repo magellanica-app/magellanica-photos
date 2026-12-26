@@ -73,6 +73,59 @@ func TestProcessVideo(t *testing.T) {
 	}
 }
 
+func TestProcessAdditionalVideoFormats(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	fixture := func(name string) []byte {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join("..", "media", "testdata", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	xavc := fixture("video.mp4")
+	copy(xavc[8:12], "XAVC")
+	legacy := fixture("video.mov")
+	// Replacing ftyp with padding keeps the movie's absolute chunk offsets.
+	copy(legacy[4:8], "free")
+
+	tests := []struct {
+		name, mime string
+		data       []byte
+	}{
+		{"sony.mp4", "video/mp4", xavc},
+		{"legacy.mov", "video/quicktime", legacy},
+		{"phone.3gp", "video/3gpp", fixture("phone.3gp")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			res, err := e.ingest.Import(ctx, e.owner, bytes.NewReader(tt.data), tt.name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			photo := waitForStatus(t, e, res.Photo.ID, "ready")
+			if photo.Mime != tt.mime {
+				t.Errorf("MIME = %q, want %q", photo.Mime, tt.mime)
+			}
+			path := e.layout.Original(photo.OwnerID, photo.Sha256, photo.Mime)
+			if filepath.Ext(path) != filepath.Ext(tt.name) {
+				t.Errorf("unexpected extension for original %q", path)
+			}
+			original, err := os.ReadFile(path)
+			if err != nil || !bytes.Equal(original, tt.data) {
+				t.Fatalf("read stored original: bytes match = %v, error = %v", bytes.Equal(original, tt.data), err)
+			}
+			if photo.PreviewFormat == nil {
+				t.Fatal("video has no preview format")
+			}
+			if _, err := os.Stat(e.layout.Preview(photo.ID, storage.PreviewGrid, *photo.PreviewFormat)); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestBrokenVideoFailsWithoutRetrying(t *testing.T) {
 	e := setup(t)
 	broken := append([]byte("\x00\x00\x00\x14ftypisom\x00\x00\x00\x00isom"), bytes.Repeat([]byte("garbage"), 100)...)
