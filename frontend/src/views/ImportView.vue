@@ -28,6 +28,9 @@ const detailsError = ref('')
 const detailsLoaded = ref(false)
 
 const skippedShown = computed(() => problems.value.filter((p) => p.state === 'unsupported').length)
+// Imports finished before paths were kept have only the number. The other problems are listed
+// first, so a list of them all without one skipped path means there are none, not a short list.
+const namesNotKept = computed(() => !skippedShown.value && !!detailsOf.value && problems.value.length === detailsOf.value.changing + detailsOf.value.failed)
 
 const folderItems = computed(() => [
   { title: t('import.wholeFolder'), value: '' },
@@ -249,7 +252,7 @@ async function openDetails(run: ImportRun) {
           data-testid="permission-denied"
         />
         <p v-if="detailsLoaded && detailsOf && skippedShown < detailsOf.unsupported" class="mb-4">
-          {{ t('import.skippedShown', { shown: skippedShown, total: detailsOf.unsupported }) }}
+          {{ namesNotKept ? t('import.skippedNotKept', { total: detailsOf.unsupported }) : t('import.skippedShown', { shown: skippedShown, total: detailsOf.unsupported }) }}
         </p>
         <v-table>
           <tbody>

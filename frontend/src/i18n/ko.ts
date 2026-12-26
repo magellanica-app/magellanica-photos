@@ -807,6 +807,7 @@ const ko: typeof en = {
     progress: '{total}개 중 {done}개',
     stop: '중지',
     details: '세부 정보',
+    skippedNotKept: '지원하지 않는 파일 {total}개를 건너뛰었습니다. 이 가져오기에는 파일 이름이 저장되지 않았습니다.',
     skippedShown: '지원되지 않는 파일 경로 {total}개 중 {shown}개를 표시합니다.',
     problemsTitle: '스캔 문제',
     changing: '아직 복사 중입니다. 다음 스캔에서 다시 시도합니다.',

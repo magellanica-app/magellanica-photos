@@ -807,6 +807,7 @@ const zh: typeof en = {
     progress: '{done}/{total}',
     stop: '停止',
     details: '详情',
+    skippedNotKept: '已跳过 {total} 个不支持的文件。此次导入未保存它们的名称。',
     skippedShown: '已显示 {total} 个不受支持的文件路径中的 {shown} 个。',
     problemsTitle: '扫描问题',
     changing: '仍在复制中。下次扫描时会重试。',

@@ -807,6 +807,7 @@ const de: typeof en = {
     progress: '{done} von {total}',
     stop: 'Anhalten',
     details: 'Details',
+    skippedNotKept: '{total} nicht unterstützte Dateien wurden übersprungen. Ihre Namen hat dieser Import nicht gespeichert.',
     skippedShown: '{shown} von {total} Pfaden zu nicht unterstützten Dateien werden angezeigt.',
     problemsTitle: 'Probleme beim Scan',
     changing: 'Wird noch kopiert. Der nächste Scan versucht es erneut.',

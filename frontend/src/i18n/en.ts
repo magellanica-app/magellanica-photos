@@ -808,6 +808,7 @@ export default {
     progress: '{done} of {total}',
     stop: 'Stop',
     details: 'Details',
+    skippedNotKept: '{total} unsupported files were skipped. This import did not keep their names.',
     skippedShown: 'Showing {shown} of {total} unsupported file paths.',
     problemsTitle: 'Scan problems',
     changing: 'Still being copied. The next scan will try it again.',

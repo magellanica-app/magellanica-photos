@@ -808,6 +808,7 @@ const fr: typeof en = {
     progress: '{done} sur {total}',
     stop: 'Arrêter',
     details: 'Détails',
+    skippedNotKept: '{total} fichiers non pris en charge ont été ignorés. Cette importation n’a pas conservé leurs noms.',
     skippedShown: '{shown} chemins de fichiers non pris en charge affichés sur {total}.',
     problemsTitle: 'Problèmes de l’analyse',
     changing: 'Encore en cours de copie. La prochaine analyse réessaiera.',

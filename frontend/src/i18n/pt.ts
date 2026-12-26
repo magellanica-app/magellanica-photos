@@ -808,6 +808,7 @@ const pt: typeof en = {
     progress: '{done} de {total}',
     stop: 'Interromper',
     details: 'Detalhes',
+    skippedNotKept: '{total} arquivos não compatíveis foram ignorados. Esta importação não guardou os nomes.',
     skippedShown: 'A mostrar {shown} de {total} caminhos de ficheiros incompatíveis.',
     problemsTitle: 'Problemas da verificação',
     changing: 'Ainda está sendo copiado. A próxima verificação tentará de novo.',

@@ -807,6 +807,7 @@ const es: typeof en = {
     progress: '{done} de {total}',
     stop: 'Detener',
     details: 'Detalles',
+    skippedNotKept: 'Se omitieron {total} archivos no compatibles. Esta importación no guardó sus nombres.',
     skippedShown: 'Se muestran {shown} de {total} rutas de archivos no compatibles.',
     problemsTitle: 'Problemas del análisis',
     changing: 'Todavía se está copiando. El próximo análisis lo volverá a intentar.',

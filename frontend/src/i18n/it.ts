@@ -808,6 +808,7 @@ const it: typeof en = {
     progress: '{done} di {total}',
     stop: 'Interrompi',
     details: 'Dettagli',
+    skippedNotKept: '{total} file non supportati sono stati saltati. Questa importazione non ne ha conservato i nomi.',
     skippedShown: 'Visualizzati {shown} percorsi di file non supportati su {total}.',
     problemsTitle: 'Problemi della scansione',
     changing: 'Ancora in copia. La prossima scansione riproverà.',
