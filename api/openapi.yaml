@@ -676,6 +676,12 @@ paths:
           $ref: "#/components/responses/Error"
         "415":
           $ref: "#/components/responses/Error"
+        "503":
+          description: The file of this photo in a library folder cannot be read now; try again later
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /device/uploads:
     post:
       operationId: createUpload
@@ -814,6 +820,12 @@ paths:
           $ref: "#/components/responses/Error"
         "415":
           $ref: "#/components/responses/Error"
+        "503":
+          description: The file of this photo in a library folder cannot be read now; try again later
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /me/webdav-folders:
     get:
       operationId: listWebDAVFolders
@@ -1149,6 +1161,12 @@ paths:
           $ref: "#/components/responses/Error"
         "415":
           $ref: "#/components/responses/Error"
+        "503":
+          description: The file of this photo in a library folder cannot be read now; try again later
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /photos/trash:
     get:
       operationId: listTrash

@@ -802,6 +802,8 @@ func uploadError(w http.ResponseWriter, r *http.Request, err error) {
 		// A browser that is still sending does not read the answer, so the rest is taken first.
 		_, _ = io.Copy(io.Discard, r.Body)
 		writeError(w, http.StatusInsufficientStorage, errNoSpaceMessage)
+	case errors.Is(err, ingest.ErrSourceUnavailable):
+		writeError(w, http.StatusServiceUnavailable, ingest.ErrSourceUnavailable.Error())
 	case errors.Is(err, ingest.ErrUnsupported):
 		writeError(w, http.StatusUnsupportedMediaType, ingest.ErrUnsupportedMessage)
 	case errors.Is(err, ingest.ErrTooLarge), errors.As(err, &tooBig):

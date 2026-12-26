@@ -336,7 +336,8 @@ func (s *server) checkPhotos(w http.ResponseWriter, r *http.Request) {
 		}
 		hashes[i] = raw
 	}
-	rows, err := s.Queries.ListPhotoStatesByHash(r.Context(), store.ListPhotoStatesByHashParams{OwnerID: currentUser(r).ID, Hashes: hashes})
+	ownerID := currentUser(r).ID
+	rows, err := s.Queries.ListPhotoStatesByHash(r.Context(), store.ListPhotoStatesByHashParams{OwnerID: ownerID, Hashes: hashes})
 	if err != nil {
 		internalError(w, r, err)
 		return
@@ -344,11 +345,16 @@ func (s *server) checkPhotos(w http.ResponseWriter, r *http.Request) {
 	states := make(map[string]string, len(rows))
 	for _, row := range rows {
 		state := "present"
-		switch {
-		case row.PurgedAt != nil:
+		if row.PurgedAt != nil {
 			state = "purged"
-		case row.DeletedAt != nil:
-			state = "trashed"
+		} else {
+			present, err := s.Layout.HasOriginal(ownerID, row.Sha256, row.Mime, row.SourcePath, row.Size)
+			switch {
+			case err != nil || !present:
+				state = "missing"
+			case row.DeletedAt != nil:
+				state = "trashed"
+			}
 		}
 		states[hex.EncodeToString(row.Sha256)] = state
 	}

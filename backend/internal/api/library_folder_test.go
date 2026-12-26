@@ -3,6 +3,8 @@ package api
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"net/http"
@@ -147,13 +149,13 @@ func TestUploadOfAPhotoWhoseLibraryFileIsAway(t *testing.T) {
 	wantStatus(t, anna.get(fmt.Sprintf("/api/v1/photos/%d/original", id)), http.StatusNotFound)
 
 	// While no scan has found the file away, as when a share is not mounted for a while, an
-	// upload only restores the photo: the file may come back and be edited.
+	// upload must be retried: the file may come back and be edited.
 	res = anna.upload("landscape.jpg")
-	wantStatus(t, res, http.StatusOK)
-	if kept, _ := e.queries.GetPhoto(ctx, id); kept.SourcePath == nil {
-		t.Fatal("an upload during an outage took the photo out of its folder")
+	wantStatus(t, res, http.StatusServiceUnavailable)
+	kept, err := e.queries.GetPhoto(ctx, id)
+	if err != nil || kept.SourcePath == nil || kept.DeletedAt == nil {
+		t.Fatalf("upload during an outage changed the photo: %+v, %v", kept, err)
 	}
-	wantStatus(t, anna.json(http.MethodPost, "/api/v1/photos/trash", ids(id)), http.StatusNoContent)
 
 	// Once two scans did not find it, the upload becomes the original.
 	if _, err := e.pool.Exec(ctx, `UPDATE photo_files SET missing_since = now()`); err != nil {
@@ -216,5 +218,76 @@ func TestUploadOfARestoredPhotoWhoseLibraryFileIsAway(t *testing.T) {
 	}
 	if files, _ := e.queries.ListPhotoFiles(ctx, folder.ID); len(files) != 0 {
 		t.Errorf("rows = %+v, want none", files)
+	}
+}
+
+// A phone that still has a file deleted from a library folder is told it is missing, not in the
+// trash: it may be set to remove photos in the server's trash. Its upload keeps the file in the
+// library and leaves the photo in the trash.
+func TestPhoneUploadOfATrashedPhotoWhoseLibraryFileIsAway(t *testing.T) {
+	folders := t.TempDir()
+	e := setupWith(t, func(d *Deps) { d.Layout.Folders = folders })
+	e.addUser("anna", "user")
+	anna := e.loggedIn("anna")
+	iphone := pairPhone(t, e, anna, "iPhone")
+	ctx := context.Background()
+	data, err := os.ReadFile(filepath.Join("..", "media", "testdata", "landscape.jpg"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(data)
+	check := func(want string) {
+		t.Helper()
+		res := iphone.json(http.MethodPost, "/api/v1/photos/check", map[string]any{"hashes": []string{hex.EncodeToString(sum[:])}})
+		wantStatus(t, res, http.StatusOK)
+		got := decode[struct {
+			Results []struct{ Status string }
+		}](t, res).Results
+		if len(got) != 1 || got[0].Status != want {
+			t.Fatalf("check = %+v, want %s", got, want)
+		}
+	}
+
+	id := anna.addPhoto("landscape.jpg")
+	photo, err := e.queries.GetPhoto(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(e.layout.Original(photo.OwnerID, photo.Sha256, photo.Mime)); err != nil {
+		t.Fatal(err)
+	}
+	folder, err := e.queries.CreateLibraryFolder(ctx, store.CreateLibraryFolderParams{Path: "lightroom", OwnerID: photo.OwnerID, ScanInterval: 600})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `UPDATE photos SET source_path = 'lightroom/a.jpg' WHERE id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.queries.InsertPhotoFile(ctx, store.InsertPhotoFileParams{FolderID: folder.ID, Path: "a.jpg", PhotoID: &id, State: "source", Size: 1, Mtime: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	wantStatus(t, anna.json(http.MethodPost, "/api/v1/photos/trash", ids(id)), http.StatusNoContent)
+
+	// Before a scan finds the file away, the upload is to be tried again.
+	check("missing")
+	wantStatus(t, iphone.put("/api/v1/device/files?name=landscape.jpg", data), http.StatusServiceUnavailable)
+
+	if _, err := e.pool.Exec(ctx, `UPDATE photo_files SET missing_since = now()`); err != nil {
+		t.Fatal(err)
+	}
+	check("missing")
+	res := iphone.put("/api/v1/device/files?name=landscape.jpg", data)
+	wantStatus(t, res, http.StatusOK)
+	if got := decode[struct{ Status string }](t, res); got.Status != "trashed" {
+		t.Fatalf("upload status = %q, want trashed", got.Status)
+	}
+	check("trashed")
+	after, err := e.queries.GetPhoto(ctx, id)
+	if err != nil || after.SourcePath != nil || after.DeletedAt == nil {
+		t.Fatalf("want the photo kept in the library and still in the trash: %+v, %v", after, err)
+	}
+	stored, err := os.ReadFile(e.layout.Original(after.OwnerID, after.Sha256, after.Mime))
+	if err != nil || !bytes.Equal(stored, data) {
+		t.Fatalf("original did not match uploaded bytes: %v", err)
 	}
 }

@@ -794,7 +794,7 @@ const es: typeof en = {
     duplicates: 'Ya estaban',
     inTrash: 'En la papelera',
     purged: 'Eliminadas',
-    unsupported: 'No son fotos',
+    unsupported: 'No compatibles',
     sidecars: 'Archivos JSON',
     matching: '{edited} editadas, {withoutSidecar} fotos sin JSON, {unmatched} JSON sin foto',
     albumTrash: 'Fotos de álbumes en la papelera',
@@ -937,6 +937,7 @@ const es: typeof en = {
     },
   },
   apiErrors: {
+    sourceUnavailable: 'El archivo de esta foto en la carpeta de la biblioteca no se puede leer ahora. Vuelve a intentarlo después del próximo análisis.',
     noSpace: 'No hay suficiente espacio libre en el servidor. Contacte con el administrador del sistema.',
     demoNoSpace: 'La demo se ha quedado sin espacio. Las subidas están en pausa hasta el reinicio diario.',
     unknown: 'Algo salió mal. Inténtalo de nuevo.',

@@ -795,7 +795,7 @@ const fr: typeof en = {
     duplicates: 'Déjà présentes',
     inTrash: 'Dans la corbeille',
     purged: 'Supprimées',
-    unsupported: 'Pas des photos',
+    unsupported: 'Non pris en charge',
     sidecars: 'Fichiers JSON',
     matching: '{edited} modifiées, {withoutSidecar} photos sans JSON, {unmatched} JSON sans photo',
     albumTrash: 'Photos d’album dans la corbeille',
@@ -938,6 +938,7 @@ const fr: typeof en = {
     },
   },
   apiErrors: {
+    sourceUnavailable: 'Le fichier de cette photo dans le dossier de la bibliothèque est illisible pour le moment. Réessayez après la prochaine analyse.',
     noSpace: 'L’espace disque du serveur est insuffisant. Contactez l’administrateur du système.',
     demoNoSpace: 'La démo n’a plus d’espace disque. Les envois sont suspendus jusqu’à la réinitialisation quotidienne.',
     unknown: 'Une erreur s’est produite. Réessayez.',

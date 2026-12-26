@@ -794,7 +794,7 @@ const zh: typeof en = {
     duplicates: '已存在',
     inTrash: '在回收站中',
     purged: '已删除',
-    unsupported: '非照片',
+    unsupported: '不支持',
     sidecars: 'JSON 文件',
     matching: '已编辑 {edited} 张，无 JSON 的照片 {withoutSidecar} 张，无照片的 JSON {unmatched} 个',
     albumTrash: '回收站中的相册照片',
@@ -937,6 +937,7 @@ const zh: typeof en = {
     },
   },
   apiErrors: {
+    sourceUnavailable: '资料库文件夹中这张照片的文件目前无法读取。请在下次扫描后重试。',
     noSpace: '服务器磁盘空间不足。请联系系统管理员。',
     demoNoSpace: '演示站点的磁盘空间已用完。上传暂停，每日重置后恢复。',
     unknown: '出了点问题。请重试。',

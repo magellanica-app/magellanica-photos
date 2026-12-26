@@ -794,7 +794,7 @@ const de: typeof en = {
     duplicates: 'Schon vorhanden',
     inTrash: 'Im Papierkorb',
     purged: 'Gelöscht',
-    unsupported: 'Keine Fotos',
+    unsupported: 'Nicht unterstützt',
     sidecars: 'JSON-Dateien',
     matching: '{edited} bearbeitet, {withoutSidecar} Fotos ohne JSON, {unmatched} JSON ohne Foto',
     albumTrash: 'Albumfotos im Papierkorb',
@@ -937,6 +937,7 @@ const de: typeof en = {
     },
   },
   apiErrors: {
+    sourceUnavailable: 'Die Datei dieses Fotos im Bibliotheksordner kann derzeit nicht gelesen werden. Versuchen Sie es nach dem nächsten Scan erneut.',
     noSpace: 'Auf dem Server ist nicht genug Speicherplatz frei. Wenden Sie sich an den Systemadministrator.',
     demoNoSpace: 'In der Demo ist der Speicherplatz aufgebraucht. Uploads sind bis zum täglichen Zurücksetzen pausiert.',
     unknown: 'Etwas ist schiefgelaufen. Versuche es erneut.',

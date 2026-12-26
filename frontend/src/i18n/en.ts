@@ -795,7 +795,7 @@ export default {
     duplicates: 'Already there',
     inTrash: 'In trash',
     purged: 'Deleted',
-    unsupported: 'Not photos',
+    unsupported: 'Unsupported',
     sidecars: 'JSON files',
     matching: '{edited} edited, {withoutSidecar} photos without JSON, {unmatched} JSON without photo',
     albumTrash: 'Album photos in the trash',
@@ -938,6 +938,7 @@ export default {
     },
   },
   apiErrors: {
+    sourceUnavailable: "The photo's file in the library folder cannot be read right now. Try again after the next scan.",
     noSpace: 'There is not enough free disk space on the server. Contact the system administrator.',
     demoNoSpace: 'The demo is out of disk space. Uploads are paused until the daily reset.',
     unknown: 'Something went wrong. Try again.',

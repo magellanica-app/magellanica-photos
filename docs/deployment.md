@@ -166,7 +166,7 @@ For large collections, this is faster than uploading through the browser.
 
 The application reads the import folder as the user it runs as: UID 1000 with the compose files, and `apps` (UID 568) on TrueNAS. Files copied there by another user may not be readable by it. The scan then ends with errors, and its details list the files with "permission denied". Make them readable by that user, on TrueNAS for example in the Permissions editor of the dataset, and start the scan again.
 
-The photos are copied into the library, and the source folder stays as it was. You can delete it after the scan, or keep it and scan it again after adding files: photos that are already in the library are not added twice. A scan reads every file in the folder each time, even on a repeat run, but writes only the new ones.
+The photos are copied into the library, and the source folder stays as it was. Keep a separate copy of the source. A finished scan can skip unsupported files or report problems. Verify that every photo and video you want to keep is available before removing any source files. You can scan the folder again after adding files: originals already in the library are not added twice. A scan reads every file in the folder each time, even on a repeat run, but writes only the new ones.
 
 A scan does not bring back photos that the owner moved to the trash or deleted permanently. To get one back, the owner restores it from the trash or uploads the file through the browser.
 
