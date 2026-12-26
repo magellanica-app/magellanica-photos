@@ -4,21 +4,17 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+**Before you update:** dump the database: this version changes it, and you cannot go back to an older version without that dump. Check that the disk of the library is mounted, as the server now refuses to start when it finds none of the originals. **Take the new Compose file** (on TrueNAS, the new `backup` service from the YAML in the deployment guide): a new image alone does not change the backup service. Then close the dumps made before with `sudo chmod 600 data/backups/*.dump`, and `.env` with `chmod 600 .env`. If you run the transcoder, add the `networks` lines to it, as in "Video copies" in the guide.
+
 - Fixes for CVE-2026-150694 and CVE-2026-150718 in LibRaw, which reads camera RAW files, and builds with Go 1.27.5 and `golang.org/x/net` 0.64.0. The deployment guide now puts the transcoder on a network with no way out: add the `networks` lines to one you already run.
 - New database dumps and the `.env` of the quick start are readable by their owner only. The dumps need the new Compose file. On an installation that exists, run `chmod 600 .env` and `sudo chmod 600 data/backups/*.dump`.
 - Changing a password can also disconnect paired phones and WebDAV apps. It is on by default when an administrator resets a password.
 - `POSTGRES_SHARED_BUFFERS` in `.env` sets the memory of PostgreSQL, `1GB` by default. It needs the new Compose file.
 - Albums, tags and other lists show an error with Retry when the server cannot be reached or fails, instead of looking empty.
 - The administration page shows the last database dump and warns when it is old. The backup service checks each new dump, tries a failed one again, makes up for a missed night and refuses a `BACKUP_KEEP` below 1. **Take the `backup` service from the new Compose file:** a new image alone does not change it.
-
 - Failed photos can be processed again: a button in the queue on the administration page, and `render-previews`. Photos left in processing after crashes are queued again or shown as failed.
-
-**Before you update:** dump the database: this version changes it, and you cannot go back to an older version without that dump. Check that the disk of the library is mounted, as the server now refuses to start when it finds none of the originals. The Compose files have not changed since 0.8.0.
-
 - A new command, `magellanica-photos verify-originals`, reads every stored original and marks the damaged ones; uploading or importing such a file again replaces it.
-
 - **The server refuses to start when the database lists photos and none of their files is in the library folder**, as when its disk is not mounted. It keeps a marker file, `originals/.magellanica-library`, there; see "Restoring" in the deployment guide.
-
 - A photo whose original is missing or truncated is no longer reported as already in the library: uploading or importing the file again, or a library folder scan that reads it, restores it. A scan of an import folder can still skip unsupported files, so keep a separate copy of the source.
 - A file deleted from a library folder can be uploaded again from a phone; its photo is then kept in the library and stays in the trash until the file returns to the folder. While no scan has found the file away, uploads are asked to try again.
 - A library folder scan restores a lost original from a file it had recorded as a duplicate, and uploads are no longer refused for good after a folder file is overwritten with something else.
