@@ -200,6 +200,7 @@ const ja: typeof en = {
     count: '{n} 件を選択中',
   },
   uploads: {
+    logoutWarning: 'ログアウトすると、未完了のアップロードがキャンセルされ、キューが空になります。',
     waiting: '{n} 件を保存しました。空き容量ができるとプレビューが表示されます',
     running: '{total} 件中 {done} 件をアップロード中',
     finished: '{total} 件中 {done} 件をアップロードしました',

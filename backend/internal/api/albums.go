@@ -137,6 +137,9 @@ func (s *server) getAlbum(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) createAlbum(w http.ResponseWriter, r *http.Request) {
+	if !matchUploadOwner(w, r) {
+		return
+	}
 	name, ok := readName(w, r, maxAlbumName)
 	if !ok {
 		return

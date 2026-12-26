@@ -200,6 +200,7 @@ const fr: typeof en = {
     count: '{n} sélectionnée(s)',
   },
   uploads: {
+    logoutWarning: 'La déconnexion annulera les envois en cours et videra la file d’attente.',
     waiting: '{n} enregistrés, les aperçus apparaîtront dès qu’il y aura de la place',
     running: 'Importation de {done} sur {total}',
     finished: '{done} sur {total} importées',

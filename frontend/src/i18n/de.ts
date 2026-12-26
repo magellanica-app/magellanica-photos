@@ -199,6 +199,7 @@ const de: typeof en = {
     count: '{n} ausgewählt',
   },
   uploads: {
+    logoutWarning: 'Beim Abmelden werden laufende Uploads abgebrochen und die Warteschlange geleert.',
     waiting: '{n} gespeichert, Vorschaubilder erscheinen, sobald Platz frei ist',
     running: '{done} von {total} werden hochgeladen',
     finished: '{done} von {total} hochgeladen',

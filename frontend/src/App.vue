@@ -6,10 +6,11 @@ import { useDisplay, useTheme } from 'vuetify'
 import AppearanceMenu from './components/AppearanceMenu.vue'
 import AppToasts from './components/AppToasts.vue'
 import BrandName from './components/BrandName.vue'
+import ConfirmDialog from './components/ConfirmDialog.vue'
 import EmptyState from './components/EmptyState.vue'
 import UploadDialog, { type AlbumChoice } from './components/UploadDialog.vue'
 import UploadPanel from './components/UploadPanel.vue'
-import { api } from './api/client'
+import { api, notifyUnauthorized, UPLOAD_OWNER_HEADER } from './api/client'
 import { APP_VERSION, SOURCE_URL } from './lib/source'
 import { apiError } from './i18n/apiErrors'
 import { useNoticesStore } from './stores/notices'
@@ -17,7 +18,7 @@ import { ACCEPT, sift } from './lib/uploadFiles'
 import { useAppearanceStore } from './stores/appearance'
 import { useAuthStore } from './stores/auth'
 import { usePhotosStore } from './stores/photos'
-import { pickUploadsKey, useUploadsStore, type UploadAlbum } from './stores/uploads'
+import { pickUploadsKey, useUploadsStore, type UploadAlbum, type UploadSession } from './stores/uploads'
 import { t } from './i18n'
 
 const auth = useAuthStore()
@@ -91,39 +92,56 @@ provide(pickUploadsKey, () => uploads.openDialog())
 
 // The album chosen in the upload dialog, for the files the picker hands over
 // next. Files set on the input any other way go into the library only.
-let picked: AlbumChoice = null
+let picked: { choice: AlbumChoice; session: UploadSession } | null = null
 
 function pick(choice: AlbumChoice, folder: boolean) {
-  picked = choice
+  const session = uploads.session()
+  if (!session) return
+  picked = { choice, session }
   const input = folder ? folderInput.value : fileInput.value
   input?.click()
 }
 
 async function chosen(event: Event) {
   const input = event.target as HTMLInputElement
-  const all = Array.from(input.files ?? [])
-  const { files, skipped } = input === folderInput.value ? sift(all) : { files: all, skipped: [] }
-  input.value = ''
-  const choice = picked
+  if (input !== fileInput.value && input !== folderInput.value) return
+  const session = picked?.session ?? uploads.session()
+  const choice = picked?.choice ?? null
   picked = null
-  const album = await albumFor(choice)
-  if (album !== undefined) {
+  const all = Array.from(input.files ?? [])
+  input.value = ''
+  if (!session || session.signal.aborted) return
+  const { files, skipped } = input === folderInput.value ? sift(all) : { files: all, skipped: [] }
+  const album = await albumFor(choice, session)
+  if (!session.signal.aborted && album !== undefined) {
     uploads.add(files, album, skipped)
   }
 }
 
-// Creates a new album when a name was typed. Undefined means it failed and
-// nothing is uploaded, rather than the files landing outside the album.
-async function albumFor(choice: AlbumChoice): Promise<UploadAlbum | null | undefined> {
+// Creates a new album when a name was typed. Undefined means the selection is no longer usable.
+async function albumFor(choice: AlbumChoice, { owner, signal }: UploadSession): Promise<UploadAlbum | null | undefined> {
   if (typeof choice !== 'string') {
     return choice
   }
-  const { data, error } = await api.POST('/albums', { body: { name: choice } })
-  if (error) {
+  try {
+    const { data, error, response } = await api.POST('/albums', {
+      body: { name: choice },
+      headers: { [UPLOAD_OWNER_HEADER]: String(owner) },
+      signal,
+    })
+    if (signal.aborted) return undefined
+    if (response.status === 409) {
+      notifyUnauthorized()
+      return undefined
+    }
+    if (data) return { id: data.id, name: data.name }
     useNoticesStore().notify(t('uploadDialog.createFailed', { error: apiError(error) }), 'error')
-    return undefined
+  } catch {
+    if (!signal.aborted) {
+      useNoticesStore().notify(t('uploadDialog.createFailed', { error: apiError(undefined) }), 'error')
+    }
   }
-  return { id: data.id, name: data.name }
+  return undefined
 }
 
 const retrying = ref(false)
@@ -144,6 +162,21 @@ async function retrySession() {
     }
   } finally {
     retrying.value = false
+  }
+}
+
+const confirmLogout = ref(false)
+
+watch(() => auth.user?.id, () => {
+  confirmLogout.value = false
+  picked = null
+}, { flush: 'sync' })
+
+function requestLogout() {
+  if (uploads.running) {
+    confirmLogout.value = true
+  } else {
+    void logout()
   }
 }
 
@@ -194,6 +227,7 @@ window.addEventListener('beforeunload', (event) => {
         {{ t('nav.upload') }}
       </v-btn>
       <input
+        :key="`files-${auth.user.id}`"
         ref="fileInput"
         data-testid="upload-files"
         type="file"
@@ -202,7 +236,7 @@ window.addEventListener('beforeunload', (event) => {
         hidden
         @change="chosen"
       />
-      <input ref="folderInput" data-testid="upload-folder" type="file" webkitdirectory hidden @change="chosen" />
+      <input :key="`folder-${auth.user.id}`" ref="folderInput" data-testid="upload-folder" type="file" webkitdirectory hidden @change="chosen" />
 
       <AppearanceMenu />
 
@@ -220,7 +254,7 @@ window.addEventListener('beforeunload', (event) => {
           <v-list-item v-if="auth.isAdmin" to="/admin" prepend-icon="fa-gear" :title="t('admin.title')" />
           <v-list-item to="/profile" prepend-icon="fa-user-gear" :title="t('nav.profile')" />
           <v-list-item :href="SOURCE_URL" target="_blank" rel="noopener" prepend-icon="fa-code" :title="t('common.sourceCode')" :subtitle="APP_VERSION" />
-          <v-list-item prepend-icon="fa-right-from-bracket" :title="t('nav.logout')" @click="logout" />
+          <v-list-item prepend-icon="fa-right-from-bracket" :title="t('nav.logout')" @click="requestLogout" />
         </v-list>
       </v-menu>
     </v-app-bar>
@@ -263,7 +297,14 @@ window.addEventListener('beforeunload', (event) => {
     </v-main>
 
     <UploadPanel v-if="auth.user" />
-    <UploadDialog v-if="auth.user" @pick="pick" />
+    <UploadDialog v-if="auth.user" :key="auth.user.id" @pick="pick" />
+    <ConfirmDialog
+      v-model="confirmLogout"
+      :title="t('nav.logout')"
+      :text="t('uploads.logoutWarning')"
+      :action="t('nav.logout')"
+      @confirm="logout"
+    />
     <AppToasts />
   </v-app>
 </template>

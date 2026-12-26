@@ -200,6 +200,7 @@ const ko: typeof en = {
     count: '{n}개 선택됨',
   },
   uploads: {
+    logoutWarning: '로그아웃하면 완료되지 않은 업로드가 취소되고 대기열이 비워집니다.',
     waiting: '{n}개 저장됨. 여유 공간이 생기면 미리보기가 표시됩니다',
     running: '{total}개 중 {done}개 업로드 중',
     finished: '{total}개 중 {done}개 업로드됨',

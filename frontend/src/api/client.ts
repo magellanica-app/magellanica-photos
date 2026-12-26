@@ -53,6 +53,7 @@ export type Visibility = components['schemas']['Visibility']
 export type ViewerField = components['schemas']['ViewerField']
 
 export const API_BASE = '/api/v1'
+export const UPLOAD_OWNER_HEADER = 'X-Upload-Owner'
 
 export const api = createClient<paths>({ baseUrl: API_BASE })
 
@@ -69,7 +70,7 @@ export function notifyUnauthorized() {
 
 api.use({
   onResponse({ request, response }) {
-    if (response.status === 401 && !request.url.endsWith('/login') && !request.url.endsWith('/me')) {
+    if (!request.signal.aborted && response.status === 401 && !request.url.endsWith('/login') && !request.url.endsWith('/me')) {
       onUnauthorized()
     }
   },

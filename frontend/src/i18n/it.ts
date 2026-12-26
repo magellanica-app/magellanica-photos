@@ -200,6 +200,7 @@ const it: typeof en = {
     count: '{n} selezionate',
   },
   uploads: {
+    logoutWarning: 'La disconnessione annullerà i caricamenti in corso e svuoterà la coda.',
     waiting: '{n} salvati, le anteprime appariranno quando ci sarà spazio',
     running: 'Caricamento di {done} su {total}',
     finished: 'Caricate {done} su {total}',

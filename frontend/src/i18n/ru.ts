@@ -200,6 +200,7 @@ const ru: typeof en = {
     count: 'Выбрано: {n}',
   },
   uploads: {
+    logoutWarning: 'При выходе незавершённые загрузки отменятся, а очередь очистится.',
     waiting: '{n} сохранено, превью появятся, когда освободится место',
     running: 'Загрузка: {done} из {total}',
     finished: 'Загружено {done} из {total}',

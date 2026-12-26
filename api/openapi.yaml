@@ -1121,6 +1121,12 @@ paths:
       summary: Upload a photo or a video
       description: JPEG, PNG, WebP, HEIC, TIFF and RAW photos (NEF, NRW, CR2, CR3, ARW, DNG, RAF, ORF, RW2, PEF, SRW, IIQ) up to 512 MiB, MP4, MOV and 3GP videos up to 4 GiB
       parameters:
+        - name: X-Upload-Owner
+          in: header
+          description: The account ID that selected the files in the browser. If present, it must match the authenticated user
+          schema:
+            type: integer
+            format: int64
         - name: album
           in: query
           description: >-
@@ -1160,6 +1166,8 @@ paths:
         "413":
           $ref: "#/components/responses/Error"
         "415":
+          $ref: "#/components/responses/Error"
+        "409":
           $ref: "#/components/responses/Error"
         "503":
           description: The file of this photo in a library folder cannot be read now; try again later
@@ -2345,6 +2353,13 @@ paths:
         - session: []
         - device: []
       summary: Create an album
+      parameters:
+        - name: X-Upload-Owner
+          in: header
+          description: The account ID that selected the files in the browser. If present, it must match the authenticated user
+          schema:
+            type: integer
+            format: int64
       requestBody:
         $ref: "#/components/requestBodies/Name"
       responses:
@@ -2355,6 +2370,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Album"
         "400":
+          $ref: "#/components/responses/Error"
+        "409":
           $ref: "#/components/responses/Error"
   /albums/shared:
     get:
