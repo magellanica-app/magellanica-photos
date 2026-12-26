@@ -938,6 +938,7 @@ const it: typeof en = {
     },
   },
   apiErrors: {
+    sourceUnavailable: 'Il file di questa foto nella cartella della libreria non è leggibile al momento. Riprova dopo la prossima scansione.',
     noSpace: 'Sul server non c’è abbastanza spazio libero. Contatta l’amministratore di sistema.',
     demoNoSpace: 'La demo ha esaurito lo spazio. I caricamenti sono sospesi fino al ripristino giornaliero.',
     unknown: 'Qualcosa è andato storto. Riprova.',

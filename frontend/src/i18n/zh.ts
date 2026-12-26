@@ -937,6 +937,7 @@ const zh: typeof en = {
     },
   },
   apiErrors: {
+    sourceUnavailable: '资料库文件夹中这张照片的文件目前无法读取。请在下次扫描后重试。',
     noSpace: '服务器磁盘空间不足。请联系系统管理员。',
     demoNoSpace: '演示站点的磁盘空间已用完。上传暂停，每日重置后恢复。',
     unknown: '出了点问题。请重试。',

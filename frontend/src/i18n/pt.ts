@@ -938,6 +938,7 @@ const pt: typeof en = {
     },
   },
   apiErrors: {
+    sourceUnavailable: 'O arquivo desta foto na pasta da biblioteca não pode ser lido agora. Tente novamente após a próxima verificação.',
     noSpace: 'Não há espaço livre suficiente no servidor. Contacte o administrador do sistema.',
     demoNoSpace: 'A demonstração ficou sem espaço. Os envios estão suspensos até à reposição diária.',
     unknown: 'Algo deu errado. Tente novamente.',

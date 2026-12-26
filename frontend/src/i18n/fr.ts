@@ -938,6 +938,7 @@ const fr: typeof en = {
     },
   },
   apiErrors: {
+    sourceUnavailable: 'Le fichier de cette photo dans le dossier de la bibliothèque est illisible pour le moment. Réessayez après la prochaine analyse.',
     noSpace: 'L’espace disque du serveur est insuffisant. Contactez l’administrateur du système.',
     demoNoSpace: 'La démo n’a plus d’espace disque. Les envois sont suspendus jusqu’à la réinitialisation quotidienne.',
     unknown: 'Une erreur s’est produite. Réessayez.',

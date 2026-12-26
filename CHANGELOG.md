@@ -4,6 +4,9 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- A photo whose original is missing or truncated is no longer reported as already in the library: uploading or importing the file again restores it. A scan of an import folder can still skip unsupported files, so keep a separate copy of the source.
+- A file deleted from a library folder can be uploaded again from a phone; its photo is then kept in the library and stays in the trash. While no scan has found the file away, uploads are asked to try again.
+
 ## 0.8.0 - 2026-12-25
 
 - **The Compose files no longer run Caddy: the application serves HTTPS itself**, on the same port, with a certificate it makes once or one of yours. An existing installation that takes the new Compose file needs a `TLS_DIR` folder first, and browsers and sync apps have to accept the new certificate; see "Moving from Caddy" in the deployment guide. Updating only the image changes nothing.

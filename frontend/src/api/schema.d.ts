@@ -3890,6 +3890,15 @@ export interface operations {
             404: components["responses"]["Error"];
             413: components["responses"]["Error"];
             415: components["responses"]["Error"];
+            /** @description The file of this photo in a library folder cannot be read now; try again later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     createUpload: {
@@ -4077,6 +4086,15 @@ export interface operations {
             };
             413: components["responses"]["Error"];
             415: components["responses"]["Error"];
+            /** @description The file of this photo in a library folder cannot be read now; try again later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     listWebDAVFolders: {
@@ -4374,6 +4392,15 @@ export interface operations {
             404: components["responses"]["Error"];
             413: components["responses"]["Error"];
             415: components["responses"]["Error"];
+            /** @description The file of this photo in a library folder cannot be read now; try again later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     listTrash: {

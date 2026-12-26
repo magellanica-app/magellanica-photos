@@ -253,7 +253,8 @@ func (s *Service) Import(ctx context.Context, ownerID int64, file io.ReadSeeker,
 		if present {
 			return importedDuplicate(existing), nil
 		}
-		if existing.SourcePath != nil {
+		// A file a scan has found away is stored below, and a photo in the trash stays there.
+		if existing.SourcePath != nil && !s.fileGone(ctx, queries, existing) {
 			return Result{}, ErrSourceUnavailable
 		}
 	} else if !errors.Is(err, pgx.ErrNoRows) {
@@ -445,7 +446,7 @@ func (s *Service) store(ctx context.Context, tmp string, params store.InsertPhot
 			return Result{}, err
 		}
 		if !present && existing.SourcePath != nil {
-			if keepDeleted || !s.fileGone(ctx, queries, existing) {
+			if !s.fileGone(ctx, queries, existing) {
 				return Result{}, ErrSourceUnavailable
 			}
 			// The photo was read from a library folder whose file a scan found away, and
@@ -507,7 +508,7 @@ func (s *Service) originalPresent(photo store.Photo) (bool, error) {
 	present, err := s.Layout.HasOriginal(photo.OwnerID, photo.Sha256, photo.Mime, photo.SourcePath, photo.Size)
 	if err != nil {
 		if photo.SourcePath != nil {
-			return false, nil // Only an interactive upload may adopt an unavailable source.
+			return false, nil // store takes a new copy only once a scan has found the file away.
 		}
 		return false, fmt.Errorf("check original: %w", err)
 	}

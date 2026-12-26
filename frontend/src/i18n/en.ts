@@ -938,6 +938,7 @@ export default {
     },
   },
   apiErrors: {
+    sourceUnavailable: "The photo's file in the library folder cannot be read right now. Try again after the next scan.",
     noSpace: 'There is not enough free disk space on the server. Contact the system administrator.',
     demoNoSpace: 'The demo is out of disk space. Uploads are paused until the daily reset.',
     unknown: 'Something went wrong. Try again.',
