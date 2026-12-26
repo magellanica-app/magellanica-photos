@@ -54,6 +54,10 @@ exiftool -q -overwrite_original -Keys:Make=Apple '-Keys:Model=iPhone 15' video.m
 clip -f mov video.mov
 exiftool -q -overwrite_original '-Keys:CreationDate=2024:05:01 12:00:00+02:00' video.mov
 
+# An older phone video exercises the H.263 decoder in the reduced FFmpeg build.
+ffmpeg -hide_banner -loglevel error -y -f lavfi -i color=c=red:s=176x144:r=15:d=1 \
+    -c:v h263 -threads 1 phone.3gp
+
 # Tagged as HLG, as an iPhone records by default, so the poster is tone mapped.
 clip -pix_fmt yuv420p10le -vf setparams=color_primaries=bt2020:color_trc=arib-std-b67:colorspace=bt2020nc hdr.mp4
 

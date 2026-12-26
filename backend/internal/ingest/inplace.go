@@ -24,7 +24,7 @@ import (
 // moved file from a repeated one by the photo that comes back. Like a folder
 // scan, it leaves photos the owner has deleted as they are.
 func (s *Service) ImportInPlace(ctx context.Context, ownerID int64, file io.ReadSeeker, name, sourcePath string) (Result, error) {
-	head := make([]byte, 512)
+	head := make([]byte, sniffBytes)
 	n, err := io.ReadFull(file, head)
 	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
 		return Result{}, fmt.Errorf("read file: %w", err)
@@ -114,7 +114,7 @@ func (s *Service) ReplaceInPlace(ctx context.Context, photoID int64, file io.Rea
 		return Kept, 0, nil
 	}
 
-	head := make([]byte, 512)
+	head := make([]byte, sniffBytes)
 	n, err := io.ReadFull(file, head)
 	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
 		return 0, 0, fmt.Errorf("read file: %w", err)

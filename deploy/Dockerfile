@@ -43,7 +43,7 @@ ENV FFMPEG_OPTIONS="--prefix=/opt/ffmpeg \
     --enable-protocol=file,pipe \
     --enable-demuxer=mov \
     --enable-parser=h264,hevc,vp9,av1,mpeg4video,mjpeg,aac \
-    --enable-decoder=h264,hevc,vp9,libdav1d,mpeg4,mjpeg,prores,aac \
+    --enable-decoder=h264,hevc,vp9,libdav1d,mpeg4,h263,mjpeg,prores,aac \
     --enable-filter=scale,format,null,transpose,hflip,vflip,zscale,tonemap \
     --enable-encoder=png \
     --enable-muxer=image2,mov"

@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -43,6 +44,8 @@ const (
 	MaxVideoBytes = 4 << 30
 )
 
+const sniffBytes = 512
+
 var (
 	// ErrUnsupported means the file is not a supported photo or video format.
 	ErrUnsupported = errors.New("unsupported file format")
@@ -56,10 +59,10 @@ var (
 // folder scan remembers the files it found unsupported and reads them again only after
 // they change or this number grows, so a format added later brings its files in at the
 // next scan with no migration. Raise it in the commit that adds a format.
-const SupportVersion = 2
+const SupportVersion = 3
 
 // ErrUnsupportedMessage tells a client which files are supported.
-const ErrUnsupportedMessage = "only JPEG, PNG, WebP, HEIC, TIFF and camera RAW photos and MP4 and MOV videos are supported"
+const ErrUnsupportedMessage = "only JPEG, PNG, WebP, HEIC, TIFF and camera RAW photos and MP4, MOV and 3GP videos are supported"
 
 // Service adds photos and videos to the library.
 type Service struct {
@@ -137,7 +140,7 @@ func (s *Service) ReceiveFile(ctx context.Context, ownerID int64, path, name str
 	if !bytes.Equal(sum, want) {
 		return Result{}, ErrChecksum
 	}
-	head := make([]byte, 512)
+	head := make([]byte, sniffBytes)
 	n, err := file.ReadAt(head, 0)
 	if err != nil && !errors.Is(err, io.EOF) {
 		return Result{}, fmt.Errorf("read upload: %w", err)
@@ -179,7 +182,7 @@ func (s *Service) ImportStream(ctx context.Context, ownerID int64, r io.Reader, 
 
 func (s *Service) ingest(ctx context.Context, ownerID int64, r io.Reader, name string, priority int, keepDeleted, limited bool) (Result, error) {
 	buffered := bufio.NewReaderSize(r, 4096)
-	head, err := buffered.Peek(512)
+	head, err := buffered.Peek(sniffBytes)
 	if err != nil && !errors.Is(err, io.EOF) {
 		return Result{}, fmt.Errorf("read upload: %w", err)
 	}
@@ -225,7 +228,7 @@ func (s *Service) ingest(ctx context.Context, ownerID int64, r io.Reader, name s
 // writes nothing for a file it already knows, so that scanning a folder again
 // costs only reads.
 func (s *Service) Import(ctx context.Context, ownerID int64, file io.ReadSeeker, name string) (Result, error) {
-	head := make([]byte, 512)
+	head := make([]byte, sniffBytes)
 	n, err := io.ReadFull(file, head)
 	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
 		return Result{}, fmt.Errorf("read file: %w", err)
@@ -597,7 +600,7 @@ func (s *Service) duplicate(ctx context.Context, tx pgx.Tx, queries *store.Queri
 	return Result{Photo: restored, Duplicate: true, Restored: true}, nil
 }
 
-// detectNamedMIME uses the name only to tell TIFF-based files apart.
+// detectNamedMIME uses the name to distinguish TIFF-based files and identify older QuickTime files.
 func detectNamedMIME(head []byte, name string) (string, bool) {
 	if len(head) >= 4 {
 		switch string(head[:4]) {
@@ -623,11 +626,63 @@ func detectNamedMIME(head []byte, name string) (string, bool) {
 	if len(head) >= 16 && string(head[:16]) == "FUJIFILMCCD-RAW " {
 		return storage.RAWRAF, true
 	}
-	return detectMIME(head)
+	if mime, ok := detectMIME(head); ok {
+		return mime, true
+	}
+	switch strings.ToLower(filepath.Ext(cleanName(name))) {
+	case ".mov", ".qt":
+		if isLegacyQuickTime(head) {
+			return "video/quicktime", true
+		}
+	}
+	return "", false
+}
+
+// isLegacyQuickTime looks for a movie header or media data behind optional
+// padding atoms. Large atoms can extend past the sniffed bytes.
+func isLegacyQuickTime(head []byte) bool {
+	fullWindow := len(head) == sniffBytes
+	for len(head) >= 8 {
+		size := uint64(binary.BigEndian.Uint32(head[:4]))
+		header := 8
+		if size == 1 {
+			if len(head) < 16 {
+				return false
+			}
+			size = binary.BigEndian.Uint64(head[8:16])
+			header = 16
+		}
+		if size < uint64(header) || (!fullWindow && size > uint64(len(head))) {
+			return false
+		}
+		switch string(head[4:8]) {
+		case "moov":
+			if size < uint64(header+8) || len(head) < header+8 {
+				return false
+			}
+			child := head[header:]
+			childSize := uint64(binary.BigEndian.Uint32(child[:4]))
+			return string(child[4:8]) == "mvhd" && childSize >= 8 && childSize <= size-uint64(header)
+		case "mdat":
+			// Old QuickTime files may start with a media atom whose movie
+			// header is at the end of the file, outside the sniffed bytes.
+			if size > uint64(len(head)) {
+				return len(head) > header
+			}
+		case "free", "skip", "wide":
+		default:
+			return false
+		}
+		if size > uint64(len(head)) {
+			return false
+		}
+		head = head[int(size):]
+	}
+	return false
 }
 
 // detectMIME identifies a file by its content, not by its name. HEIC, MP4 and
-// QuickTime all start with an ftyp box, so its brands tell them apart.
+// modern QuickTime use ftyp brands to tell their formats apart.
 // http.DetectContentType is not used for it, as it calls any file with an mp4
 // brand among its compatible ones a video, which a HEIC photo can be.
 func detectMIME(head []byte) (string, bool) {
@@ -652,8 +707,10 @@ func detectFtyp(head []byte) (string, bool) {
 		return storage.RAWCR3, true
 	case "qt  ":
 		return "video/quicktime", true
-	case "isom", "iso2", "iso3", "iso4", "iso5", "iso6", "mp41", "mp42", "avc1", "M4V ":
+	case "isom", "iso2", "iso3", "iso4", "iso5", "iso6", "mp41", "mp42", "avc1", "M4V ", "XAVC":
 		return "video/mp4", true
+	case "3gp4", "3gp5", "3gp6", "3gp7", "3gp8", "3gp9":
+		return "video/3gpp", true
 	}
 	return "", false
 }
