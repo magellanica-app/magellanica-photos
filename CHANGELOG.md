@@ -4,7 +4,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
-**Before you update:** dump the database: this version changes it, and an older version cannot go back without that dump. Check that the disk of the library is mounted, as the server now refuses to start when it finds none of the originals. The Compose files have not changed.
+**Before you update:** dump the database: this version changes it, and you cannot go back to an older version without that dump. Check that the disk of the library is mounted, as the server now refuses to start when it finds none of the originals. The Compose files have not changed since 0.8.0.
 
 - A new command, `magellanica-photos verify-originals`, reads every stored original and marks the damaged ones; uploading or importing such a file again replaces it.
 

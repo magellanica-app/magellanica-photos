@@ -97,7 +97,7 @@ A proxy such as Caddy, nginx or a tunnel is useful for a public domain. Point it
 Up to 0.7.0 the Compose files ran Caddy for HTTPS. To change over:
 
 1. Create the `TLS_DIR` folder and hand it to UID 1000, as in [First start](#first-start). Without that the application does not start.
-2. Take the new Compose file. Remove `SITE_ADDRESS`, `HTTP_PORT` and `CADDY_DIR` from `.env`; `HTTPS_PORT` keeps its meaning.
+2. Take the new Compose file, and set `IMAGE_TAG` in `.env`, if you have it, to its release. Remove `SITE_ADDRESS`, `HTTP_PORT` and `CADDY_DIR` from `.env`; `HTTPS_PORT` keeps its meaning.
 3. Run `docker compose up -d --remove-orphans`, with `-f deploy/compose.yaml` when running from the source. The old Caddy container holds the port until it is removed, so if the application cannot take the port, run the command again.
 4. Accept the new certificate in the browsers, and in sync apps that use WebDAV. Pair phones again if they ask.
 
@@ -149,14 +149,15 @@ The running server makes them in the background, from the viewer previews, after
 
 The application applies database migrations when it starts, and they run forward only: the way back to an older version is a dump made before the update. TrueNAS has [steps of its own](#updates). With an image, in the folder of your `docker-compose.yml`:
 
-1. Dump the database. A name that starts with `photos-` would be removed in turn with the nightly dumps:
+1. Note the version that runs now, shown as in step 7: it is what you go back to if needed.
+2. Dump the database. A name that starts with `photos-` would be removed in turn with the nightly dumps:
 
    ```sh
    docker compose exec backup pg_dump --format=custom --file=/backups/before-update.dump
    ```
 
-2. Read [the changelog](../CHANGELOG.md) for every release after yours, up to the new one, beginning with **Before you update** where a release has it.
-3. If those notes call for the new Compose file, download it from the release, and copy your own changes, such as a [transcoder](#video-copies), into it:
+3. Read [the changelog](../CHANGELOG.md) for every release after yours, up to the new one, beginning with **Before you update** where a release has it.
+4. If those notes call for the new Compose file, download it from the release, and copy your own changes, such as a [transcoder](#video-copies), into it:
 
    ```sh
    cp docker-compose.yml docker-compose.yml.old
@@ -164,15 +165,15 @@ The application applies database migrations when it starts, and they run forward
      https://raw.githubusercontent.com/magellanica-app/magellanica-photos/vX.Y.Z/deploy/compose.image.yaml
    ```
 
-4. In `.env`, set `IMAGE_TAG` to the new release, such as `IMAGE_TAG=X.Y.Z`. The README's quick start sets it, and while it names the old release, `pull` brings nothing new. Without `IMAGE_TAG` you run `latest`, the newest build of `master`.
-5. Pull the image and start it:
+5. In `.env`, set `IMAGE_TAG` to the new release, such as `IMAGE_TAG=X.Y.Z`. The README's quick start sets it, and while it names the old release, `pull` brings nothing new. Without `IMAGE_TAG` you run `latest`, the newest build of `master`.
+6. Pull the image and start it:
 
    ```sh
    docker compose pull
    docker compose up -d
    ```
 
-6. Check the version: reload the page and look at the foot of the sign-in page, or under **Source code** in the account menu. A release shows as `vX.Y.Z-0-g<commit>`; in a build of `master`, the number counts the commits since that release. If the page does not open, see `docker compose logs app`.
+7. Check the version: reload the page and look at the foot of the sign-in page, or under **Source code** in the account menu. A release shows as `vX.Y.Z-0-g<commit>`; in a build of `master`, the number counts the commits since that release. If the page does not open, see `docker compose logs app`.
 
 From the source, make the same dump and read the changelog, then `git pull` and `docker compose -f deploy/compose.yaml up -d --build`.
 
@@ -181,7 +182,7 @@ From the source, make the same dump and read the changelog, then `git pull` and 
 An older version does not check how new the database is: it may start and go wrong later. So do not only change the version back: restore the dump made before the update.
 
 1. Stop the application: `docker compose stop app`.
-2. Set `IMAGE_TAG` back to the old version, and put back the old Compose file if you replaced it.
+2. Set `IMAGE_TAG` to the old version, and put back the old Compose file if you replaced it. The tag of a release `vX.Y.Z-0-g<commit>` is `X.Y.Z`; that of a build of `master`, such as `vX.Y.Z-5-g<commit>`, is `sha-<commit>`.
 3. Follow [Restoring](#restoring) with `before-update.dump`. The originals are in place already.
 
 Photos added since the update are not in the restored database. Their files stay in the library, and uploading them again brings them back.
@@ -498,7 +499,7 @@ The application signs in to PostgreSQL as `magellanica`, a role without SUPERUSE
 
 The init script runs only on a new database, so an installation made earlier moves once by hand. Make a [dump](#operations) first. The first command prints SQL that creates the role and hands it the database; it may run again at any time. The second sets the role's password: type the one for `APP_DB_PASSWORD` twice.
 
-With a compose file: add `APP_DB_PASSWORD` to `.env`, take the new compose file and the new image (`docker compose pull app`, or `docker compose build app` where you build from source), and leave the running containers as they are until the end. In the folder of the image setup (add `-f deploy/compose.yaml` where you run from source):
+With a compose file: add `APP_DB_PASSWORD` and `MEDIA_TOKEN` to `.env`, set `IMAGE_TAG` there, if you have it, to the new release, take the new compose file and the new image (`docker compose pull app`, or `docker compose build app` where you build from source), and leave the running containers as they are until the end. In the folder of the image setup (add `-f deploy/compose.yaml` where you run from source):
 
 ```sh
 docker compose run --rm --no-deps app magellanica-photos db-role-sql | docker compose exec -T postgres psql -U photos -d photos -v ON_ERROR_STOP=1
@@ -552,7 +553,7 @@ The application then does the decoding under its own limit, `MEMORY_LIMIT`. Allo
 
 ### Moving an existing installation to the media service
 
-An installation keeps working as it was until its compose file changes. First finish [Database role](#database-role) and [Container rights](#container-rights) if they are not done. Then, with a compose file, add `MEDIA_TOKEN` to `.env`, remove a `MEMORY_LIMIT` set there or lower it, take the new compose file and image, and run `docker compose up -d`. On TrueNAS, update the app first, then edit its YAML to add what [the YAML below](#running-on-truenas) has for `media`: the four variables and three volumes of `app`, its lower memory limit, the `media` service and the `media_socket` volume.
+An installation keeps working as it was until its compose file changes. First finish [Database role](#database-role) and [Container rights](#container-rights) if they are not done. Then, with a compose file, add `MEDIA_TOKEN` to `.env`, set `IMAGE_TAG` there, if you have it, to the new release, remove a `MEMORY_LIMIT` set there or lower it, take the new compose file and image, and run `docker compose up -d`. On TrueNAS, update the app first, then edit its YAML to add what [the YAML below](#running-on-truenas) has for `media`: the four variables and three volumes of `app`, its lower memory limit, the `media` service and the `media_socket` volume.
 
 ## Container rights
 
@@ -937,13 +938,18 @@ sudo docker exec -it <container> magellanica-photos create-admin admin
 
 TrueNAS compares the `latest` image on the NAS with the one in the registry and shows **Update** on the app when they differ. Updating pulls the new image and recreates the containers, and migrations run on start. A pinned tag such as `X.Y.Z` or `sha-<commit>` never shows an update: change it in **Edit**, in both `app` and `media`.
 
-Before updating, dump the database in the TrueNAS shell, with the name of the `backup` container from `sudo docker ps`:
+Before updating, note the version on the sign-in page, and dump the database in the TrueNAS shell, with the name of the `backup` container from `sudo docker ps`:
 
 ```sh
 sudo docker exec <backup container> pg_dump --format=custom --file=/backups/before-update.dump
 ```
 
-Then read [the changelog](../CHANGELOG.md): `latest` is the newest build of `master`, so it includes what is under "Unreleased". After the update, the sign-in page shows the version. To [go back](#going-back), stop the application container, restore that dump as in [Restoring](#restoring), and only then set the old version's tag in **Edit**, which starts the application.
+Then read [the changelog](../CHANGELOG.md): `latest` is the newest build of `master`, so it includes what is under "Unreleased". After the update, the sign-in page shows the version. To [go back](#going-back):
+
+1. Stop the application container with `sudo docker stop`.
+2. Follow [Restoring](#restoring) with that dump up to step 6. Leave out step 7 for now: it would start the newer version, which would upgrade the database again.
+3. In **Edit**, set the old version's tag in both `app` and `media`, as under [Going back](#going-back), and save. This starts the application.
+4. Queue new previews: `sudo docker exec <app container> magellanica-photos render-previews`.
 
 The check needs **Check for image updates** turned on in the **Apps** settings. It runs once a day and when the Docker service starts. To check right away, run this in the TrueNAS shell and then reload the Apps page:
 
