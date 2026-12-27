@@ -6,7 +6,7 @@ It is built for modest hardware. It is developed and measured on an Intel N150 w
 
 **Status:** in active development. See [releases](https://github.com/magellanica-app/magellanica-photos/releases) and the [roadmap](docs/roadmap.md).
 
-Magellanica Photos is built by one person with the help of AI coding assistants.
+Magellanica Photos is built by two people with the help of AI coding assistants.
 
 <img src="docs/images/tour.gif" alt="A tour of Magellanica Photos: the timeline, the viewer, search by description and albums" width="100%">
 
