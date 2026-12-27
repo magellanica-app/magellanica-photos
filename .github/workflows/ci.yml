@@ -22,11 +22,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: make image
 
+  # A release is published only if the backend tests pass. On a push to a branch the job does
+  # nothing, but it still runs: a skipped job would skip publishing with it.
+  test:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: startsWith(github.ref, 'refs/tags/v')
+      - if: startsWith(github.ref, 'refs/tags/v')
+        run: make test
+
   # Builds each platform on a runner of its own architecture, as cgo and
   # libvips rule out cross-compilation and emulation is many times slower.
   # Each image is pushed by digest only; the merge job tags them together.
   publish:
     if: github.event_name == 'push'
+    needs: test
     strategy:
       matrix:
         include:
