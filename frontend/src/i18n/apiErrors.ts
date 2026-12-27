@@ -15,6 +15,7 @@ const known: Known[] = [
   [/^this login is taken$/, () => t('apiErrors.loginTaken')],
   [/^you cannot change your own role or disable yourself$/, () => t('apiErrors.ownRole')],
   [/^disable the user first$/, () => t('apiErrors.disableFirst')],
+  [/^the owner of this folder is disabled$/, () => t('apiErrors.folderOwnerDisabled')],
   [/^the login does not match$/, () => t('apiErrors.loginMismatch')],
   [/^a name is 1 to (\d+) characters/, (m) => t('apiErrors.nameLength', { max: m[1] })],
   [/^you already have a tag with this name$/, () => t('apiErrors.tagTaken')],

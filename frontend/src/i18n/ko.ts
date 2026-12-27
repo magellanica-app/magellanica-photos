@@ -977,6 +977,7 @@ const ko: typeof en = {
     loginTaken: '이미 사용 중인 아이디입니다',
     ownRole: '자신의 역할을 바꾸거나 자신을 비활성화할 수 없습니다',
     disableFirst: '먼저 사용자를 비활성화하세요',
+    folderOwnerDisabled: '이 폴더의 소유자가 비활성화되어 있습니다',
     loginMismatch: '로그인 이름이 일치하지 않습니다',
     nameLength: '이름은 제어 문자 없이 1~{max}자여야 합니다',
     tagTaken: '이 이름의 태그가 이미 있습니다',

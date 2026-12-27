@@ -195,11 +195,22 @@ func (s *server) scanLibraryFolder(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if _, err := s.Queries.GetLibraryFolder(r.Context(), id); errors.Is(err, pgx.ErrNoRows) {
+	folder, err := s.Queries.GetLibraryFolder(r.Context(), id)
+	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "not found")
 		return
-	} else if err != nil {
+	}
+	if err != nil {
 		internalError(w, r, err)
+		return
+	}
+	owner, err := s.Queries.GetUser(r.Context(), folder.OwnerID)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	if owner.Disabled {
+		writeError(w, http.StatusConflict, "the owner of this folder is disabled")
 		return
 	}
 	// A folder that waits for a scan or is being scanned is not queued again.

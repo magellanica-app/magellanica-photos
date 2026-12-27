@@ -977,6 +977,7 @@ const ja: typeof en = {
     loginTaken: 'このログイン名は使われています',
     ownRole: '自分の役割を変更したり、自分を無効にしたりはできません',
     disableFirst: '先にユーザーを無効にしてください',
+    folderOwnerDisabled: 'このフォルダーの所有者は無効になっています',
     loginMismatch: 'ログイン名が一致しません',
     nameLength: '名前は制御文字を含まない 1〜{max} 文字にしてください',
     tagTaken: 'この名前のタグはすでにあります',

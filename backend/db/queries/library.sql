@@ -16,9 +16,12 @@ WHERE id = @id;
 
 -- Folders whose interval since the last scan has passed.
 -- name: ListLibraryFoldersDue :many
-SELECT * FROM library_folders
-WHERE last_scan_at IS NULL OR last_scan_at + make_interval(secs => scan_interval) <= now()
-ORDER BY id;
+SELECT f.* FROM library_folders f
+JOIN users u ON u.id = f.owner_id
+WHERE (f.last_scan_at IS NULL OR f.last_scan_at + make_interval(secs => f.scan_interval) <= now())
+  -- A disabled user's folders are not read until the user is enabled again.
+  AND NOT u.disabled
+ORDER BY f.id;
 
 -- name: SetLibraryFolderInterval :one
 UPDATE library_folders SET scan_interval = @scan_interval WHERE id = @id RETURNING *;

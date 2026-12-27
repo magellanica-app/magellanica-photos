@@ -120,6 +120,14 @@ func (s *Service) Scan(ctx context.Context, folderID int64) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("look up folder: %w", err)
 	}
+	// Also a scan queued before the owner was disabled.
+	owner, err := queries.GetUser(ctx, folder.OwnerID)
+	if err != nil {
+		return Result{}, fmt.Errorf("look up owner: %w", err)
+	}
+	if owner.Disabled {
+		return Result{}, nil
+	}
 	run := &scanRun{Service: s, queries: queries, folder: folder, seen: map[string]bool{}, moved: map[int64]bool{}}
 	err = run.scan(ctx)
 	// The page shows how the last scan ended. A scan stopped by a restart is not

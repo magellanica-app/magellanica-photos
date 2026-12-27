@@ -8,7 +8,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 - Published images carry a signed attestation of their build, see "Checking an image" in the deployment guide.
 - The security settings list the browsers signed in to your account, and each can be signed out. The browser and system are noted, not the address.
-- What a disabled user has shared, their albums included, no longer shows to other people in lists, search or albums. Albums that others own keep what was added to them.
+- What a disabled user has shared, their albums included, no longer shows to other people in lists, search or albums. Albums that others own keep what was added to them. Their library folders are not scanned.
 - On the users page an administrator can delete for good all photos of a disabled user.
 - `MAX_MEGAPIXELS` applies to videos before a frame of them is decoded.
 - Demo mode does not take files in pieces, whatever `RESUMABLE_UPLOADS` says.

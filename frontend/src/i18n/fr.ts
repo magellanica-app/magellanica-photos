@@ -978,6 +978,7 @@ const fr: typeof en = {
     loginTaken: 'Cet identifiant est déjà pris',
     ownRole: 'Vous ne pouvez ni changer votre propre rôle ni vous désactiver',
     disableFirst: 'Désactivez d’abord l’utilisateur',
+    folderOwnerDisabled: 'Le propriétaire de ce dossier est désactivé',
     loginMismatch: 'L’identifiant ne correspond pas',
     nameLength: 'Un nom doit compter de 1 à {max} caractères, sans caractères de contrôle',
     tagTaken: 'Vous avez déjà une étiquette de ce nom',

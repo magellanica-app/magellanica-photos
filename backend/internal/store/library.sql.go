@@ -409,9 +409,12 @@ func (q *Queries) ListLibraryFolders(ctx context.Context) ([]LibraryFolder, erro
 }
 
 const listLibraryFoldersDue = `-- name: ListLibraryFoldersDue :many
-SELECT id, path, owner_id, scan_interval, last_scan_at, created_at, last_result, last_error FROM library_folders
-WHERE last_scan_at IS NULL OR last_scan_at + make_interval(secs => scan_interval) <= now()
-ORDER BY id
+SELECT f.id, f.path, f.owner_id, f.scan_interval, f.last_scan_at, f.created_at, f.last_result, f.last_error FROM library_folders f
+JOIN users u ON u.id = f.owner_id
+WHERE (f.last_scan_at IS NULL OR f.last_scan_at + make_interval(secs => f.scan_interval) <= now())
+  -- A disabled user's folders are not read until the user is enabled again.
+  AND NOT u.disabled
+ORDER BY f.id
 `
 
 // Folders whose interval since the last scan has passed.

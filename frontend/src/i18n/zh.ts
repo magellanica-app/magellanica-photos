@@ -977,6 +977,7 @@ const zh: typeof en = {
     loginTaken: '此用户名已被使用',
     ownRole: '你不能更改自己的角色，也不能停用自己',
     disableFirst: '请先停用该用户',
+    folderOwnerDisabled: '此文件夹的所有者已停用',
     loginMismatch: '登录名不匹配',
     nameLength: '名称长度必须为 1 到 {max} 个字符，且不含控制字符',
     tagTaken: '你已有同名标签',

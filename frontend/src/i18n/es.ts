@@ -977,6 +977,7 @@ const es: typeof en = {
     loginTaken: 'Este usuario ya existe',
     ownRole: 'No puedes cambiar tu propio rol ni desactivarte',
     disableFirst: 'Primero desactiva al usuario',
+    folderOwnerDisabled: 'El propietario de esta carpeta está desactivado',
     loginMismatch: 'El usuario no coincide',
     nameLength: 'Un nombre debe tener de 1 a {max} caracteres, sin caracteres de control',
     tagTaken: 'Ya tienes una etiqueta con este nombre',

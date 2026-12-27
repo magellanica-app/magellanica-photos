@@ -978,6 +978,7 @@ const pt: typeof en = {
     loginTaken: 'Este usuário já existe',
     ownRole: 'Você não pode alterar sua própria função nem se desativar',
     disableFirst: 'Desative o usuário primeiro',
+    folderOwnerDisabled: 'O dono desta pasta está desativado',
     loginMismatch: 'O login não confere',
     nameLength: 'O nome deve ter de 1 a {max} caracteres, sem caracteres de controle',
     tagTaken: 'Você já tem uma etiqueta com este nome',

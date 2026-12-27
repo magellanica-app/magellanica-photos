@@ -978,6 +978,7 @@ const it: typeof en = {
     loginTaken: 'Questo nome utente è già in uso',
     ownRole: 'Non puoi cambiare il tuo ruolo né disattivarti',
     disableFirst: 'Prima disattiva l’utente',
+    folderOwnerDisabled: 'Il proprietario di questa cartella è disattivato',
     loginMismatch: 'Il nome utente non corrisponde',
     nameLength: 'Un nome deve avere da 1 a {max} caratteri, senza caratteri di controllo',
     tagTaken: 'Hai già un tag con questo nome',

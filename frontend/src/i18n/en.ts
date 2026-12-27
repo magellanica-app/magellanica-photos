@@ -978,6 +978,7 @@ export default {
     loginTaken: 'This login is taken',
     ownRole: 'You cannot change your own role or disable yourself',
     disableFirst: 'Disable the user first',
+    folderOwnerDisabled: 'The owner of this folder is disabled',
     loginMismatch: 'The login does not match',
     nameLength: 'A name must be 1 to {max} characters, without control characters',
     tagTaken: 'You already have a tag with this name',

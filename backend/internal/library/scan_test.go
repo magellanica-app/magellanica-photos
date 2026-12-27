@@ -960,3 +960,32 @@ func TestReturnedFileLeavesAPhotoTheOwnerTrashedAgain(t *testing.T) {
 		t.Fatal("the scan took the photo out of the trash")
 	}
 }
+
+func TestScanSkipsDisabledOwner(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	e.put("IMG_0001.jpg", "landscape.jpg")
+	disable := func(disabled bool) {
+		if err := e.queries.SetUserDisabled(ctx, store.SetUserDisabledParams{ID: e.owner, Disabled: disabled}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	due := func() int {
+		folders, err := e.queries.ListLibraryFoldersDue(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(folders)
+	}
+	disable(true)
+	if res := e.scan(); res.Listed != 0 || res.Added != 0 || due() != 0 {
+		t.Errorf("disabled: %+v, due %d", res, due())
+	}
+	disable(false)
+	if due() != 1 {
+		t.Error("an enabled owner's folder is not due")
+	}
+	if res := e.scan(); res.Added != 1 {
+		t.Errorf("enabled: %+v", res)
+	}
+}

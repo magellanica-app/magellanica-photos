@@ -977,6 +977,7 @@ const de: typeof en = {
     loginTaken: 'Dieser Benutzername ist vergeben',
     ownRole: 'Du kannst deine eigene Rolle nicht ändern und dich nicht selbst deaktivieren',
     disableFirst: 'Deaktivieren Sie zuerst den Benutzer',
+    folderOwnerDisabled: 'Der Besitzer dieses Ordners ist deaktiviert',
     loginMismatch: 'Der Anmeldename stimmt nicht überein',
     nameLength: 'Ein Name muss 1 bis {max} Zeichen lang sein, ohne Steuerzeichen',
     tagTaken: 'Du hast bereits ein Schlagwort mit diesem Namen',
