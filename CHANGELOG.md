@@ -4,6 +4,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+## 0.8.3 - 2026-12-27
+
 - When the session ends during an upload, a notice says how many files were not sent, and after signing in again on the same page they are listed, ready to be retried. Signing in through a provider reloads the page, and the list is lost.
 
 ## 0.8.2 - 2026-12-27

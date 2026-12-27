@@ -29,7 +29,7 @@ services:
   app:
     # The latest release. IMAGE_TAG selects another one, a sha-<commit> build, or latest,
     # which is every push to master.
-    image: ghcr.io/magellanica-app/magellanica-photos:${IMAGE_TAG:-0.8.2}
+    image: ghcr.io/magellanica-app/magellanica-photos:${IMAGE_TAG:-0.8.3}
     restart: unless-stopped
     # No capabilities, no gaining of rights, and nothing written outside the
     # volumes and a small /tmp. See "Container rights" in docs/deployment.md.
@@ -121,7 +121,7 @@ services:
   # secrets and no library: it gets one open file at a time. See "Media service" in
   # docs/deployment.md.
   media:
-    image: ghcr.io/magellanica-app/magellanica-photos:${IMAGE_TAG:-0.8.2}
+    image: ghcr.io/magellanica-app/magellanica-photos:${IMAGE_TAG:-0.8.3}
     command: [magellanica-photos, media]
     restart: unless-stopped
     read_only: true

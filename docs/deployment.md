@@ -717,7 +717,7 @@ services:
       start_period: 60s
 
   app:
-    image: ghcr.io/magellanica-app/magellanica-photos:0.8.2
+    image: ghcr.io/magellanica-app/magellanica-photos:0.8.3
     restart: unless-stopped
     user: '568:568'
     read_only: true
@@ -764,7 +764,7 @@ services:
           memory: 1G
 
   media:
-    image: ghcr.io/magellanica-app/magellanica-photos:0.8.2
+    image: ghcr.io/magellanica-app/magellanica-photos:0.8.3
     command: [magellanica-photos, media]
     restart: unless-stopped
     user: '568:568'
