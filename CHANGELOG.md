@@ -9,6 +9,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 - Published images carry a signed attestation of their build, see "Checking an image" in the deployment guide.
 - The activity journal now also records who changed access or deleted something: users and passwords, sessions and phones, sharing and public links, deletions for good, library folders, imports and settings.
 - The activity journal is always on: `ACTIVITY_LOG` is gone, and web sign-ins and uploads are recorded on every installation.
+- The images carry the license texts of the software they are built from, see `NOTICE.md`.
+- An uploaded original is now written through to the disk together with its folder, so a power cut right after an upload is less likely to lose it.
 - The security settings list the browsers signed in to your account, and each can be signed out. The browser and system are noted, not the address.
 - What a disabled user has shared, their albums included, no longer shows to other people in lists, search or albums. Albums that others own keep what was added to them. Their library folders are not scanned.
 - On the users page an administrator can delete for good all photos of a disabled user.

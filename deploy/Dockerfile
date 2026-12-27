@@ -5,6 +5,8 @@ RUN npm install --global pnpm@12
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
+COPY deploy/licenses-js.mjs /tmp/
+RUN node /tmp/licenses-js.mjs /licenses/javascript.txt
 COPY frontend/ ./
 # Shown beside the link to the source. Declared this late so that a new commit keeps the
 # dependency layer cached.
@@ -34,6 +36,14 @@ RUN curl -fsSLo ffmpeg.tar.xz "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSI
     && echo "${FFMPEG_SHA256}  ffmpeg.tar.xz" | sha256sum -c - \
     && tar -xJf ffmpeg.tar.xz --strip-components=1 \
     && rm ffmpeg.tar.xz
+# The images built from this source carry its license, the LGPL, and say where it came from.
+RUN mkdir /licenses && cp COPYING.LGPLv2.1 LICENSE.md /licenses/ \
+    && printf '%s\n' \
+        "FFmpeg ${FFMPEG_VERSION}, used unmodified, under the GNU LGPL 2.1 or later." \
+        "Source: https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz" \
+        "SHA-256: ${FFMPEG_SHA256}" \
+        "The options it was configured with are in the output of: ffmpeg -version" \
+        > /licenses/SOURCE.txt
 ENV FFMPEG_OPTIONS="--prefix=/opt/ffmpeg \
     --enable-shared --disable-static \
     --extra-ldexeflags=-Wl,--enable-new-dtags,-rpath,/opt/ffmpeg/lib \
@@ -117,7 +127,13 @@ RUN base=https://snapshot.debian.org/archive/debian/20261106T082430Z/pool/main/l
     && sed -i 's/debhelper-compat (= 14)/debhelper-compat (= 13)/' debian/control \
     && DPKG_GENSYMBOLS_CHECK_LEVEL=0 dpkg-buildpackage -B -us -uc \
     && mkdir /out \
-    && cp ../libraw25_*.deb ../libraw-dev_*.deb /out/
+    && cp ../libraw25_*.deb ../libraw-dev_*.deb /out/ \
+    && mkdir /licenses && cp ../patches/*.patch /licenses/ \
+    && printf '%s\n' \
+        "LibRaw, built from Debian's source package with the patches beside this file." \
+        "Source: $base/libraw_0.22.3-1exp1.dsc" \
+        "Its license is in the copyright file of the package under /usr/share/doc." \
+        > /licenses/SOURCE.txt
 
 FROM golang:1.27-trixie AS backend
 RUN --mount=type=bind,from=libraw,source=/out,target=/tmp/libraw \
@@ -133,6 +149,8 @@ COPY backend/go.mod backend/go.sum ./
 RUN go mod download
 COPY backend/ ./
 
+# The tests of library folders run a second time as a user: two need files that cannot be read,
+# which root always can.
 # Runs the tests against libvips from the same Debian release as production,
 # with the transcoder's Intel ffmpeg as ffmpeg-intel, so that its filter
 # options are checked against the build that runs them.
@@ -150,7 +168,7 @@ COPY deploy/warm-exif.pl deploy/warm-exif.t /src/deploy/
 COPY deploy/warm-jpeg.c /tmp/warm-jpeg.c
 RUN cc -O2 -Wall -Wextra -Werror /tmp/warm-jpeg.c -o /usr/local/bin/magellanica-warm-jpeg $(pkg-config --cflags --libs vips)
 # The cleanup of the media service is tested as the first process of the container, as it runs.
-CMD ["sh", "-c", "magellanica-warm-jpeg --check && perl /src/deploy/warm-exif.t && go vet ./... && go test ./... && go test -c -o /tmp/parse.test ./internal/parse && cd internal/parse && exec /tmp/parse.test -test.run '^TestSandbox' -test.v -test.timeout 60s"]
+CMD ["sh", "-c", "magellanica-warm-jpeg --check && perl /src/deploy/warm-exif.t && go vet ./... && go test ./... && go test -c -o /tmp/parse.test ./internal/parse && go test -c -o /tmp/library.test ./internal/library && (cd internal/library && HOME=/tmp setpriv --reuid=1000 --regid=1000 --clear-groups /tmp/library.test -test.v) && cd internal/parse && exec /tmp/parse.test -test.run '^TestSandbox' -test.v -test.timeout 60s"]
 
 # Regenerates the fixtures of internal/media. Making the sample videos needs
 # Debian's full ffmpeg, with lavfi and libx264, and the DNG files python3.
@@ -163,6 +181,8 @@ WORKDIR /src/backend/internal/media/testdata
 CMD ["sh", "generate.sh"]
 
 FROM backend AS build
+COPY deploy/licenses-go.sh /tmp/
+RUN sh /tmp/licenses-go.sh /licenses/go.txt ./cmd/magellanica-photos ./cmd/imgbench
 COPY --from=frontend /src/frontend/dist/ internal/web/dist/
 # Written to the log at start.
 ARG VERSION=dev
@@ -176,6 +196,8 @@ WORKDIR /src/backend
 COPY backend/go.mod backend/go.sum ./
 RUN go mod download
 COPY backend/ ./
+COPY deploy/licenses-go.sh /tmp/
+RUN CGO_ENABLED=0 sh /tmp/licenses-go.sh /licenses/go.txt ./cmd/magellanica-photos-transcoder
 ARG VERSION=dev
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=$VERSION" -o /out/magellanica-photos-transcoder ./cmd/magellanica-photos-transcoder
 
@@ -193,6 +215,12 @@ COPY --from=build /out/ /usr/local/bin/
 COPY deploy/warm-exif.pl /usr/local/share/magellanica-photos/warm-exif.pl
 COPY backend/internal/media/testdata/rotated.jpg /usr/local/share/magellanica-photos/warm.jpg
 COPY LICENSE NOTICE.md /usr/share/doc/magellanica-photos/
+# What the licenses of the other code in the image ask to be handed out with it. Debian's
+# packages bring theirs.
+COPY --from=build /licenses/go.txt /usr/share/doc/magellanica-photos/third-party/go.txt
+COPY --from=frontend /licenses/javascript.txt /usr/share/doc/magellanica-photos/third-party/javascript.txt
+COPY --from=ffmpeg-source /licenses/ /usr/share/doc/magellanica-photos/third-party/ffmpeg/
+COPY --from=libraw /licenses/ /usr/share/doc/magellanica-photos/third-party/libraw/
 # libvips allocates from several threads, and glibc gives each thread an arena
 # of its own that keeps freed memory. On the NAS on 2026-11-28 the process
 # held 680 MiB after the previews of a whole library were hashed; with two
@@ -210,6 +238,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=transcoder-build /out/magellanica-photos-transcoder /usr/local/bin/
 COPY LICENSE NOTICE.md /usr/share/doc/magellanica-photos/
+COPY --from=transcoder-build /licenses/go.txt /usr/share/doc/magellanica-photos/third-party/go.txt
+COPY --from=ffmpeg-source /licenses/ /usr/share/doc/magellanica-photos/third-party/ffmpeg/
 EXPOSE 8091
 CMD ["magellanica-photos-transcoder"]
 

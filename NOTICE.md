@@ -31,3 +31,7 @@ SOFTWARE.
 ## GeoNames
 
 Place names come from [GeoNames](https://www.geonames.org), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The data is not part of this repository: the `load-places` command downloads it.
+
+## Other software in the images
+
+The container images carry the license texts of the Go modules, JavaScript packages and fonts they are built from, and of FFmpeg and LibRaw with the address of their source, in `/usr/share/doc/magellanica-photos/third-party/`. Debian packages keep theirs in `/usr/share/doc/`.
