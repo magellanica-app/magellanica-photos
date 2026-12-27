@@ -64,6 +64,8 @@ WHERE e.model = @model
   AND p.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
   AND photo_visible_to(p, @viewer_id::bigint, false)
+  -- What a disabled user has shared is not offered to others.
+  AND (p.owner_id = @viewer_id::bigint OR p.owner_id NOT IN (SELECT id FROM users WHERE disabled))
   AND (NOT @own_only::boolean OR p.owner_id = @viewer_id::bigint)
   AND (sqlc.narg(max_distance)::float8 IS NULL
        OR e.embedding <=> CAST(@query::text AS halfvec) <= sqlc.narg(max_distance)::float8)
@@ -82,6 +84,8 @@ WHERE s.photo_id = @photo_id
   AND p.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
   AND photo_visible_to(p, @viewer_id::bigint, false)
+  -- What a disabled user has shared is not offered to others.
+  AND (p.owner_id = @viewer_id::bigint OR p.owner_id NOT IN (SELECT id FROM users WHERE disabled))
 ORDER BY e.embedding <=> s.embedding, p.id
 LIMIT @max_rows;
 

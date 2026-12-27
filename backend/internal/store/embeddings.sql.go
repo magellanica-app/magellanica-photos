@@ -215,6 +215,8 @@ WHERE e.model = $2
   AND p.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
   AND photo_visible_to(p, $3::bigint, false)
+  -- What a disabled user has shared is not offered to others.
+  AND (p.owner_id = $3::bigint OR p.owner_id NOT IN (SELECT id FROM users WHERE disabled))
   AND (NOT $4::boolean OR p.owner_id = $3::bigint)
   AND ($5::float8 IS NULL
        OR e.embedding <=> CAST($1::text AS halfvec) <= $5::float8)
@@ -320,6 +322,8 @@ WHERE s.photo_id = $1
   AND p.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
   AND photo_visible_to(p, $3::bigint, false)
+  -- What a disabled user has shared is not offered to others.
+  AND (p.owner_id = $3::bigint OR p.owner_id NOT IN (SELECT id FROM users WHERE disabled))
 ORDER BY e.embedding <=> s.embedding, p.id
 LIMIT $4
 `

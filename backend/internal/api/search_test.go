@@ -109,6 +109,17 @@ func TestSearchFollowsPermissions(t *testing.T) {
 	if got := resultIDs(t, s.anna, "/api/v1/search?q=sea&limit=1"); !slices.Equal(got, []int64{near}) {
 		t.Errorf("with limit 1: %v", got)
 	}
+	// A disabled user's photos are not offered to those they were shared with.
+	disable := "UPDATE users SET disabled = true WHERE login = 'anna'"
+	if _, err := s.e.pool.Exec(context.Background(), disable); err != nil {
+		t.Fatal(err)
+	}
+	if got := resultIDs(t, s.boris, "/api/v1/search?q=sea"); len(got) != 0 {
+		t.Errorf("boris finds %v of a disabled user", got)
+	}
+	if _, err := s.e.pool.Exec(context.Background(), "UPDATE users SET disabled = false"); err != nil {
+		t.Fatal(err)
+	}
 	wantStatus(t, s.anna.get("/api/v1/search?q=%20"), http.StatusBadRequest)
 	wantStatus(t, s.anna.get("/api/v1/search?q=sea&limit=0"), http.StatusBadRequest)
 }
