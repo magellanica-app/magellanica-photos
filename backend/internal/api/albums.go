@@ -19,7 +19,7 @@ type albumJSON struct {
 	Shared     bool   `json:"shared"`
 	PhotoCount int64  `json:"photoCount"`
 	// CoverPhotoID is the photo shown as the cover, chosen or automatic.
-	CoverPhotoID *int64    `json:"coverPhotoId"`
+	CoverPhotoID *int64 `json:"coverPhotoId"`
 	// CoverVersion is the version of the cover's preview, or 0 without a cover.
 	CoverVersion int32     `json:"coverVersion"`
 	CoverChosen  bool      `json:"coverChosen"`
