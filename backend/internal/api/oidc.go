@@ -526,6 +526,7 @@ func (s *server) linkIdentity(w http.ResponseWriter, r *http.Request, event *sto
 			s.oidcFail(w, r, event, true, "failed", err)
 			return
 		}
+		s.note(r, user.ID, "identity_add", 0, "")
 	case err != nil:
 		s.oidcFail(w, r, event, true, "failed", err)
 		return

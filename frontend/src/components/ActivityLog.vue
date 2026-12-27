@@ -2,6 +2,7 @@
 import { onMounted, ref, shallowRef } from "vue";
 
 import { api, type Activity } from "../api/client";
+import { useUsersStore } from "../stores/users";
 import { apiError } from "../i18n/apiErrors";
 import { formatBytes, formatDate, formatDateTime, t } from "../i18n";
 import EmptyState from "./EmptyState.vue";
@@ -14,8 +15,12 @@ const events = shallowRef<ActivityEvent[]>([]);
 const next = ref<number | null>(null);
 const loading = ref(false);
 const error = ref("");
+const users = useUsersStore();
 
-onMounted(() => load());
+onMounted(() => {
+  void users.load();
+  void load();
+});
 
 async function load(before?: number) {
   loading.value = true;
@@ -34,12 +39,18 @@ async function load(before?: number) {
   next.value = data.next;
 }
 
-function actionText(action: string) {
-  return action === "login"
-    ? t("activity.actions.login")
-    : action === "upload"
-      ? t("activity.actions.upload")
-      : action;
+function actionText(action: ActivityEvent["action"]) {
+  return t(`activity.actions.${action}`);
+}
+
+function userText(id: number | null) {
+  return id === null ? "" : (users.login(id) ?? `#${id}`);
+}
+
+// What was acted on: the user of a user_ action, else the detail.
+function targetText(event: ActivityEvent) {
+  const user = event.action.startsWith("user_") ? userText(event.objectId) : "";
+  return [user, event.detail].filter(Boolean).join(", ");
 }
 
 function outcomeText(outcome: string) {
@@ -101,8 +112,13 @@ function failed(event: ActivityEvent) {
       />
 
       <template v-else-if="journal">
-        <h2>{{ t("activity.days") }}</h2>
-        <v-table v-stack-table class="mb-6" data-testid="activity-days">
+        <h2 v-if="journal.days.length">{{ t("activity.days") }}</h2>
+        <v-table
+          v-if="journal.days.length"
+          v-stack-table
+          class="mb-6"
+          data-testid="activity-days"
+        >
           <thead>
             <tr>
               <th>{{ t("activity.day") }}</th>
@@ -142,7 +158,9 @@ function failed(event: ActivityEvent) {
           <thead>
             <tr>
               <th>{{ t("activity.time") }}</th>
+              <th>{{ t("activity.user") }}</th>
               <th>{{ t("activity.action") }}</th>
+              <th>{{ t("activity.target") }}</th>
               <th>{{ t("activity.outcome") }}</th>
               <th class="text-right">{{ t("activity.status") }}</th>
               <th>{{ t("activity.client") }}</th>
@@ -153,7 +171,9 @@ function failed(event: ActivityEvent) {
           <tbody>
             <tr v-for="event in events" :key="event.id">
               <td>{{ formatDateTime(event.occurredAt) }}</td>
+              <td>{{ userText(event.accountId) }}</td>
               <td>{{ actionText(event.action) }}</td>
+              <td>{{ targetText(event) }}</td>
               <td :class="{ 'text-error': failed(event) }">
                 {{ outcomeText(event.outcome) }}
               </td>

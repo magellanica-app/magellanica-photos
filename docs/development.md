@@ -264,10 +264,13 @@ git push --follow-tags
 
 On the tag, CI runs `make test` and, if it passes, publishes the image with the version tags and creates the release with that section of `CHANGELOG.md` as its notes. Do not create the release on GitHub or with `gh release create`: the release job would then fail, as the release would exist already. A version with a hyphen, such as `0.2.0-rc.1`, becomes a pre-release and gets no `X.Y` tag.
 
-## Demo activity journal
+## Activity journal
 
-Set `ACTIVITY_LOG=true` to record web logins and authenticated web uploads in
-PostgreSQL. A deployment can set `ACTIVITY_MAINTENANCE_TOKEN` to a random
+Changes of access (users, passwords, sessions, phones, sharing, public links),
+deletions for good, library folders, imports and settings are always recorded in
+PostgreSQL, with who did it and on what; nothing removes old records. Set
+`ACTIVITY_LOG=true` to also record web logins and authenticated web uploads, as
+the public demo does. A deployment can set `ACTIVITY_MAINTENANCE_TOKEN` to a random
 secret. A login carrying the matching `X-Activity-Maintenance` header is
 excluded from the journal and still authenticates normally. Keep the secret
 private.

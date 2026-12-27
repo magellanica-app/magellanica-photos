@@ -196,6 +196,7 @@ func (s *server) createUser(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
+	s.note(r, currentUser(r).ID, "user_create", user.ID, user.Role)
 	writeJSON(w, http.StatusCreated, toUserJSON(user))
 }
 
@@ -255,6 +256,7 @@ func (s *server) purgeUserPhotos(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	s.note(r, currentUser(r).ID, "user_purge", id, "")
 	slog.Info("deleted all photos of a user", "user", id, "by", currentUser(r).ID)
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -306,7 +308,8 @@ func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	if _, err := s.Queries.GetUser(ctx, id); errors.Is(err, pgx.ErrNoRows) {
+	before, err := s.Queries.GetUser(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "not found")
 		return
 	} else if err != nil {
@@ -349,6 +352,22 @@ func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		internalError(w, r, err)
 		return
+	}
+	actor := currentUser(r).ID
+	if user.Role != before.Role {
+		s.note(r, actor, "user_role", id, user.Role)
+	}
+	if user.Disabled && !before.Disabled {
+		s.note(r, actor, "user_disable", id, "")
+	}
+	if !user.Disabled && before.Disabled {
+		s.note(r, actor, "user_enable", id, "")
+	}
+	if req.Password != nil {
+		s.note(r, actor, "user_password", id, "")
+	}
+	if before.TotpEnabled && !user.TotpEnabled {
+		s.note(r, actor, "user_two_factor_reset", id, "")
 	}
 	writeJSON(w, http.StatusOK, toUserJSON(user))
 }

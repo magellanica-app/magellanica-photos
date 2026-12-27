@@ -160,6 +160,7 @@ func (s *server) createLibraryFolder(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
+	s.note(r, currentUser(r).ID, "folder_add", created.ID, created.Path)
 	writeJSON(w, http.StatusCreated, toLibraryFolderJSON(created, store.SummarizeLibraryFoldersRow{}))
 }
 
@@ -187,6 +188,7 @@ func (s *server) updateLibraryFolder(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
+	s.note(r, currentUser(r).ID, "folder_change", id, updated.Path)
 	writeJSON(w, http.StatusOK, toLibraryFolderJSON(updated, store.SummarizeLibraryFoldersRow{}))
 }
 
@@ -229,7 +231,8 @@ func (s *server) deleteLibraryFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	if _, err := s.Queries.GetLibraryFolder(ctx, id); errors.Is(err, pgx.ErrNoRows) {
+	folder, err := s.Queries.GetLibraryFolder(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "not found")
 		return
 	} else if err != nil {
@@ -249,6 +252,7 @@ func (s *server) deleteLibraryFolder(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
+	s.note(r, currentUser(r).ID, "folder_remove", id, folder.Path)
 	w.WriteHeader(http.StatusNoContent)
 }
 

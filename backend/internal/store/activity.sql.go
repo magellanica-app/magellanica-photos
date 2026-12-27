@@ -12,7 +12,7 @@ import (
 
 const listActivityEvents = `-- name: ListActivityEvents :many
 SELECT id, occurred_at, action, outcome, http_status, account_id, session_id, browser, os,
-       media_type, size_bytes, media_id
+       media_type, size_bytes, media_id, object_id, detail
 FROM activity.events
 WHERE id < $1::bigint
 ORDER BY id DESC
@@ -37,6 +37,8 @@ type ListActivityEventsRow struct {
 	MediaType  *string
 	SizeBytes  *int64
 	MediaID    *int64
+	ObjectID   *int64
+	Detail     *string
 }
 
 func (q *Queries) ListActivityEvents(ctx context.Context, arg ListActivityEventsParams) ([]ListActivityEventsRow, error) {
@@ -61,6 +63,8 @@ func (q *Queries) ListActivityEvents(ctx context.Context, arg ListActivityEvents
 			&i.MediaType,
 			&i.SizeBytes,
 			&i.MediaID,
+			&i.ObjectID,
+			&i.Detail,
 		); err != nil {
 			return nil, err
 		}
@@ -75,10 +79,11 @@ func (q *Queries) ListActivityEvents(ctx context.Context, arg ListActivityEvents
 const recordActivity = `-- name: RecordActivity :exec
 INSERT INTO activity.events (
     action, outcome, http_status, account_id, session_id, browser, os,
-    media_type, size_bytes, media_id, generation
+    media_type, size_bytes, media_id, object_id, detail, generation
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7,
     $8, $9, $10,
+    $11, $12,
     CASE WHEN $10::bigint IS NOT NULL THEN (SELECT generation FROM activity.reset_state) END
 )
 `
@@ -94,6 +99,8 @@ type RecordActivityParams struct {
 	MediaType  *string
 	SizeBytes  *int64
 	MediaID    *int64
+	ObjectID   *int64
+	Detail     *string
 }
 
 func (q *Queries) RecordActivity(ctx context.Context, arg RecordActivityParams) error {
@@ -108,6 +115,8 @@ func (q *Queries) RecordActivity(ctx context.Context, arg RecordActivityParams) 
 		arg.MediaType,
 		arg.SizeBytes,
 		arg.MediaID,
+		arg.ObjectID,
+		arg.Detail,
 	)
 	return err
 }
@@ -127,7 +136,7 @@ SELECT to_char(occurred_at AT TIME ZONE 'Europe/Berlin', 'YYYY-MM-DD')::text AS 
            WHERE action = 'upload' AND outcome IN ('accepted', 'restored')
        ) AS sessions_with_uploads
 FROM activity.events
-WHERE occurred_at >= now() - interval '30 days'
+WHERE occurred_at >= now() - interval '30 days' AND action IN ('login', 'upload')
 GROUP BY 1
 ORDER BY 1 DESC
 `

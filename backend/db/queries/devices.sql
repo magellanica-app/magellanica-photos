@@ -14,9 +14,9 @@ WHERE user_id = @user_id AND kind = 'device' AND COALESCE(last_used_at, created_
 -- name: DeleteDevice :execrows
 DELETE FROM app_passwords WHERE id = @id AND user_id = @user_id AND kind = 'device';
 
--- name: DeleteOwnDevice :execrows
+-- name: DeleteOwnDevice :one
 -- A phone leaves: its own token, however long it has been idle.
-DELETE FROM app_passwords WHERE token_hash = @token_hash AND kind = 'device';
+DELETE FROM app_passwords WHERE token_hash = @token_hash AND kind = 'device' RETURNING id, user_id;
 
 -- name: GetDeviceUser :one
 -- The row is found whether or not the phone has expired: the caller tells the two apart.

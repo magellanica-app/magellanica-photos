@@ -2325,8 +2325,8 @@ paths:
   /activity:
     get:
       operationId: getActivity
-      summary: The activity journal of web sign-ins and uploads (administrators only)
-      description: The summary of the last 30 days by calendar day in Europe/Berlin and one page of events, newest first. The journal is kept only while ACTIVITY_LOG is on, and holds no IP addresses or credentials.
+      summary: The activity journal (administrators only)
+      description: The summary of the last 30 days by calendar day in Europe/Berlin and one page of events, newest first. Changes of access and deletions are always recorded; web sign-ins and uploads only while ACTIVITY_LOG is on, which `enabled` tells. The summary counts sign-ins and uploads. The journal holds no IP addresses or credentials.
       parameters:
         - name: before
           in: query
@@ -4640,7 +4640,7 @@ components:
           format: int64
     ActivityEvent:
       type: object
-      required: [id, occurredAt, action, outcome, httpStatus, accountId, sessionId, browser, os, mediaType, sizeBytes, mediaId]
+      required: [id, occurredAt, action, outcome, httpStatus, accountId, sessionId, browser, os, mediaType, sizeBytes, mediaId, objectId, detail]
       properties:
         id:
           type: integer
@@ -4650,7 +4650,7 @@ components:
           format: date-time
         action:
           type: string
-          enum: [login, upload]
+          enum: [login, upload, user_create, user_role, user_disable, user_enable, user_password, user_two_factor_reset, user_purge, password_change, two_factor_enable, two_factor_disable, identity_add, identity_remove, app_password_create, app_password_delete, session_end, device_pair, device_remove, photo_share, album_share, link_create, link_delete, album_delete, trash_empty, photo_purge, folder_add, folder_change, folder_remove, import_start, import_stop, settings_change]
         outcome:
           description: A login is succeeded, rejected, invalid_request or error; an upload is accepted, duplicate, restored, rejected or error
           type: string
@@ -4671,6 +4671,13 @@ components:
         sizeBytes:
           type: [integer, "null"]
           format: int64
+        objectId:
+          description: The ID of what was acted on, a user for the user_ actions
+          type: [integer, "null"]
+          format: int64
+        detail:
+          description: A role, a folder path, a section of the settings or the name of a phone
+          type: [string, "null"]
         mediaId:
           type: [integer, "null"]
           format: int64

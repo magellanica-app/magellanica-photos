@@ -312,6 +312,7 @@ func (s *server) pairDevice(w http.ResponseWriter, r *http.Request) {
 		DeviceID int64  `json:"deviceId"`
 		Login    string `json:"login"`
 	}{token, device.ID, user.Login})
+	s.note(r, user.ID, "device_pair", device.ID, name)
 }
 
 // checkPhotos tells a client which of its files the library already has, by the key an upload
@@ -472,15 +473,16 @@ func (s *server) leaveDevice(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "not logged in")
 		return
 	}
-	n, err := s.Queries.DeleteOwnDevice(r.Context(), auth.HashSessionToken(token))
-	if err != nil {
-		internalError(w, r, err)
-		return
-	}
-	if n == 0 {
+	left, err := s.Queries.DeleteOwnDevice(r.Context(), auth.HashSessionToken(token))
+	if errors.Is(err, pgx.ErrNoRows) {
 		// Already gone: revoked in the profile, or never paired.
 		writeError(w, http.StatusUnauthorized, "not logged in")
 		return
 	}
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	s.note(r, left.UserID, "device_remove", left.ID, "")
 	w.WriteHeader(http.StatusNoContent)
 }

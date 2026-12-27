@@ -22,6 +22,8 @@ type ActivityEvent struct {
 	SizeBytes  *int64
 	MediaID    *int64
 	Generation *int64
+	ObjectID   *int64
+	Detail     *string
 }
 
 type ActivityResetState struct {

@@ -79,17 +79,21 @@ func (q *Queries) DeleteDevice(ctx context.Context, arg DeleteDeviceParams) (int
 	return result.RowsAffected(), nil
 }
 
-const deleteOwnDevice = `-- name: DeleteOwnDevice :execrows
-DELETE FROM app_passwords WHERE token_hash = $1 AND kind = 'device'
+const deleteOwnDevice = `-- name: DeleteOwnDevice :one
+DELETE FROM app_passwords WHERE token_hash = $1 AND kind = 'device' RETURNING id, user_id
 `
 
+type DeleteOwnDeviceRow struct {
+	ID     int64
+	UserID int64
+}
+
 // A phone leaves: its own token, however long it has been idle.
-func (q *Queries) DeleteOwnDevice(ctx context.Context, tokenHash []byte) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteOwnDevice, tokenHash)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) DeleteOwnDevice(ctx context.Context, tokenHash []byte) (DeleteOwnDeviceRow, error) {
+	row := q.db.QueryRow(ctx, deleteOwnDevice, tokenHash)
+	var i DeleteOwnDeviceRow
+	err := row.Scan(&i.ID, &i.UserID)
+	return i, err
 }
 
 const disconnectUserApps = `-- name: DisconnectUserApps :exec

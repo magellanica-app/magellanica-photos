@@ -1442,8 +1442,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The activity journal of web sign-ins and uploads (administrators only)
-         * @description The summary of the last 30 days by calendar day in Europe/Berlin and one page of events, newest first. The journal is kept only while ACTIVITY_LOG is on, and holds no IP addresses or credentials.
+         * The activity journal (administrators only)
+         * @description The summary of the last 30 days by calendar day in Europe/Berlin and one page of events, newest first. Changes of access and deletions are always recorded; web sign-ins and uploads only while ACTIVITY_LOG is on, which `enabled` tells. The summary counts sign-ins and uploads. The journal holds no IP addresses or credentials.
          */
         get: operations["getActivity"];
         put?: never;
@@ -2986,7 +2986,7 @@ export interface components {
             /** Format: date-time */
             occurredAt: string;
             /** @enum {string} */
-            action: "login" | "upload";
+            action: "login" | "upload" | "user_create" | "user_role" | "user_disable" | "user_enable" | "user_password" | "user_two_factor_reset" | "user_purge" | "password_change" | "two_factor_enable" | "two_factor_disable" | "identity_add" | "identity_remove" | "app_password_create" | "app_password_delete" | "session_end" | "device_pair" | "device_remove" | "photo_share" | "album_share" | "link_create" | "link_delete" | "album_delete" | "trash_empty" | "photo_purge" | "folder_add" | "folder_change" | "folder_remove" | "import_start" | "import_stop" | "settings_change";
             /** @description A login is succeeded, rejected, invalid_request or error; an upload is accepted, duplicate, restored, rejected or error */
             outcome: string;
             httpStatus: number;
@@ -2999,6 +2999,13 @@ export interface components {
             mediaType: string | null;
             /** Format: int64 */
             sizeBytes: number | null;
+            /**
+             * Format: int64
+             * @description The ID of what was acted on, a user for the user_ actions
+             */
+            objectId: number | null;
+            /** @description A role, a folder path, a section of the settings or the name of a phone */
+            detail: string | null;
             /** Format: int64 */
             mediaId: number | null;
         };
@@ -6516,6 +6523,7 @@ export interface operations {
             };
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     listImports: {

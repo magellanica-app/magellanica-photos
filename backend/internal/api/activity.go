@@ -87,6 +87,38 @@ func clientFamilies(agent string) (browser, os string) {
 	return browser, os
 }
 
+// note records what a user did that changes who has access or destroys data. Unlike sign-ins and
+// uploads, it is recorded whether or not ActivityLog is on. The object is the ID of what was acted
+// on, zero for none, and the detail never holds a password, a token or the value of a setting.
+func (s *server) note(r *http.Request, actor int64, action string, object int64, detail string) {
+	event := store.RecordActivityParams{Action: action, Outcome: "succeeded", HttpStatus: http.StatusOK, AccountID: &actor}
+	if object != 0 {
+		event.ObjectID = &object
+	}
+	if detail != "" {
+		event.Detail = &detail
+	}
+	event.Browser, event.Os = clientFamilies(r.UserAgent())
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), activityWriteTimeout)
+	defer cancel()
+	if err := s.Queries.RecordActivity(ctx, event); err != nil {
+		slog.WarnContext(ctx, "record activity", "action", action, "error", err)
+	}
+}
+
+// noted records the action once the handler behind authentication has succeeded, with the ID of
+// the address as its object.
+func (s *server) noted(action, detail string, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		rec := &responseRecorder{ResponseWriter: w}
+		next(rec, r)
+		if rec.status < http.StatusBadRequest {
+			object, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+			s.note(r, currentUser(r).ID, action, object, detail)
+		}
+	}
+}
+
 const activityPageSize = 100
 
 type activityDayJSON struct {
@@ -116,6 +148,8 @@ type activityEventJSON struct {
 	MediaType  *string   `json:"mediaType"`
 	SizeBytes  *int64    `json:"sizeBytes"`
 	MediaID    *int64    `json:"mediaId"`
+	ObjectID   *int64    `json:"objectId"`
+	Detail     *string   `json:"detail"`
 }
 
 type activityJSON struct {
@@ -162,6 +196,7 @@ func (s *server) getActivity(w http.ResponseWriter, r *http.Request) {
 			ID: e.ID, OccurredAt: e.OccurredAt, Action: e.Action, Outcome: e.Outcome, HTTPStatus: e.HttpStatus,
 			AccountID: e.AccountID, SessionID: e.SessionID, Browser: e.Browser, OS: e.Os,
 			MediaType: e.MediaType, SizeBytes: e.SizeBytes, MediaID: e.MediaID,
+			ObjectID: e.ObjectID, Detail: e.Detail,
 		}
 	}
 	writeJSON(w, http.StatusOK, out)
