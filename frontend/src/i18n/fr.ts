@@ -367,7 +367,7 @@ const fr: typeof en = {
     visibility: 'Visibilité',
     with: 'Partager avec',
     stop: 'Arrêter le partage avec',
-    note: 'Seul le propriétaire d’une photo peut télécharger son original. Les autres reçoivent des fichiers sans métadonnées, comme le lieu.',
+    note: 'Seul le propriétaire d’une photo peut télécharger son original. Les autres reçoivent des fichiers sans métadonnées, comme le lieu. Les administrateurs voient toutes les photos, partagées ou non.',
     canAdd: 'Peuvent ajouter des photos',
     membersCanAdd: 'Tous ceux qui voient l’album peuvent ajouter des photos',
     canAddHint: 'Ceux qui peuvent ajouter mettent leurs propres photos dans l’album, et tous ceux qui le voient les voient. Vous pouvez en retirer n’importe quelle photo.',
@@ -396,7 +396,7 @@ const fr: typeof en = {
   },
   phone: {
     title: 'Connecter un téléphone',
-    scan: 'Scannez ce code dans l’application du téléphone pour le connecter à votre bibliothèque. Il pourra envoyer des photos, mais ni modifier votre compte ni supprimer des photos.',
+    scan: 'Scannez ce code dans l’application du téléphone pour le connecter à votre bibliothèque. Il pourra voir votre bibliothèque, envoyer et organiser des photos et les mettre à la corbeille, mais ni modifier votre compte ni supprimer définitivement des photos.',
     code: 'Code',
     codeLower: 'code',
     expires: 'Le code ne sert qu’une fois et expire dans {time}.',
@@ -625,7 +625,7 @@ const fr: typeof en = {
     revoked: 'Mot de passe d’application de {name} révoqué',
     phones: 'Téléphones',
     phonesFailed: 'Les téléphones n’ont pas pu être chargés',
-    phonesHint: 'Un téléphone connecté par un QR code envoie des photos à votre bibliothèque avec l’application. Il ne peut ni modifier votre compte ni supprimer des photos.',
+    phonesHint: 'Avec l’application, un téléphone connecté par un QR code peut voir votre bibliothèque, envoyer et organiser des photos et les mettre à la corbeille. Il ne peut ni modifier votre compte ni supprimer définitivement des photos.',
     phonesCodeHint: 'Dans Magellanica Sync, scannez le code QR ou saisissez le code affiché ici. Les mots de passe d’application servent à WebDAV.',
     appPasswordsHint:
       'Pour les apps de synchronisation qui demandent un identifiant et un mot de passe, comme PhotoSync ou FolderSync. L’app Magellanica Sync ne les utilise pas : connectez-la dans « Téléphones » avec un code QR ou un code.',

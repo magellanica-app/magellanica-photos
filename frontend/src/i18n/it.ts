@@ -367,7 +367,7 @@ const it: typeof en = {
     visibility: 'Visibilità',
     with: 'Condividi con',
     stop: 'Smetti di condividere con',
-    note: 'Solo il proprietario di una foto può scaricarne l’originale. Gli altri ricevono file senza metadati, come il luogo.',
+    note: 'Solo il proprietario di una foto può scaricarne l’originale. Gli altri ricevono file senza metadati, come il luogo. Gli amministratori vedono tutte le foto, condivise o no.',
     canAdd: 'Possono aggiungere foto',
     membersCanAdd: 'Tutti quelli che vedono l’album possono aggiungere foto',
     canAddHint: 'Chi può aggiungere mette le proprie foto nell’album, e le vedono tutti quelli che vedono l’album. Puoi rimuovere qualsiasi foto.',
@@ -396,7 +396,7 @@ const it: typeof en = {
   },
   phone: {
     title: 'Collega un telefono',
-    scan: 'Scansiona questo codice nell’app del telefono per collegarlo alla tua libreria. Potrà caricare foto, ma non modificare il tuo account né eliminare foto.',
+    scan: 'Scansiona questo codice nell’app del telefono per collegarlo alla tua libreria. Potrà vedere la tua libreria, caricare e organizzare foto e spostarle nel cestino, ma non modificare il tuo account né eliminare foto definitivamente.',
     code: 'Codice',
     codeLower: 'codice',
     expires: 'Il codice vale una volta e scade tra {time}.',
@@ -625,7 +625,7 @@ const it: typeof en = {
     revoked: 'Password per app di {name} revocata',
     phones: 'Telefoni',
     phonesFailed: 'Impossibile caricare i telefoni',
-    phonesHint: 'Un telefono collegato con un codice QR carica foto nella tua libreria con l’app. Non può modificare il tuo account né eliminare foto.',
+    phonesHint: 'Con l’app, un telefono collegato con un codice QR può vedere la tua libreria, caricare e organizzare foto e spostarle nel cestino. Non può modificare il tuo account né eliminare foto definitivamente.',
     phonesCodeHint: 'In Magellanica Sync, scansiona il codice QR o inserisci il codice mostrato qui. Le password per le app servono per WebDAV.',
     appPasswordsHint:
       'Per le app di sincronizzazione che chiedono login e password, come PhotoSync o FolderSync. L’app Magellanica Sync non le usa: collegala in «Telefoni» con un codice QR o un codice.',

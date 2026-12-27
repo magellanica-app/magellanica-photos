@@ -4,6 +4,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- The pairing screen says what a paired phone can do, including moving photos to the trash, and the share dialog says that administrators see all photos.
+
 ## 0.8.1 - 2026-12-26
 
 **Before you update:** dump the database: this version changes it, and you cannot go back to an older version without that dump. Check that the disk of the library is mounted, as the server now refuses to start when it finds none of the originals. **Take the new Compose file** (on TrueNAS, the new `backup` service from the YAML in the deployment guide): a new image alone does not change the backup service. Then close the dumps made before with `sudo chmod 600 data/backups/*.dump`, and `.env` with `chmod 600 .env`. If you run the transcoder, add the `networks` lines to it, as in "Video copies" in the guide.

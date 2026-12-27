@@ -366,7 +366,7 @@ const es: typeof en = {
     visibility: 'Visibilidad',
     with: 'Compartir con',
     stop: 'Dejar de compartir con',
-    note: 'Solo el propietario de una foto puede descargar su original. Los demás reciben archivos sin metadatos, como la ubicación.',
+    note: 'Solo el propietario de una foto puede descargar su original. Los demás reciben archivos sin metadatos, como la ubicación. Los administradores ven todas las fotos, se compartan o no.',
     canAdd: 'Pueden añadir fotos',
     membersCanAdd: 'Todos los que ven el álbum pueden añadir fotos',
     canAddHint: 'Quienes pueden añadir ponen sus propias fotos en el álbum y las ven todos los que ven el álbum. Puedes quitar cualquier foto de él.',
@@ -395,7 +395,7 @@ const es: typeof en = {
   },
   phone: {
     title: 'Conectar un teléfono',
-    scan: 'Escanea este código en la aplicación del teléfono para conectarlo a tu biblioteca. Podrá subir fotos, pero no cambiar tu cuenta ni borrar fotos.',
+    scan: 'Escanea este código en la aplicación del teléfono para conectarlo a tu biblioteca. Podrá ver tu biblioteca, subir y organizar fotos y moverlas a la papelera, pero no cambiar tu cuenta ni borrar fotos definitivamente.',
     code: 'Código',
     codeLower: 'código',
     expires: 'El código sirve una vez y caduca en {time}.',
@@ -624,7 +624,7 @@ const es: typeof en = {
     revoked: 'Contraseña de aplicación de {name} revocada',
     phones: 'Teléfonos',
     phonesFailed: 'No se pudieron cargar los teléfonos',
-    phonesHint: 'Un teléfono conectado con un código QR sube fotos a tu biblioteca con la aplicación. No puede cambiar tu cuenta ni borrar fotos.',
+    phonesHint: 'Con la aplicación, un teléfono conectado con un código QR puede ver tu biblioteca, subir y organizar fotos y moverlas a la papelera. No puede cambiar tu cuenta ni borrar fotos definitivamente.',
     phonesCodeHint: 'En Magellanica Sync, escanea el código QR o introduce el código que aparece aquí. Las contraseñas de aplicación son para WebDAV.',
     appPasswordsHint:
       'Para apps de sincronización que piden usuario y contraseña, como PhotoSync o FolderSync. La app Magellanica Sync no las usa: conéctela en «Teléfonos» con un código QR o un código.',

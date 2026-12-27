@@ -366,7 +366,7 @@ export default {
     visibility: 'Visibility',
     with: 'Share with',
     stop: 'Stop sharing with',
-    note: 'Only the owner of a photo can download its original. Others get files without metadata, such as the location.',
+    note: 'Only the owner of a photo can download its original. Others get files without metadata, such as the location. Administrators see all photos, shared or not.',
     canAdd: 'Can add photos',
     membersCanAdd: 'Everyone who sees the album can add photos',
     canAddHint: 'Those who can add put their own photos into the album, and everyone who sees it sees them. You can remove any photo from it.',
@@ -395,7 +395,7 @@ export default {
   },
   phone: {
     title: 'Connect a phone',
-    scan: 'Scan this code in the phone app to connect the phone to your library. It can then upload photos, but it cannot change your account or delete photos.',
+    scan: 'Scan this code in the phone app to connect the phone to your library. It can then see your library, upload and organize photos and move them to the trash, but it cannot change your account or delete photos for good.',
     code: 'Code',
     codeLower: 'code',
     expires: 'The code works once and expires in {time}.',
@@ -625,7 +625,7 @@ export default {
     revoked: 'Revoked the app password for {name}',
     phones: 'Phones',
     phonesFailed: 'Phones could not be loaded',
-    phonesHint: 'A phone connected with a QR code uploads photos to your library with the phone app. It cannot change your account or delete photos.',
+    phonesHint: 'With the phone app, a phone connected by QR code can see your library, upload and organize photos and move them to the trash. It cannot change your account or delete photos for good.',
     phonesCodeHint: 'In Magellanica Sync, scan the QR code or enter the code shown here. App passwords are for WebDAV.',
     appPasswordsHint:
       'For sync apps that ask for a login and a password, such as PhotoSync or FolderSync. The Magellanica Sync app does not use them: connect it under Phones with a QR code or a code.',

@@ -6,6 +6,8 @@ It is built for modest hardware. It is developed and measured on an Intel N150 w
 
 **Status:** in active development. See [releases](https://github.com/magellanica-app/magellanica-photos/releases) and the [roadmap](docs/roadmap.md).
 
+Magellanica Photos is built by one person with the help of AI coding assistants.
+
 <img src="docs/images/tour.gif" alt="A tour of Magellanica Photos: the timeline, the viewer, search by description and albums" width="100%">
 
 <table>
@@ -40,7 +42,7 @@ It is built for modest hardware. It is developed and measured on an Intel N150 w
 - A map of photos by where they were taken, with clusters that open their photos, on OpenStreetMap tiles (the browser asks OpenStreetMap for them, so it sees the visitor's IP address and the area viewed, never the photos)
 - Memories: a strip above the timeline and a page with the photos taken on this day in earlier years, or on the closest day within three days
 - Albums, personal tags, favorites, an archive, descriptions, bulk actions and a trash
-- Sharing of photos and albums with all users or with specific ones, read-only for the recipient, who may be given the right to add their own photos to an album
+- Sharing of photos and albums with all users or with specific ones, read-only for the recipient, who may be given the right to add their own photos to an album. Administrators see all users' photos, shared or not
 - Public links to albums for people with no account, with an optional expiry and password, showing previews only
 - Users created by the administrator, with no self-registration, and two roles: administrator and user
 - Search by description and similar photos, with an optional ML service
