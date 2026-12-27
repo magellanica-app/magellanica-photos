@@ -71,14 +71,26 @@ func TestTranscodeArgs(t *testing.T) {
 		t.Error("no vendor: no error")
 	}
 
-	// AMD makes SDR copies the same way, and no HDR ones yet.
+	// AMD keeps SDR on VAAPI and uses software tone mapping for HDR.
 	amdHW := Hardware{Device: "/dev/dri/renderD128", Vendor: VendorAMD}
 	amdArgs, err := TranscodeArgs("in.mov", "out.mp4", Source{Width: 3840, Height: 2160}, amdHW)
 	if err != nil || !strings.Contains(strings.Join(amdArgs, " "), "-vf scale_vaapi=w=1920:h=1080:format=nv12 -c:v h264_vaapi") {
 		t.Errorf("AMD SDR: %v, %v", amdArgs, err)
 	}
-	if _, err := TranscodeArgs("in.mov", "out.mp4", Source{HDR: true, Width: 3840, Height: 2160}, amdHW); err == nil {
-		t.Error("AMD HDR: no error")
+	amdHDR, err := TranscodeArgs("in.mov", "out.mp4", Source{HDR: true, Width: 3840, Height: 2160}, amdHW)
+	if err != nil {
+		t.Fatal(err)
+	}
+	amdGraph := strings.Join(amdHDR, " ")
+	for _, want := range []string{
+		"-init_hw_device vaapi=va:/dev/dri/renderD128 -filter_hw_device va",
+		"scale_vaapi=w=1920:h=1080:format=p010,hwdownload,format=p010le,",
+		"tonemap=tonemap=hable:desat=0",
+		"zscale=t=bt709:m=bt709:r=tv,format=yuv420p,format=nv12,hwupload -c:v h264_vaapi",
+	} {
+		if !strings.Contains(amdGraph, want) {
+			t.Errorf("AMD HDR args lack %q:\n%s", want, amdGraph)
+		}
 	}
 }
 

@@ -74,8 +74,7 @@ RUN ./configure $FFMPEG_OPTIONS \
     && $FFMPEG_TRIM && rm /opt/ffmpeg/lib/*.so
 
 # The same build for the transcoder on AMD graphics, without OpenCL: decoding, scaling and H.264
-# encoding through VAAPI, AAC sound and the MP4 muxer. It makes no copies of
-# HDR videos yet.
+# encoding through VAAPI, HDR tone mapping on the CPU, AAC sound and the MP4 muxer.
 FROM ffmpeg-source AS ffmpeg-amd
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends libva-dev \
@@ -245,8 +244,7 @@ ENV LIBVA_DRIVER_NAME=iHD
 USER 1000:1000
 
 # The transcoder for AMD graphics, amd64 only, published as
-# magellanica-photos-transcoder:latest-amd: Mesa's radeonsi driver. It makes no
-# copies of HDR videos yet.
+# magellanica-photos-transcoder:latest-amd: Mesa's radeonsi driver.
 FROM transcoder AS transcoder-amd
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends mesa-va-drivers \

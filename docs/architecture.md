@@ -48,7 +48,7 @@ How the application is built and the decisions that shape it. The [diagrams](dia
 
 ### Video copies
 
-An optional transcoder service makes H.264 copies of videos and motion that some browsers cannot play, on Intel or AMD graphics through VAAPI, with no CPU fallback. Its image is separate for each maker of graphics, as each needs its own drivers. The application keeps the queue and sends paths over HTTP with a token; the service reads the library and writes the copy to the cache. By default a copy is made when someone first plays the video. HDR is tone mapped on Intel only. The measurements are in the [benchmark](benchmark.md#video-results).
+An optional transcoder service makes H.264 copies of videos and motion that some browsers cannot play. It uses VAAPI for decoding, scaling and encoding on Intel or AMD graphics. Its image is separate for each maker of graphics, as each needs its own drivers. The application keeps the queue and sends paths over HTTP with a token; the service reads the library and writes the copy to the cache. By default a copy is made when someone first plays the video. Intel tone maps HDR with OpenCL. AMD tone maps the scaled frames on the CPU. The measurements are in the [benchmark](benchmark.md#video-results).
 
 ## Ingest and processing
 

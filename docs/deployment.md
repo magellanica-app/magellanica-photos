@@ -620,14 +620,14 @@ The Compose file runs the release it came with. To run another release or build,
 
 ### Video copies
 
-Phones record HEVC, which some browsers cannot play: the viewer then shows the poster and offers the download. With graphics that encode H.264, the application can make an H.264 copy that every browser plays, with the shorter side at 1080 and HDR tone mapped to SDR. The copy is made on the graphics, leaves the CPU almost free, and goes into the cache next to the previews, at about a seventh of the original's size. On the N150 a minute of 4K HDR from an iPhone takes about 32 seconds, as measured in the [benchmark](benchmark.md#video-results). Copies are made for HEVC, VP9 and AV1 videos, for HDR videos in H.264, which Firefox shows grey, and for the motion of motion photos and Live Photos; other H.264 videos need none.
+Phones record HEVC, which some browsers cannot play: the viewer then shows the poster and offers the download. With graphics that encode H.264, the application can make an H.264 copy that every browser plays, with the shorter side at 1080 and HDR tone mapped to SDR. The graphics handle decoding, scaling and encoding. Intel also tone maps HDR on the graphics, while AMD tone maps the scaled frames on the CPU. The copy goes into the cache next to the previews, at about a seventh of the original's size. On the N150 a minute of 4K HDR from an iPhone takes about 32 seconds, as measured in the [benchmark](benchmark.md#video-results). Copies are made for HEVC, VP9 and AV1 videos, for HDR videos in H.264, which Firefox shows grey, and for the motion of motion photos and Live Photos; other H.264 videos need none.
 
 The copies are made by the transcoder, a service next to the application whose image carries the drivers for the graphics:
 
 | Image | Graphics |
 |---|---|
 | `ghcr.io/magellanica-app/magellanica-photos-transcoder:latest-intel` | Intel, with Intel's iHD driver and OpenCL runtime |
-| `ghcr.io/magellanica-app/magellanica-photos-transcoder:latest-amd` | AMD, with Mesa's radeonsi driver. It makes no copies of HDR videos yet: they keep the poster and the download |
+| `ghcr.io/magellanica-app/magellanica-photos-transcoder:latest-amd` | AMD, with Mesa's radeonsi driver |
 
 The transcoder reads the videos from the library and the cache, and writes the copies into the cache, at the same paths as the application. It runs as the same user, as it writes into files the application made, and it needs the render node of the graphics and the group that may open it:
 
@@ -670,6 +670,13 @@ The transcoder reads the videos from the library and the cache, and writes the c
 4. After `docker compose up -d`, the transcoder's log says `graphics can make H.264 copies`, with the driver, or why they cannot. The application asks it every 30 seconds; its log and the administration page, under **Videos**, say whether copies can be made.
 
 The setting there decides when copies are made. **When someone plays the video**, the default, makes the copy of a video the first time someone starts it and the browser asks for it; until then the original plays where the browser can, and otherwise the viewer waits for the copy. **After upload** makes copies in the background as videos come in, and of the videos uploaded before. Either way, copies are made one at a time, and a video someone is waiting for goes first. Turning copies off keeps the ones already made. While the transcoder is stopped, no copies are made and none fail; those that waited for it are made when it is back, on upload, or the next time someone plays the video.
+
+After upgrading an AMD transcoder, retry HDR copies that the old version marked as failed. In PostgreSQL, run the statement below with the affected photo IDs in place of the example IDs. Start playback again in **When someone plays the video** mode. To queue the reset copies in the background, switch to **When someone plays the video**, save, then switch back to **After upload** and save.
+
+```sql
+UPDATE photos SET video_copy = NULL
+WHERE video_copy = 'failed' AND hdr IS TRUE AND id IN (123, 456);
+```
 
 The transcoder's settings:
 
