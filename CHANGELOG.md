@@ -4,6 +4,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- What a disabled user has shared no longer shows in other people's photo lists. Albums that others own keep what was added to them.
+- On the users page an administrator can delete for good all photos of a disabled user.
 - `MAX_MEGAPIXELS` applies to videos before a frame of them is decoded.
 - Demo mode does not take files in pieces, whatever `RESUMABLE_UPLOADS` says.
 - `make ml` without `ML_TOKEN` listens to its own machine only. If the server calls it over the network, set the same `ML_TOKEN` for both. The application warns at start when the service is on another machine and no token is set.

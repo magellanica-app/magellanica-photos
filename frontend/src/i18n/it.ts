@@ -686,6 +686,11 @@ const it: typeof en = {
     resetHint: 'Questo utente verrà disconnesso da tutti i browser. Telefoni e app WebDAV restano collegati.',
     resetHintAll: 'Questo utente verrà disconnesso da tutti i browser, e i suoi telefoni e le app WebDAV verranno scollegati.',
     disabledAuthor: '{login} (account disattivato)',
+    purge: 'Elimina foto',
+    purging: 'Eliminazione…',
+    purgeTitle: 'Elimina tutte le foto di {login}',
+    purgeText: 'Tutte le foto di questo utente, cestino compreso, e i relativi file vengono eliminati per sempre. L’account rimane, così come i file delle sue cartelle di libreria. L’operazione non si può annullare.',
+    purgeConfirm: 'Digita il nome utente {login} per confermare',
   },
   logs: {
     title: 'Registri',

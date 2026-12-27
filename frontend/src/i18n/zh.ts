@@ -685,6 +685,11 @@ const zh: typeof en = {
     resetHint: '该用户将在所有浏览器中退出登录。手机和 WebDAV 应用保持连接。',
     resetHintAll: '该用户将在所有浏览器中退出登录，其手机和 WebDAV 应用也将被断开。',
     disabledAuthor: '{login}（账户已停用）',
+    purge: '删除照片',
+    purging: '正在删除…',
+    purgeTitle: '删除 {login} 的所有照片',
+    purgeText: '该用户的所有照片（包括回收站中的）及其文件将被永久删除。账户以及其照片库文件夹中的文件会保留。此操作无法撤销。',
+    purgeConfirm: '输入登录名 {login} 以确认',
   },
   logs: {
     title: '日志',

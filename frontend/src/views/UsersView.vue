@@ -63,6 +63,32 @@ function startReset(user: User) {
   resetOpen.value = true
 }
 
+const purgeFor = shallowRef<User | null>(null)
+const purgeLogin = ref('')
+const purgeError = ref('')
+const purging = ref(false)
+
+function startPurge(user: User) {
+  purgeFor.value = user
+  purgeLogin.value = ''
+  purgeError.value = ''
+}
+
+async function purge() {
+  if (purging.value) return
+  purging.value = true
+  const { error: failure } = await api.POST('/users/{id}/purge-photos', {
+    params: { path: { id: purgeFor.value!.id } },
+    body: { login: purgeLogin.value },
+  })
+  purging.value = false
+  if (failure) {
+    purgeError.value = apiError(failure)
+    return
+  }
+  purgeFor.value = null
+}
+
 async function update(user: User, body: { role?: Role; disabled?: boolean; resetTwoFactor?: boolean }) {
   const { error: failure } = await api.PATCH('/users/{id}', { params: { path: { id: user.id } }, body })
   error.value = failure ? apiError(failure) : ''
@@ -139,6 +165,7 @@ async function savePassword() {
             <td class="text-right">
               <v-btn v-if="user.twoFactor && user.id !== auth.user?.id" variant="text" size="small" :text="t('users.resetTwoFactor')" @click="startReset(user)" />
               <v-btn variant="text" size="small" :text="t('users.resetPassword')" @click="openPassword(user)" />
+              <v-btn v-if="user.disabled" variant="text" size="small" color="error" :text="t('users.purge')" @click="startPurge(user)" />
             </td>
           </tr>
         </tbody>
@@ -164,6 +191,19 @@ async function savePassword() {
         </AppFormGroup>
       </AppDialog>
 
+      <AppDialog
+        :model-value="purgeFor !== null"
+        :title="t('users.purgeTitle', { login: purgeFor?.login })"
+        :action="purging ? t('users.purging') : t('users.purge')"
+        :error="purgeError"
+        @update:model-value="purgeFor = null"
+        @submit="purge"
+      >
+        <p class="mb-4">{{ t('users.purgeText') }}</p>
+        <AppFormGroup v-slot="field" :label="t('users.purgeConfirm', { login: purgeFor?.login })" required>
+          <v-text-field v-bind="field" v-model="purgeLogin" autocomplete="off" />
+        </AppFormGroup>
+      </AppDialog>
       <AppDialog
         :model-value="passwordFor !== null"
         :title="t('users.resetPasswordOf', { login: passwordFor?.login })"

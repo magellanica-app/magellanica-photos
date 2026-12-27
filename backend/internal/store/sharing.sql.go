@@ -61,8 +61,9 @@ WHERE p.owner_id <> $2::bigint
   AND p.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
   AND p.status = 'ready'
+  AND (p.owner_id NOT IN (SELECT id FROM users WHERE disabled)
   AND (photo_shared_directly(p, $2::bigint)
-       OR ($3::boolean AND photo_in_visible_album(p, $2::bigint)))
+       OR ($3::boolean AND photo_in_visible_album(p, $2::bigint))))
 GROUP BY 1
 ORDER BY 1 DESC
 `
@@ -308,8 +309,9 @@ WHERE p.owner_id <> $1::bigint
   AND p.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
   AND p.status = 'ready'
+  AND (p.owner_id NOT IN (SELECT id FROM users WHERE disabled)
   AND (photo_shared_directly(p, $1::bigint)
-       OR ($2::boolean AND photo_in_visible_album(p, $1::bigint)))
+       OR ($2::boolean AND photo_in_visible_album(p, $1::bigint))))
   AND ($3::timestamptz IS NULL OR p.sort_at >= $3::timestamptz)
   AND ($4::timestamptz IS NULL OR p.sort_at < $4::timestamptz)
   AND ($5::timestamptz IS NULL

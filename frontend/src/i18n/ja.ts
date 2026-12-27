@@ -685,6 +685,11 @@ const ja: typeof en = {
     resetHint: 'このユーザーはすべてのブラウザからログアウトされます。スマートフォンと WebDAV アプリは接続されたままです。',
     resetHintAll: 'このユーザーはすべてのブラウザからログアウトされ、スマートフォンと WebDAV アプリの接続も解除されます。',
     disabledAuthor: '{login}（アカウント無効）',
+    purge: '写真を削除',
+    purging: '削除中…',
+    purgeTitle: '{login} の写真をすべて削除',
+    purgeText: 'このユーザーの写真はゴミ箱内のものも含め、ファイルごと完全に削除されます。アカウントと、ライブラリフォルダー内のファイルは残ります。元に戻すことはできません。',
+    purgeConfirm: '確認のためログイン名 {login} を入力してください',
   },
   logs: {
     title: 'ログ',

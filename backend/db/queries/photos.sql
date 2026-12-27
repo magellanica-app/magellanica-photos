@@ -37,7 +37,7 @@ SELECT p.*
 FROM photos p
 WHERE (p.owner_id = @owner_id
        OR (@with_shared::boolean AND p.status = 'ready'
-           AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint)))
+           AND (p.owner_id NOT IN (SELECT id FROM users WHERE disabled) AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint))))
        -- An album is listed by its photos, whoever they belong to.
        OR sqlc.narg(album_id)::bigint IS NOT NULL)
   AND (NOT @own_only::boolean OR p.owner_id = @owner_id)
@@ -97,7 +97,7 @@ SELECT p.*
 FROM photos p
 WHERE (p.owner_id = @owner_id
        OR (@with_shared::boolean AND p.status = 'ready'
-           AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint)))
+           AND (p.owner_id NOT IN (SELECT id FROM users WHERE disabled) AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint))))
        -- An album is listed by its photos, whoever they belong to.
        OR sqlc.narg(album_id)::bigint IS NOT NULL)
   AND (NOT @own_only::boolean OR p.owner_id = @owner_id)
@@ -158,7 +158,7 @@ SELECT to_char(date_trunc('month', p.sort_at AT TIME ZONE @tz::text), 'YYYY-MM')
 FROM photos p
 WHERE (p.owner_id = @owner_id
        OR (@with_shared::boolean AND p.status = 'ready'
-           AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint)))
+           AND (p.owner_id NOT IN (SELECT id FROM users WHERE disabled) AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint))))
        -- An album is listed by its photos, whoever they belong to.
        OR sqlc.narg(album_id)::bigint IS NOT NULL)
   AND (NOT @own_only::boolean OR p.owner_id = @owner_id)
@@ -219,7 +219,7 @@ SELECT p.camera::text AS name, count(*) AS count
 FROM photos p
 WHERE (p.owner_id = @owner_id
        OR (@with_shared::boolean AND p.status = 'ready'
-           AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint)))
+           AND (p.owner_id NOT IN (SELECT id FROM users WHERE disabled) AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint))))
        -- An album is listed by its photos, whoever they belong to.
        OR sqlc.narg(album_id)::bigint IS NOT NULL)
   AND (NOT @own_only::boolean OR p.owner_id = @owner_id)
@@ -268,7 +268,7 @@ SELECT p.lens::text AS name, count(*) AS count
 FROM photos p
 WHERE (p.owner_id = @owner_id
        OR (@with_shared::boolean AND p.status = 'ready'
-           AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint)))
+           AND (p.owner_id NOT IN (SELECT id FROM users WHERE disabled) AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint))))
        -- An album is listed by its photos, whoever they belong to.
        OR sqlc.narg(album_id)::bigint IS NOT NULL)
   AND (NOT @own_only::boolean OR p.owner_id = @owner_id)
@@ -318,7 +318,7 @@ FROM photos p
 CROSS JOIN LATERAL unnest(photo_kinds(p.mime, p.has_motion, p.has_raw)) AS k(name)
 WHERE (p.owner_id = @owner_id
        OR (@with_shared::boolean AND p.status = 'ready'
-           AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint)))
+           AND (p.owner_id NOT IN (SELECT id FROM users WHERE disabled) AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint))))
        -- An album is listed by its photos, whoever they belong to.
        OR sqlc.narg(album_id)::bigint IS NOT NULL)
   AND (NOT @own_only::boolean OR p.owner_id = @owner_id)
@@ -471,6 +471,14 @@ SET deleted_at = NULL, updated_at = now()
 WHERE p.id = @id AND p.purged_at IS NULL
 RETURNING *;
 
+-- Everything a user has in the library, moved to the trash to be deleted for good. Files in
+-- library folders are not the application's to delete and stay.
+-- name: TrashAllPhotos :exec
+UPDATE photos
+SET deleted_at = now(),
+    updated_at = now()
+WHERE owner_id = @owner_id AND deleted_at IS NULL AND purged_at IS NULL AND source_path IS NULL;
+
 -- name: ListTrashedPhotoIDs :many
 SELECT id
 FROM photos
@@ -478,6 +486,8 @@ WHERE owner_id = @owner_id
   AND deleted_at IS NOT NULL
   AND purged_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = photos.id)
+  -- Those of a user's library folders are kept when all of a user's photos are deleted.
+  AND (NOT @stored_only::boolean OR source_path IS NULL)
 ORDER BY id
 LIMIT @max_rows;
 
@@ -887,7 +897,7 @@ FROM photos p
 JOIN (SELECT unnest(@from_times::timestamptz[]) AS from_time, unnest(@to_times::timestamptz[]) AS to_time) w
   ON p.sort_at >= w.from_time AND p.sort_at < w.to_time
 WHERE (p.owner_id = @owner_id
-       OR (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint)))
+       OR (p.owner_id NOT IN (SELECT id FROM users WHERE disabled) AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint))))
   AND p.status = 'ready'
   AND p.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
@@ -921,7 +931,7 @@ SELECT count(*)::bigint AS count,
        (array_agg(p.preview_version ORDER BY p.sort_at DESC, p.id DESC))[1]::integer AS cover_version
 FROM photos p
 WHERE (p.owner_id = @owner_id
-       OR (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint)))
+       OR (p.owner_id NOT IN (SELECT id FROM users WHERE disabled) AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint))))
   AND p.status = 'ready'
   AND p.deleted_at IS NULL
   AND p.latitude IS NOT NULL

@@ -7,8 +7,9 @@ WHERE p.owner_id <> @viewer_id::bigint
   AND p.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
   AND p.status = 'ready'
+  AND (p.owner_id NOT IN (SELECT id FROM users WHERE disabled)
   AND (photo_shared_directly(p, @viewer_id::bigint)
-       OR (@include_albums::boolean AND photo_in_visible_album(p, @viewer_id::bigint)))
+       OR (@include_albums::boolean AND photo_in_visible_album(p, @viewer_id::bigint))))
   AND (sqlc.narg(from_time)::timestamptz IS NULL OR p.sort_at >= sqlc.narg(from_time)::timestamptz)
   AND (sqlc.narg(to_time)::timestamptz IS NULL OR p.sort_at < sqlc.narg(to_time)::timestamptz)
   AND (sqlc.narg(after_sort_at)::timestamptz IS NULL
@@ -25,8 +26,9 @@ WHERE p.owner_id <> @viewer_id::bigint
   AND p.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
   AND p.status = 'ready'
+  AND (p.owner_id NOT IN (SELECT id FROM users WHERE disabled)
   AND (photo_shared_directly(p, @viewer_id::bigint)
-       OR (@include_albums::boolean AND photo_in_visible_album(p, @viewer_id::bigint)))
+       OR (@include_albums::boolean AND photo_in_visible_album(p, @viewer_id::bigint))))
 GROUP BY 1
 ORDER BY 1 DESC;
 

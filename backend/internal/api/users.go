@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"time"
@@ -196,6 +197,62 @@ func (s *server) createUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, toUserJSON(user))
+}
+
+// purgeUserPhotos deletes for good everything a disabled user has in the library. The login is
+// asked for again, as nothing brings the photos back. The account stays, and so do the files of
+// the user's library folders.
+func (s *server) purgeUserPhotos(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Login string `json:"login"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	ctx := r.Context()
+	user, err := s.Queries.GetUser(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "not found")
+		return
+	}
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	// One's own account cannot be disabled, so it is never purged here.
+	if !user.Disabled {
+		writeError(w, http.StatusConflict, "disable the user first")
+		return
+	}
+	if req.Login != user.Login {
+		writeError(w, http.StatusBadRequest, "the login does not match")
+		return
+	}
+	if err := s.Queries.TrashAllPhotos(ctx, id); err != nil {
+		internalError(w, r, err)
+		return
+	}
+	// As emptying the trash: it stops when the page goes away, and goes on when asked again.
+	for {
+		ids, err := s.Queries.ListTrashedPhotoIDs(ctx, store.ListTrashedPhotoIDsParams{OwnerID: id, StoredOnly: true, MaxRows: maxBulkPhotos})
+		if err != nil {
+			internalError(w, r, err)
+			return
+		}
+		if len(ids) == 0 {
+			break
+		}
+		if err := s.purge(r, id, ids); err != nil {
+			internalError(w, r, err)
+			return
+		}
+	}
+	slog.Info("deleted all photos of a user", "user", id, "by", currentUser(r).ID)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {

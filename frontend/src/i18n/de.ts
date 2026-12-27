@@ -685,6 +685,11 @@ const de: typeof en = {
     resetHint: 'Dieser Benutzer wird in allen Browsern abgemeldet. Telefone und WebDAV-Apps bleiben verbunden.',
     resetHintAll: 'Dieser Benutzer wird in allen Browsern abgemeldet, und seine Telefone und WebDAV-Apps werden getrennt.',
     disabledAuthor: '{login} (Konto deaktiviert)',
+    purge: 'Fotos löschen',
+    purging: 'Wird gelöscht…',
+    purgeTitle: 'Alle Fotos von {login} löschen',
+    purgeText: 'Alle Fotos dieses Benutzers, auch die im Papierkorb, und ihre Dateien werden endgültig gelöscht. Das Konto bleibt, ebenso die Dateien in seinen Bibliotheksordnern. Das lässt sich nicht rückgängig machen.',
+    purgeConfirm: 'Zur Bestätigung den Anmeldenamen {login} eingeben',
   },
   logs: {
     title: 'Protokolle',

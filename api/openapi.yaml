@@ -962,6 +962,33 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/UserRef"
+  /users/{id}/purge-photos:
+    post:
+      operationId: purgeUserPhotos
+      summary: Delete for good all photos of a disabled user (administrators only)
+      description: The account stays, and so do the files of the user's library folders. Stops when the client goes away; asking again goes on.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login]
+              properties:
+                login:
+                  description: The user's login, typed again to confirm
+                  type: string
+      responses:
+        "204":
+          description: Deleted
+        "400":
+          description: The login does not match
+        "404":
+          description: No such user
+        "409":
+          description: The user is not disabled
   /users/{id}:
     patch:
       operationId: updateUser

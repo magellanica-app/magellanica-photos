@@ -561,3 +561,43 @@ func TestDateFilter(t *testing.T) {
 	wantIDs(t, anna.photoIDs("/api/v1/photos?to="+stamp(-time.Hour)))
 	wantStatus(t, anna.get("/api/v1/photos?from=yesterday"), http.StatusBadRequest)
 }
+
+func TestDisabledUser(t *testing.T) {
+	e := setup(t)
+	e.addUser("root", auth.RoleAdmin)
+	e.addUser("anna", auth.RoleUser)
+	e.addUser("boris", auth.RoleUser)
+	admin, anna, boris := e.loggedIn("root"), e.loggedIn("anna"), e.loggedIn("boris")
+	id := boris.addPhoto("landscape.jpg")
+	markReady(t, e, id)
+	ctx := context.Background()
+	photo, err := e.queries.GetPhoto(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := e.layout.Original(photo.OwnerID, photo.Sha256, photo.Mime)
+	if _, err := e.pool.Exec(ctx, "UPDATE photos SET visibility = 'all' WHERE id = $1", id); err != nil {
+		t.Fatal(err)
+	}
+	const list = "/api/v1/photos?withShared=true"
+	wantIDs(t, anna.photoIDs(list), id)
+
+	path := "/api/v1/users/" + itoa(photo.OwnerID)
+	confirm := map[string]any{"login": "boris"}
+	wantStatus(t, admin.json(http.MethodPost, path+"/purge-photos", confirm), http.StatusConflict)
+	wantStatus(t, admin.json(http.MethodPatch, path, map[string]any{"disabled": true}), http.StatusOK)
+	wantIDs(t, anna.photoIDs(list))
+
+	wantStatus(t, anna.json(http.MethodPost, path+"/purge-photos", confirm), http.StatusForbidden)
+	wantStatus(t, admin.json(http.MethodPost, path+"/purge-photos", map[string]any{"login": "anna"}), http.StatusBadRequest)
+	if _, err := os.Stat(original); err != nil {
+		t.Fatalf("purged without the confirmation: %v", err)
+	}
+	wantStatus(t, admin.json(http.MethodPost, path+"/purge-photos", confirm), http.StatusNoContent)
+	if _, err := os.Stat(original); !os.IsNotExist(err) {
+		t.Errorf("the original is still there: %v", err)
+	}
+	if purged, err := e.queries.GetPhoto(ctx, id); err != nil || purged.PurgedAt == nil {
+		t.Errorf("not purged: %v", err)
+	}
+}

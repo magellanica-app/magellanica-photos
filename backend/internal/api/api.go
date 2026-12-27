@@ -172,6 +172,7 @@ func NewHandler(deps Deps) http.Handler {
 	mux.HandleFunc("POST /api/v1/users", s.admin(s.createUser))
 	mux.HandleFunc("GET /api/v1/users/directory", s.authenticated(s.listUserDirectory))
 	mux.HandleFunc("PATCH /api/v1/users/{id}", s.admin(s.updateUser))
+	mux.HandleFunc("POST /api/v1/users/{id}/purge-photos", s.admin(s.purgeUserPhotos))
 
 	mux.HandleFunc("GET /api/v1/activity", s.admin(s.getActivity))
 

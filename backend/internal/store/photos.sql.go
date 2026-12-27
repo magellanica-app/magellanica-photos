@@ -96,7 +96,7 @@ SELECT to_char(date_trunc('month', p.sort_at AT TIME ZONE $1::text), 'YYYY-MM'):
 FROM photos p
 WHERE (p.owner_id = $2
        OR ($3::boolean AND p.status = 'ready'
-           AND (photo_shared_directly(p, $2::bigint) OR photo_in_visible_album(p, $2::bigint)))
+           AND (p.owner_id NOT IN (SELECT id FROM users WHERE disabled) AND (photo_shared_directly(p, $2::bigint) OR photo_in_visible_album(p, $2::bigint))))
        -- An album is listed by its photos, whoever they belong to.
        OR $4::bigint IS NOT NULL)
   AND (NOT $5::boolean OR p.owner_id = $2)
@@ -737,7 +737,7 @@ SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at
 FROM photos p
 WHERE (p.owner_id = $1
        OR ($2::boolean AND p.status = 'ready'
-           AND (photo_shared_directly(p, $1::bigint) OR photo_in_visible_album(p, $1::bigint)))
+           AND (p.owner_id NOT IN (SELECT id FROM users WHERE disabled) AND (photo_shared_directly(p, $1::bigint) OR photo_in_visible_album(p, $1::bigint))))
        -- An album is listed by its photos, whoever they belong to.
        OR $3::bigint IS NOT NULL)
   AND (NOT $4::boolean OR p.owner_id = $1)
@@ -906,7 +906,7 @@ SELECT p.camera::text AS name, count(*) AS count
 FROM photos p
 WHERE (p.owner_id = $1
        OR ($2::boolean AND p.status = 'ready'
-           AND (photo_shared_directly(p, $1::bigint) OR photo_in_visible_album(p, $1::bigint)))
+           AND (p.owner_id NOT IN (SELECT id FROM users WHERE disabled) AND (photo_shared_directly(p, $1::bigint) OR photo_in_visible_album(p, $1::bigint))))
        -- An album is listed by its photos, whoever they belong to.
        OR $3::bigint IS NOT NULL)
   AND (NOT $4::boolean OR p.owner_id = $1)
@@ -1261,7 +1261,7 @@ FROM photos p
 CROSS JOIN LATERAL unnest(photo_kinds(p.mime, p.has_motion, p.has_raw)) AS k(name)
 WHERE (p.owner_id = $1
        OR ($2::boolean AND p.status = 'ready'
-           AND (photo_shared_directly(p, $1::bigint) OR photo_in_visible_album(p, $1::bigint)))
+           AND (p.owner_id NOT IN (SELECT id FROM users WHERE disabled) AND (photo_shared_directly(p, $1::bigint) OR photo_in_visible_album(p, $1::bigint))))
        -- An album is listed by its photos, whoever they belong to.
        OR $3::bigint IS NOT NULL)
   AND (NOT $4::boolean OR p.owner_id = $1)
@@ -1365,7 +1365,7 @@ SELECT p.lens::text AS name, count(*) AS count
 FROM photos p
 WHERE (p.owner_id = $1
        OR ($2::boolean AND p.status = 'ready'
-           AND (photo_shared_directly(p, $1::bigint) OR photo_in_visible_album(p, $1::bigint)))
+           AND (p.owner_id NOT IN (SELECT id FROM users WHERE disabled) AND (photo_shared_directly(p, $1::bigint) OR photo_in_visible_album(p, $1::bigint))))
        -- An album is listed by its photos, whoever they belong to.
        OR $3::bigint IS NOT NULL)
   AND (NOT $4::boolean OR p.owner_id = $1)
@@ -1477,7 +1477,7 @@ SELECT count(*)::bigint AS count,
        (array_agg(p.preview_version ORDER BY p.sort_at DESC, p.id DESC))[1]::integer AS cover_version
 FROM photos p
 WHERE (p.owner_id = $1
-       OR (photo_shared_directly(p, $1::bigint) OR photo_in_visible_album(p, $1::bigint)))
+       OR (p.owner_id NOT IN (SELECT id FROM users WHERE disabled) AND (photo_shared_directly(p, $1::bigint) OR photo_in_visible_album(p, $1::bigint))))
   AND p.status = 'ready'
   AND p.deleted_at IS NULL
   AND p.latitude IS NOT NULL
@@ -1565,7 +1565,7 @@ FROM photos p
 JOIN (SELECT unnest($1::timestamptz[]) AS from_time, unnest($2::timestamptz[]) AS to_time) w
   ON p.sort_at >= w.from_time AND p.sort_at < w.to_time
 WHERE (p.owner_id = $3
-       OR (photo_shared_directly(p, $3::bigint) OR photo_in_visible_album(p, $3::bigint)))
+       OR (p.owner_id NOT IN (SELECT id FROM users WHERE disabled) AND (photo_shared_directly(p, $3::bigint) OR photo_in_visible_album(p, $3::bigint))))
   AND p.status = 'ready'
   AND p.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
@@ -1864,7 +1864,7 @@ SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at
 FROM photos p
 WHERE (p.owner_id = $1
        OR ($2::boolean AND p.status = 'ready'
-           AND (photo_shared_directly(p, $1::bigint) OR photo_in_visible_album(p, $1::bigint)))
+           AND (p.owner_id NOT IN (SELECT id FROM users WHERE disabled) AND (photo_shared_directly(p, $1::bigint) OR photo_in_visible_album(p, $1::bigint))))
        -- An album is listed by its photos, whoever they belong to.
        OR $3::bigint IS NOT NULL)
   AND (NOT $4::boolean OR p.owner_id = $1)
@@ -2130,17 +2130,20 @@ WHERE owner_id = $1
   AND deleted_at IS NOT NULL
   AND purged_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = photos.id)
+  -- Those of a user's library folders are kept when all of a user's photos are deleted.
+  AND (NOT $2::boolean OR source_path IS NULL)
 ORDER BY id
-LIMIT $2
+LIMIT $3
 `
 
 type ListTrashedPhotoIDsParams struct {
-	OwnerID int64
-	MaxRows int32
+	OwnerID    int64
+	StoredOnly bool
+	MaxRows    int32
 }
 
 func (q *Queries) ListTrashedPhotoIDs(ctx context.Context, arg ListTrashedPhotoIDsParams) ([]int64, error) {
-	rows, err := q.db.Query(ctx, listTrashedPhotoIDs, arg.OwnerID, arg.MaxRows)
+	rows, err := q.db.Query(ctx, listTrashedPhotoIDs, arg.OwnerID, arg.StoredOnly, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -2919,6 +2922,20 @@ WHERE id = $1 AND clean_video = 'ready'
 // Records that a stored version without metadata was played or downloaded.
 func (q *Queries) TouchCleanVideo(ctx context.Context, id int64) error {
 	_, err := q.db.Exec(ctx, touchCleanVideo, id)
+	return err
+}
+
+const trashAllPhotos = `-- name: TrashAllPhotos :exec
+UPDATE photos
+SET deleted_at = now(),
+    updated_at = now()
+WHERE owner_id = $1 AND deleted_at IS NULL AND purged_at IS NULL AND source_path IS NULL
+`
+
+// Everything a user has in the library, moved to the trash to be deleted for good. Files in
+// library folders are not the application's to delete and stay.
+func (q *Queries) TrashAllPhotos(ctx context.Context, ownerID int64) error {
+	_, err := q.db.Exec(ctx, trashAllPhotos, ownerID)
 	return err
 }
 

@@ -686,6 +686,11 @@ export default {
     resetHint: 'This user will be signed out of all browsers. Phones and WebDAV apps stay connected.',
     resetHintAll: 'This user will be signed out of all browsers, and their phones and WebDAV apps will be disconnected.',
     disabledAuthor: '{login} (account disabled)',
+    purge: 'Delete photos',
+    purging: 'Deleting…',
+    purgeTitle: 'Delete all photos of {login}',
+    purgeText: 'All photos of this user, the trash included, and their files are deleted for good. The account stays, and so do the files of their library folders. This cannot be undone.',
+    purgeConfirm: 'Type the login {login} to confirm',
   },
   logs: {
     title: 'Logs',

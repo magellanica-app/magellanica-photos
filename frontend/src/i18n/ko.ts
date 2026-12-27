@@ -685,6 +685,11 @@ const ko: typeof en = {
     resetHint: '이 사용자는 모든 브라우저에서 로그아웃됩니다. 휴대전화와 WebDAV 앱은 연결된 상태로 유지됩니다.',
     resetHintAll: '이 사용자는 모든 브라우저에서 로그아웃되고 휴대전화와 WebDAV 앱의 연결도 해제됩니다.',
     disabledAuthor: '{login} (비활성화된 계정)',
+    purge: '사진 삭제',
+    purging: '삭제 중…',
+    purgeTitle: '{login}의 모든 사진 삭제',
+    purgeText: '휴지통을 포함해 이 사용자의 모든 사진과 파일이 영구 삭제됩니다. 계정과 라이브러리 폴더의 파일은 남습니다. 되돌릴 수 없습니다.',
+    purgeConfirm: '확인하려면 로그인 이름 {login}을(를) 입력하세요',
   },
   logs: {
     title: '로그',

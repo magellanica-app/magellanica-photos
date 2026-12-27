@@ -647,7 +647,7 @@ func (s *server) purgePhotos(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := s.purge(r, ids); err != nil {
+	if err := s.purge(r, currentUser(r).ID, ids); err != nil {
 		internalError(w, r, err)
 		return
 	}
@@ -666,7 +666,7 @@ func (s *server) emptyTrash(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		if err := s.purge(r, ids); err != nil {
+		if err := s.purge(r, owner, ids); err != nil {
 			internalError(w, r, err)
 			return
 		}
@@ -675,12 +675,12 @@ func (s *server) emptyTrash(w http.ResponseWriter, r *http.Request) {
 
 // purge stops between photos when the client goes away. What it has not reached
 // stays in the trash.
-func (s *server) purge(r *http.Request, ids []int64) error {
+func (s *server) purge(r *http.Request, owner int64, ids []int64) error {
 	for _, id := range ids {
 		if err := r.Context().Err(); err != nil {
 			return err
 		}
-		if err := s.Ingest.Purge(r.Context(), currentUser(r).ID, id); err != nil {
+		if err := s.Ingest.Purge(r.Context(), owner, id); err != nil {
 			return err
 		}
 	}

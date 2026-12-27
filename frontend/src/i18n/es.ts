@@ -685,6 +685,11 @@ const es: typeof en = {
     resetHint: 'Se cerrará la sesión de este usuario en todos los navegadores. Los teléfonos y las aplicaciones WebDAV siguen conectados.',
     resetHintAll: 'Se cerrará la sesión de este usuario en todos los navegadores y se desconectarán sus teléfonos y aplicaciones WebDAV.',
     disabledAuthor: '{login} (cuenta desactivada)',
+    purge: 'Eliminar fotos',
+    purging: 'Eliminando…',
+    purgeTitle: 'Eliminar todas las fotos de {login}',
+    purgeText: 'Todas las fotos de este usuario, incluida la papelera, y sus archivos se eliminan definitivamente. La cuenta se conserva, al igual que los archivos de sus carpetas de biblioteca. No se puede deshacer.',
+    purgeConfirm: 'Escribe el usuario {login} para confirmar',
   },
   logs: {
     title: 'Registros',
