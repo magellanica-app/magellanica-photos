@@ -4,7 +4,10 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+**Before you update:** without `IMAGE_TAG`, the Compose file and the TrueNAS YAML now name a release instead of `latest`. If you run `latest` and want to stay on it, set `IMAGE_TAG=latest` in `.env`, or keep `latest` in your YAML: going back to an older build is not supported.
+
 - The pairing screen says what a paired phone can do, including moving photos to the trash, and the share dialog says that administrators see all photos.
+- A wrong password of a public link or a wrong two-factor code shows an error instead of the sign-in page.
 
 ## 0.8.1 - 2026-12-26
 

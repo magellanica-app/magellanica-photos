@@ -72,15 +72,21 @@ export function notifyUnauthorized() {
 // as it does for one from the server.
 export const UNREACHABLE = 'the server cannot be reached'
 
+const NOT_LOGGED_IN = 'not logged in'
+
 api.use({
   onError({ request }) {
     if (request.signal.aborted) return undefined // Given up on by the caller: it throws.
     return Response.json({ error: UNREACHABLE }, { status: 503 })
   },
-  onResponse({ request, response }) {
-    if (!request.signal.aborted && response.status === 401 && !request.url.endsWith('/login') && !request.url.endsWith('/me')) {
-      onUnauthorized()
-    }
+  async onResponse({ request, response }) {
+    // A wrong password or code is answered 401 too: only this answer means that the session is over.
+    if (request.signal.aborted || response.status !== 401 || request.url.endsWith('/me')) return
+    const body = await response
+      .clone()
+      .json()
+      .catch(() => null)
+    if (body?.error === NOT_LOGGED_IN) onUnauthorized()
   },
 })
 

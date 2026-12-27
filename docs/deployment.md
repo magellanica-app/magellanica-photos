@@ -167,7 +167,7 @@ The application applies database migrations when it starts, and they run forward
      https://raw.githubusercontent.com/magellanica-app/magellanica-photos/vX.Y.Z/deploy/compose.image.yaml
    ```
 
-5. In `.env`, set `IMAGE_TAG` to the new release, such as `IMAGE_TAG=X.Y.Z`. The README's quick start sets it, and while it names the old release, `pull` brings nothing new. Without `IMAGE_TAG` you run `latest`, the newest build of `master`.
+5. In `.env`, set `IMAGE_TAG` to the new release, such as `IMAGE_TAG=X.Y.Z`. The README's quick start sets it, and while it names the old release, `pull` brings nothing new. Without `IMAGE_TAG` you run the release that the Compose file names.
 6. Pull the image and start it:
 
    ```sh
@@ -489,8 +489,10 @@ Logins and passwords are those of the dump. The previews are made in the backgro
 
 On TrueNAS, run the commands in the shell with `sudo docker exec` and the container name in place of `docker compose exec` and the service name (add `-i` where a command reads from a pipe), and take the names from `sudo docker ps -a`. Stop and start the application container with `sudo docker stop` and `sudo docker start`. In step 6 the application is stopped, so print the SQL from its image:
 
+In the command, `<tag>` is the tag of the release you are moving to.
+
 ```sh
-sudo docker run --rm ghcr.io/magellanica-app/magellanica-photos:latest magellanica-photos db-role-sql | sudo docker exec -i <postgres container> psql -U photos -d photos -v ON_ERROR_STOP=1
+sudo docker run --rm ghcr.io/magellanica-app/magellanica-photos:<tag> magellanica-photos db-role-sql | sudo docker exec -i <postgres container> psql -U photos -d photos -v ON_ERROR_STOP=1
 ```
 
 ## Database role
@@ -557,7 +559,7 @@ The application then does the decoding under its own limit, `MEMORY_LIMIT`. Allo
 
 ### Moving an existing installation to the media service
 
-An installation keeps working as it was until its compose file changes. First finish [Database role](#database-role) and [Container rights](#container-rights) if they are not done. Then, with a compose file, add `MEDIA_TOKEN` to `.env`, set `IMAGE_TAG` there, if you have it, to the new release, remove a `MEMORY_LIMIT` set there or lower it, take the new compose file and image, and run `docker compose up -d`. On TrueNAS, update the app first, then edit its YAML to add what [the YAML below](#running-on-truenas) has for `media`: the four variables and three volumes of `app`, its lower memory limit, the `media` service and the `media_socket` volume.
+An installation keeps working as it was until its compose file changes. First finish [Database role](#database-role) and [Container rights](#container-rights) if they are not done. Then, with a compose file, add `MEDIA_TOKEN` to `.env`, set `IMAGE_TAG` there, if you have it, to the new release, remove a `MEMORY_LIMIT` set there or lower it, take the new compose file and image, and run `docker compose up -d`. On TrueNAS, first move the app to the new release, as under [Updates](#updates), then edit its YAML to add what [the YAML below](#running-on-truenas) has for `media`: the four variables and three volumes of `app`, its lower memory limit, the `media` service and the `media_socket` volume.
 
 ## Container rights
 
@@ -614,7 +616,7 @@ docker compose up -d
 docker compose exec app magellanica-photos create-admin admin
 ```
 
-To run a specific release or build, set `IMAGE_TAG=X.Y.Z` or `IMAGE_TAG=sha-<commit>` in `.env`. To move to a newer one, follow [Updating](#updating).
+The Compose file runs the release it came with. To run another release or build, set `IMAGE_TAG=X.Y.Z`, `IMAGE_TAG=sha-<commit>` or `IMAGE_TAG=latest`, every push to `master`, in `.env`. To move to a newer one, follow [Updating](#updating).
 
 ### Video copies
 
@@ -715,7 +717,7 @@ services:
       start_period: 60s
 
   app:
-    image: ghcr.io/magellanica-app/magellanica-photos:latest
+    image: ghcr.io/magellanica-app/magellanica-photos:0.8.1
     restart: unless-stopped
     user: '568:568'
     read_only: true
@@ -762,7 +764,7 @@ services:
           memory: 1G
 
   media:
-    image: ghcr.io/magellanica-app/magellanica-photos:latest
+    image: ghcr.io/magellanica-app/magellanica-photos:0.8.1
     command: [magellanica-photos, media]
     restart: unless-stopped
     user: '568:568'
@@ -983,7 +985,7 @@ sudo docker exec -it <container> magellanica-photos create-admin admin
 
 ### Updates
 
-TrueNAS compares the `latest` image on the NAS with the one in the registry and shows **Update** on the app when they differ. Updating pulls the new image and recreates the containers, and migrations run on start. A pinned tag such as `X.Y.Z` or `sha-<commit>` never shows an update: change it in **Edit**, in both `app` and `media`.
+The YAML below names a release, so TrueNAS shows no update: to move to a new release, change the tag in **Edit**, in both `app` and `media`. With `latest` instead, the newest build of `master`, TrueNAS shows **Update** on the app when the image in the registry differs. Either way the new image recreates the containers, and migrations run on start.
 
 Before updating, note the version on the sign-in page, and dump the database in the TrueNAS shell, with the name of the `backup` container from `sudo docker ps`:
 
@@ -991,7 +993,7 @@ Before updating, note the version on the sign-in page, and dump the database in 
 sudo docker exec <backup container> pg_dump --format=custom --file=/backups/before-update.dump
 ```
 
-Then read [the changelog](../CHANGELOG.md): `latest` is the newest build of `master`, so it includes what is under "Unreleased". After the update, the sign-in page shows the version. To [go back](#going-back):
+Then read [the changelog](../CHANGELOG.md). `latest` also includes what is under "Unreleased". After the update, the sign-in page shows the version. To [go back](#going-back):
 
 1. Stop the application container with `sudo docker stop`.
 2. Follow [Restoring](#restoring) with that dump up to step 6. Leave out step 7 for now: it would start the newer version, which would upgrade the database again.
