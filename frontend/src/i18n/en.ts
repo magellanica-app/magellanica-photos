@@ -863,6 +863,8 @@ export default {
     warm: 'Accelerated processing',
     warmHint: 'Files are processed faster, and each replica of the media service takes about 55 MiB more memory while it waits. The processes kept between files weaken the isolation of the service a little.',
     warmUnavailable: 'There is no media service: the application reads files itself.',
+    mediaDisconnected: 'The media service is not connected',
+    mediaDisconnectedHint: 'Pictures and videos wait. Check that its containers run and have the same MEDIA_TOKEN as the application, and read their log.',
     faces: 'People',
     retryMinScore: 'Least confidence for faces on low-contrast photos',
     retryMinScoreHint:

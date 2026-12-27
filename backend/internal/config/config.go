@@ -13,6 +13,9 @@ import (
 	"time"
 )
 
+// DefaultHTTPAddr is where the server listens without HTTP_ADDR.
+const DefaultHTTPAddr = ":8080"
+
 // Config holds the application settings.
 type Config struct {
 	ActivityLog bool
@@ -101,7 +104,7 @@ func Load() (Config, error) {
 		DemoReviewer:             strings.TrimSpace(os.Getenv("DEMO_REVIEWER")),
 		ResumableUploads:         os.Getenv("RESUMABLE_UPLOADS") != "false",
 		ActivityMaintenanceToken: os.Getenv("ACTIVITY_MAINTENANCE_TOKEN"),
-		HTTPAddr:                 getenv("HTTP_ADDR", ":8080"),
+		HTTPAddr:                 getenv("HTTP_ADDR", DefaultHTTPAddr),
 		HTTPSAddr:                os.Getenv("HTTPS_ADDR"),
 		TLSCertFile:              os.Getenv("TLS_CERT_FILE"),
 		TLSKeyFile:               os.Getenv("TLS_KEY_FILE"),

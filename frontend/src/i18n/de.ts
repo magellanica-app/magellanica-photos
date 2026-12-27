@@ -862,6 +862,8 @@ const de: typeof en = {
     warm: 'Beschleunigte Verarbeitung',
     warmHint: 'Dateien werden schneller verarbeitet, und jede Replik des Mediendienstes belegt beim Warten etwa 55 MiB mehr Speicher. Die zwischen Dateien weiterlaufenden Prozesse schwächen die Isolation des Dienstes etwas.',
     warmUnavailable: 'Es gibt keinen Mediendienst: Die Anwendung liest die Dateien selbst.',
+    mediaDisconnected: 'Der Mediendienst ist nicht verbunden',
+    mediaDisconnectedHint: 'Fotos und Videos warten. Prüfen Sie, ob seine Container laufen und dasselbe MEDIA_TOKEN wie die Anwendung haben, und lesen Sie ihr Protokoll.',
     faces: 'Personen',
     retryMinScore: 'Mindestsicherheit für Gesichter auf kontrastarmen Fotos',
     retryMinScoreHint:

@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -360,20 +361,51 @@ func (s *Service) Purge(ctx context.Context, ownerID, photoID int64) error {
 		purged = append(purged, version)
 	}
 
-	// The record goes only if the file does. A commit that fails after this leaves
-	// the photo in the trash without its original, and purging it again finishes the job.
+	// The records go only if the files do, all of them: each original is first moved aside, and
+	// moved back if another cannot be or the records stay.
+	var aside [][2]string // Where an original was and where it is now.
+	committed := false
+	defer func() {
+		// Runs before the rollback, while the files are still locked.
+		if committed {
+			return
+		}
+		for _, moved := range aside {
+			if err := os.Rename(moved[1], moved[0]); err != nil {
+				slog.Error("put back an original", "file", moved[1], "to", moved[0], "error", err)
+			}
+		}
+	}()
 	for _, p := range purged {
 		if p.SourcePath != nil {
 			// A file in a library folder belongs to its owner; the folder is mounted read-only.
 			continue
 		}
-		err = os.Remove(s.Layout.Original(p.OwnerID, p.Sha256, p.Mime))
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
+		original := s.Layout.Original(p.OwnerID, p.Sha256, p.Mime)
+		// On the originals' disk, and removed by the daily cleanup if this process dies here.
+		moved := filepath.Join(s.Layout.TempDir(), fmt.Sprintf("purge-%d", p.ID))
+		err := os.Rename(original, moved)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
 			return fmt.Errorf("remove original: %w", err)
+		}
+		aside = append(aside, [2]string{original, moved})
+		// The cleanup goes by age, and the file must not look old while it may come back.
+		now := time.Now()
+		if err := os.Chtimes(moved, now, now); err != nil {
+			slog.Warn("touch an original being removed", "file", moved, "error", err)
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit: %w", err)
+	}
+	committed = true
+	for _, moved := range aside {
+		if err := os.Remove(moved[1]); err != nil {
+			slog.Warn("remove original", "file", moved[1], "error", err)
+		}
 	}
 
 	// A stray preview is harmless: photo ids are never reused.

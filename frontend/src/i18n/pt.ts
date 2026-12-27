@@ -863,6 +863,8 @@ const pt: typeof en = {
     warm: 'Processamento acelerado',
     warmHint: 'Os arquivos são processados mais rápido, e cada réplica do serviço de mídia ocupa cerca de 55 MiB a mais de memória enquanto espera. Os processos mantidos entre arquivos enfraquecem um pouco o isolamento do serviço.',
     warmUnavailable: 'Não há serviço de mídia: o próprio aplicativo lê os arquivos.',
+    mediaDisconnected: 'O serviço de mídia não está conectado',
+    mediaDisconnectedHint: 'As fotos e os vídeos aguardam. Verifique se os contêineres dele estão em execução e têm o mesmo MEDIA_TOKEN do aplicativo, e leia o log deles.',
     faces: 'Pessoas',
     retryMinScore: 'Confiança mínima para rostos em fotos de baixo contraste',
     retryMinScoreHint:

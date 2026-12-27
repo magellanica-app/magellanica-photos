@@ -36,6 +36,14 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=256m
+    # Unhealthy when the server does not answer or has no database. The first start after an
+    # update may spend minutes on migrations. An image without the command counts as healthy.
+    healthcheck:
+      test: ['CMD-SHELL', 'magellanica-photos healthcheck; [ $$? != 1 ]']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10m
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
     depends_on:

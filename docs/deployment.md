@@ -131,6 +131,8 @@ Processing continues after a restart. A job that was running during a clean stop
 
 The application writes its log to the container output, which `docker compose logs app` shows. At the default `info` level, it holds errors, requests that failed or took over a second, and WebDAV requests that failed or took over a second. `debug` adds every other request. Set `LOG_FORMAT=json` to feed the log to a collector.
 
+The first lines of a start name the version.
+
 Docker keeps the application's log in five files of up to 10 MB, dropping the oldest.
 
 ### Job queue
@@ -146,6 +148,19 @@ docker compose exec app magellanica-photos render-grid
 ```
 
 The running server makes them in the background, from the viewer previews, after any new photos waiting for processing. Each photo keeps its preview format. Running the command again while jobs are waiting does not queue a photo twice. An open timeline picks up the new previews without reloading.
+
+## Troubleshooting
+
+Start with `docker compose ps` and `docker compose logs --tail=100 app media`. `app` shows `healthy` while the server answers and has its database.
+
+| What you see | Where to look |
+|---|---|
+| The page does not open, `app` is `Restarting` | The last `fatal` line of `logs app` names the cause. `ping database`: PostgreSQL does not run, or the password in `DATABASE_URL` is not the one of the role. `permission denied`: a folder is not owned by the user of the container, see [First start](#first-start). `the database is at version`: an older version on a newer database, see [Going back](#going-back) |
+| `app` is `unhealthy` | The database does not answer: see `logs postgres`. During the first start after an update it may still be migrating |
+| Photos stay **Processing** and the queue shows them waiting | The **Media service** section of the administration page says whether the service is connected; if it is not, read `logs media`: its replicas must run and have the same `MEDIA_TOKEN`. Also check **Disk space**: jobs wait while a disk is under its reserve |
+| Photos are marked failed | The queue on the administration page shows the errors. Fix the cause, such as the permissions of the library, then process them again with the button there or `render-previews` |
+| Uploads are refused | The message names the reason; for a full disk see [Disk space](#disk-space) |
+| No new database dumps | `logs backup`, and the date of the last dump on the administration page |
 
 ## Updating
 
@@ -181,7 +196,7 @@ From the source, make the same dump and read the changelog, then `git pull` and 
 
 ### Going back
 
-An older version does not check how new the database is: it may start and go wrong later. So do not only change the version back: restore the dump made before the update.
+A version after 0.8.3 refuses to start on a database that a newer one has used. 0.8.3 and older do not check: they may start and go wrong later. So do not only change the version back: restore the dump made before the update.
 
 1. Stop the application: `docker compose stop app`.
 2. Set `IMAGE_TAG` to the old version, and put back the old Compose file if you replaced it. The tag of a release `vX.Y.Z-0-g<commit>` is `X.Y.Z`; that of a build of `master`, such as `vX.Y.Z-5-g<commit>`, is `sha-<commit>`.
@@ -729,6 +744,14 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=256m
+    # Unhealthy when the server does not answer or has no database. The first start after an
+    # update may spend minutes on migrations. An image without the command counts as healthy.
+    healthcheck:
+      test: ['CMD-SHELL', 'magellanica-photos healthcheck; [ $$? != 1 ]']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10m
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
     depends_on:
@@ -934,7 +957,7 @@ configs:
       CREATE EXTENSION vector;
 ```
 
-Open `https://<address of the NAS>:10304`. The application makes a self-signed certificate on its first start, one for every address of the NAS, so browsers warn once. To stop the warning, export the certificate from the browser and trust it; do not copy `server.pem` from the `tls` dataset, which also holds the private key. Pair phones from a page opened over this address, so that the QR code carries the certificate's fingerprint. To use a certificate of your own, mount it and set `TLS_CERT_FILE` and `TLS_KEY_FILE` instead of `TLS_DIR`.
+Open `https://<address of the NAS>:10304`. The application makes a self-signed certificate on its first start, so browsers warn once. It names `localhost` only and lasts ten years, so trusting it does not stop the warning at the address of the NAS, and Apple's systems refuse a certificate that lasts so long. To be rid of the warning, use [a certificate of your own](#a-certificate-of-your-own). Do not copy `server.pem` from the `tls` dataset elsewhere: it also holds the private key. Pair phones from a page opened over this address, so that the QR code carries the certificate's fingerprint. To use a certificate of your own, mount it and set `TLS_CERT_FILE` and `TLS_KEY_FILE` instead of `TLS_DIR`.
 
 An app installed from an earlier YAML, with Caddy or with plain HTTP, changes over when you edit its YAML to this one:
 

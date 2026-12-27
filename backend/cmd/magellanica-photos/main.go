@@ -46,6 +46,7 @@ const usage = `usage: magellanica-photos <command>
 commands:
   serve                 apply pending migrations and start the server
   migrate               apply pending migrations and exit
+  healthcheck           exit with 1 unless the server on this machine answers and has its database
   create-admin <login>  create an administrator, reading the password from stdin
   verify-originals      read every stored original and mark the damaged ones, to be
                         replaced by the next copy that is uploaded or imported
@@ -57,6 +58,9 @@ commands:
                         them from dir, so that photos are named after their places
   db-role-sql           print the SQL that gives the application a database role
                         without SUPERUSER, to run with psql as the superuser`
+
+// version is the build, set by the linker.
+var version = "dev"
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -74,6 +78,10 @@ func run(args []string) error {
 		// It needs no settings and no database: its output goes to psql in the database's container.
 		_, err := fmt.Print(db.AppRoleSQL)
 		return err
+	}
+	if command == "healthcheck" && len(args) == 1 {
+		// It asks the running server, so it needs no database and runs no migrations.
+		return healthcheck(os.Getenv("HTTP_ADDR"))
 	}
 	if (command == "media" || command == "media-task") && len(args) == 1 {
 		// The media service has no database and none of the application's settings.
@@ -100,6 +108,9 @@ func run(args []string) error {
 		return err
 	}
 	setupLogging(cfg)
+	if command == "serve" {
+		slog.Info("starting Magellanica Photos", "version", version)
+	}
 	for _, name := range cfg.PlainHTTPLinks() {
 		slog.Warn("the link is plain HTTP: what goes over it, a token included, can be read on the way; keep it inside a network you trust, or use https", "setting", name)
 	}
@@ -148,6 +159,31 @@ func run(args []string) error {
 		fmt.Fprintf(os.Stderr, "Queued %d failed photos again\n", failed)
 	case "load-places":
 		return loadPlaces(ctx, cfg, pool, args[1:])
+	}
+	return nil
+}
+
+// healthcheck asks the server that listens on addr, the value of HTTP_ADDR, whether it is well.
+func healthcheck(addr string) error {
+	if addr == "" {
+		addr = config.DefaultHTTPAddr
+	}
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fmt.Errorf("HTTP_ADDR: %w", err)
+	}
+	if ip := net.ParseIP(host); host == "" || ip != nil && ip.IsUnspecified() {
+		host = "127.0.0.1"
+	}
+	// No proxy from the environment: the server is on this machine.
+	client := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{}}
+	resp, err := client.Get("http://" + net.JoinHostPort(host, port) + "/api/v1/health")
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("the server answers %s", resp.Status)
 	}
 	return nil
 }
@@ -457,7 +493,7 @@ func serveMedia() error {
 		EXIF: []string{"perl", share + "warm-exif.pl", share + "warm.jpg"},
 		JPEG: []string{"magellanica-warm-jpeg"},
 	}
-	slog.Info("media service ready", "socket", socket)
+	slog.Info("media service ready", "socket", socket, "version", version)
 	return replica.Run(ctx)
 }
 

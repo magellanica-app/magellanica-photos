@@ -3675,13 +3675,16 @@ components:
           format: date-time
     MediaSettings:
       type: object
-      required: [warm, available]
+      required: [warm, available, connected]
       properties:
         warm:
           description: Whether each replica of the media service keeps processes loaded, which read files faster and take more memory
           type: boolean
         available:
           description: False where the application reads files itself, without the media service, so the setting has no effect
+          type: boolean
+        connected:
+          description: Whether a replica of the media service is connected, or was a moment ago; false without the service
           type: boolean
     VideoSettings:
       type: object

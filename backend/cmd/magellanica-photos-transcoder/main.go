@@ -19,6 +19,9 @@ import (
 	"github.com/magellanica-app/magellanica-photos/backend/internal/transcoder"
 )
 
+// version is the build, set by the linker.
+var version = "dev"
+
 func main() {
 	if err := run(); err != nil {
 		slog.Error("transcoder stopped", "error", err)
@@ -70,7 +73,7 @@ func run() error {
 	}
 	errc := make(chan error, 1)
 	go func() {
-		slog.Info("listening", "addr", addr)
+		slog.Info("listening", "addr", addr, "version", version)
 		errc <- srv.ListenAndServe()
 	}()
 	select {

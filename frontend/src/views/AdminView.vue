@@ -387,6 +387,15 @@ onBeforeUnmount(() => finish?.(false))
         </AppFormGroup>
       </section>
       <section v-else-if="draft.media" class="settings-card">
+        <v-alert
+          v-if="draft.media.available && !draft.media.connected"
+          type="warning"
+          density="compact"
+          class="mb-6"
+          data-testid="media-disconnected"
+          :title="t('admin.mediaDisconnected')"
+          :text="t('admin.mediaDisconnectedHint')"
+        />
         <v-switch
           v-model="draft.media.warm"
           data-testid="warm-media"

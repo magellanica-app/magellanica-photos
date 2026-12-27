@@ -164,7 +164,9 @@ CMD ["sh", "generate.sh"]
 
 FROM backend AS build
 COPY --from=frontend /src/frontend/dist/ internal/web/dist/
-RUN mkdir /out && go build -trimpath -ldflags='-s -w' -o /out/ ./cmd/magellanica-photos ./cmd/imgbench
+# Written to the log at start.
+ARG VERSION=dev
+RUN mkdir /out && go build -trimpath -ldflags="-s -w -X main.version=$VERSION" -o /out/ ./cmd/magellanica-photos ./cmd/imgbench
 COPY deploy/warm-jpeg.c /tmp/warm-jpeg.c
 RUN cc -O2 -Wall -Wextra -Werror /tmp/warm-jpeg.c -o /out/magellanica-warm-jpeg $(pkg-config --cflags --libs vips)
 
@@ -174,7 +176,8 @@ WORKDIR /src/backend
 COPY backend/go.mod backend/go.sum ./
 RUN go mod download
 COPY backend/ ./
-RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/magellanica-photos-transcoder ./cmd/magellanica-photos-transcoder
+ARG VERSION=dev
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=$VERSION" -o /out/magellanica-photos-transcoder ./cmd/magellanica-photos-transcoder
 
 # ca-certificates: sign-in through a provider fetches its address over HTTPS, which fails with
 # "certificate signed by unknown authority" without the CA bundle.

@@ -8,7 +8,12 @@ import (
 	"github.com/magellanica-app/magellanica-photos/backend/internal/auth"
 )
 
-type warmSwitch struct{ told []bool }
+type warmSwitch struct {
+	told []bool
+	gone bool
+}
+
+func (w *warmSwitch) Connected() bool { return !w.gone }
 
 func (w *warmSwitch) SetWarm(on bool) { w.told = append(w.told, on) }
 
@@ -25,6 +30,14 @@ func TestMediaSettings(t *testing.T) {
 
 	if got := decode[mediaSettingsJSON](t, admin.get(path)); got.Warm || !got.Available {
 		t.Errorf("defaults = %+v, want off and available", got)
+	}
+	told.gone = true
+	if got := decode[mediaSettingsJSON](t, admin.get(path)); got.Connected {
+		t.Errorf("without a replica = %+v", got)
+	}
+	told.gone = false
+	if got := decode[mediaSettingsJSON](t, admin.get(path)); !got.Connected {
+		t.Errorf("with a replica = %+v", got)
 	}
 	wantStatus(t, admin.json(http.MethodPut, path, map[string]any{}), http.StatusBadRequest)
 	if got := decode[mediaSettingsJSON](t, admin.json(http.MethodPut, path, map[string]any{"warm": true})); !got.Warm {

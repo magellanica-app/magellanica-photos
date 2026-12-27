@@ -149,6 +149,11 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # git describe needs the history and the tags.
+          fetch-depth: 0
+      - id: version
+        run: echo "version=$(git describe --tags --match 'v*' --long --abbrev=7 --always)" >> "$GITHUB_OUTPUT"
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
@@ -174,6 +179,7 @@ jobs:
           context: .
           file: deploy/Dockerfile
           target: transcoder-${{ matrix.vendor }}
+          build-args: VERSION=${{ steps.version.outputs.version }}
           no-cache-filters: transcoder,transcoder-${{ matrix.vendor }}
           platforms: linux/amd64
           tags: ${{ steps.meta.outputs.tags }}

@@ -4,6 +4,12 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- The application's container has a healthcheck, shown by `docker compose ps`. It needs the new Compose file or TrueNAS YAML.
+- The administration page warns when the media service is not connected, and the service logs a warning when it cannot reach the application.
+- The application, the media service and the transcoder write their version to the log at start.
+- The application refuses to start on a database that a newer version has used. This protects from going back to this release or a later one; 0.8.3 and older do not check.
+- A permanent deletion that cannot remove one of an item's files, such as of a RAW and JPEG pair, keeps them all.
+- The deployment guide has a "Troubleshooting" section.
 - The transcoder for AMD graphics makes copies of HDR videos, tone mapped to SDR on the CPU. Take the new `latest-amd` image. Copies that failed before stay failed until you reset them, as in "Video copies" in the deployment guide.
 
 ## 0.8.3 - 2026-12-27

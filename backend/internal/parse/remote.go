@@ -78,6 +78,19 @@ type Remote struct {
 	most int
 	// warm is what a replica is told when it connects.
 	warm bool
+	// seen is when a replica was last here, or when this began to listen.
+	seen time.Time
+}
+
+// replicaGap is how long there may be no replica before the service counts as not connected: a
+// replica is away for a moment after each task and when the warm processes are switched.
+const replicaGap = 15 * time.Second
+
+// Connected tells whether a replica of the media service is there, or was a moment ago.
+func (r *Remote) Connected() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.idle)+r.busy > 0 || time.Since(r.seen) < replicaGap
 }
 
 var _ Parser = (*Remote)(nil)
@@ -128,7 +141,7 @@ func Listen(options RemoteOptions) (*Remote, error) {
 		listener.Close()
 		return nil, err
 	}
-	r := &Remote{options: options, listener: listener, warm: options.Warm}
+	r := &Remote{options: options, listener: listener, warm: options.Warm, seen: time.Now()}
 	go r.accept()
 	return r, nil
 }
@@ -157,6 +170,7 @@ func (r *Remote) SetWarm(on bool) {
 		idle.conn.Close()
 	}
 	r.idle = nil
+	r.seen = time.Now()
 }
 
 func (r *Remote) warming() bool {
@@ -250,7 +264,10 @@ func (r *Remote) add(ready *replica) {
 	go func() {
 		m, err := receive(ready.conn, false)
 		r.mu.Lock()
-		r.idle = slices.DeleteFunc(r.idle, func(other *replica) bool { return other == ready })
+		if i := slices.Index(r.idle, ready); i >= 0 {
+			r.idle = slices.Delete(r.idle, i, i+1)
+			r.seen = time.Now()
+		}
 		r.mu.Unlock()
 		if err != nil {
 			ready.conn.Close()
@@ -296,6 +313,7 @@ func (r *Remote) acquire(ctx context.Context, interactive bool) (*replica, func(
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		r.busy--
+		r.seen = time.Now()
 		if !interactive {
 			r.busyBackground--
 		}

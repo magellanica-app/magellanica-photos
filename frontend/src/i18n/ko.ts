@@ -862,6 +862,8 @@ const ko: typeof en = {
     warm: '가속 처리',
     warmHint: '파일이 더 빨리 처리되지만, 미디어 서비스의 각 복제본은 대기 중에 메모리를 약 55 MiB 더 사용합니다. 파일 사이에 유지되는 프로세스는 서비스의 격리를 약간 약화합니다.',
     warmUnavailable: '미디어 서비스가 없습니다. 애플리케이션이 파일을 직접 읽습니다.',
+    mediaDisconnected: '미디어 서비스가 연결되지 않았습니다',
+    mediaDisconnectedHint: '사진과 동영상이 대기 중입니다. 컨테이너가 실행 중이고 애플리케이션과 같은 MEDIA_TOKEN을 사용하는지 확인한 뒤 로그를 살펴보세요.',
     faces: '인물',
     retryMinScore: '대비가 낮은 사진 속 얼굴의 최소 신뢰도',
     retryMinScoreHint:

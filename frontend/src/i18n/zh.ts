@@ -862,6 +862,8 @@ const zh: typeof en = {
     warm: '加速处理',
     warmHint: '文件处理更快，但媒体服务的每个副本在等待时会多占用约 55 MiB 内存。在文件之间保留的进程会略微削弱服务的隔离性。',
     warmUnavailable: '没有媒体服务：应用自行读取文件。',
+    mediaDisconnected: '媒体服务未连接',
+    mediaDisconnectedHint: '照片和视频正在等待处理。请确认其容器正在运行、MEDIA_TOKEN 与应用一致，并查看其日志。',
     faces: '人物',
     retryMinScore: '低对比度照片中人脸的最低置信度',
     retryMinScoreHint:

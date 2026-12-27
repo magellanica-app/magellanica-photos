@@ -187,6 +187,66 @@ func TestPurge(t *testing.T) {
 	}
 }
 
+// An original that cannot be removed keeps the others, such as the JPEG of a RAW pair.
+func TestPurgeKeepsAllOriginalsWhenOneStays(t *testing.T) {
+	e := setup(t)
+	e.addUser("anna", auth.RoleUser)
+	anna := e.loggedIn("anna")
+	first, second := anna.addPhoto("landscape.jpg"), anna.addPhoto("landscape.png")
+	markReady(t, e, first)
+	markReady(t, e, second)
+	wantStatus(t, anna.json(http.MethodPost, "/api/v1/photos/trash", ids(first, second)), http.StatusNoContent)
+	if _, err := e.pool.Exec(context.Background(),
+		"INSERT INTO photo_links (hidden_id, shown_id, kind) VALUES ($1, $2, 'raw')", second, first); err != nil {
+		t.Fatal(err)
+	}
+	path := func(id int64) string {
+		photo, err := e.queries.GetPhoto(context.Background(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e.layout.Original(photo.OwnerID, photo.Sha256, photo.Mime)
+	}
+	shown, hidden := path(first), path(second)
+
+	// A file where the folder of the second original was: tests run as root, which no mode stops.
+	folder := filepath.Dir(hidden)
+	if folder == filepath.Dir(shown) {
+		t.Fatal("the two originals share a folder")
+	}
+	if err := os.Rename(folder, folder+".away"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(folder, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	wantStatus(t, anna.json(http.MethodPost, "/api/v1/photos/purge", ids(first)), http.StatusInternalServerError)
+	if _, err := os.Stat(shown); err != nil {
+		t.Errorf("the first original is gone: %v", err)
+	}
+	for _, id := range []int64{first, second} {
+		if photo, err := e.queries.GetPhoto(context.Background(), id); err != nil || photo.PurgedAt != nil {
+			t.Errorf("photo %d was purged: %v", id, err)
+		}
+	}
+
+	if err := os.Remove(folder); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(folder+".away", folder); err != nil {
+		t.Fatal(err)
+	}
+	wantStatus(t, anna.json(http.MethodPost, "/api/v1/photos/purge", ids(first)), http.StatusNoContent)
+	for _, file := range []string{shown, hidden} {
+		if _, err := os.Stat(file); !os.IsNotExist(err) {
+			t.Errorf("%s is still there: %v", file, err)
+		}
+	}
+	if left, _ := filepath.Glob(filepath.Join(e.layout.TempDir(), "purge-*")); len(left) != 0 {
+		t.Errorf("left aside: %v", left)
+	}
+}
+
 func TestEmptyTrash(t *testing.T) {
 	e := setup(t)
 	e.addUser("anna", auth.RoleUser)

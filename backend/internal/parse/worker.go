@@ -73,6 +73,10 @@ func (r *Replica) Run(ctx context.Context) error {
 		case <-time.After(time.Second):
 		}
 	}
+	// The replica tries every second, and at a start the application takes a moment to listen:
+	// a failure is logged once, after it has lasted.
+	var failingSince time.Time
+	warned := false
 	for ctx.Err() == nil {
 		if warming {
 			r.warm.ensure(ctx, r.Scratch)
@@ -92,9 +96,21 @@ func (r *Replica) Run(ctx context.Context) error {
 		}
 		conn, warm, err := r.connect(ctx)
 		if err != nil {
-			slog.Debug("connect to the application", "error", err)
+			if failingSince.IsZero() {
+				failingSince = time.Now()
+			}
+			if !warned && ctx.Err() == nil && time.Since(failingSince) >= 10*time.Second {
+				warned = true
+				slog.Warn("cannot connect to the application, trying again: check that it runs and that "+
+					"MEDIA_TOKEN is the same for both", "error", err)
+			}
 			pause()
 			continue
+		}
+		failingSince = time.Time{}
+		if warned {
+			warned = false
+			slog.Info("connected to the application")
 		}
 		if warm != warming {
 			warming = warm

@@ -6,17 +6,24 @@ import (
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 )
 
-// WarmSwitch turns the warm processes of the media service on and off while it runs.
-type WarmSwitch interface{ SetWarm(on bool) }
+// WarmSwitch is the media service as the administrator sees it: its warm processes, which are
+// switched on and off while it runs, and whether it is there.
+type WarmSwitch interface {
+	SetWarm(on bool)
+	Connected() bool
+}
 
 type mediaSettingsJSON struct {
 	Warm bool `json:"warm"`
 	// Available is false where the application reads files itself, without the media service.
 	Available bool `json:"available"`
+	// Connected is false when the media service is set up and no replica of it has been here for
+	// a while: pictures and videos wait.
+	Connected bool `json:"connected"`
 }
 
 func (s *server) mediaSettingsJSON(settings store.MediaSetting) mediaSettingsJSON {
-	return mediaSettingsJSON{Warm: settings.Warm, Available: s.Warm != nil}
+	return mediaSettingsJSON{Warm: settings.Warm, Available: s.Warm != nil, Connected: s.Warm != nil && s.Warm.Connected()}
 }
 
 func (s *server) getMediaSettings(w http.ResponseWriter, r *http.Request) {

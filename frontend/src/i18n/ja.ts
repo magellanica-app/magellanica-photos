@@ -862,6 +862,8 @@ const ja: typeof en = {
     warm: '高速処理',
     warmHint: 'ファイルの処理が速くなりますが、メディアサービスの各レプリカは待機中のメモリが約 55 MiB 増えます。ファイル間で残るプロセスは、サービスの分離をやや弱めます。',
     warmUnavailable: 'メディアサービスがありません。アプリケーションが自分でファイルを読み込みます。',
+    mediaDisconnected: 'メディアサービスが接続されていません',
+    mediaDisconnectedHint: '写真と動画は処理待ちです。コンテナーが起動していて、アプリケーションと同じ MEDIA_TOKEN を持っていることを確認し、ログを見てください。',
     faces: '人物',
     retryMinScore: '低コントラストの写真の顔に必要な最小信頼度',
     retryMinScoreHint:

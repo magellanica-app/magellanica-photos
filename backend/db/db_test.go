@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -152,5 +153,24 @@ func TestMigrateConcurrent(t *testing.T) {
 	}
 	if err := <-results; err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A build older than the database must not run against it.
+func TestMigrateRefusesNewerDatabase(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL is not set")
+	}
+	ctx := context.Background()
+	pool := freshDatabase(t, ctx, url)
+	if err := Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, "INSERT INTO goose_db_version (version_id, is_applied) VALUES (99999, true)"); err != nil {
+		t.Fatal(err)
+	}
+	if err := Migrate(ctx, pool); err == nil || !strings.Contains(err.Error(), "99999") {
+		t.Errorf("Migrate = %v, want a refusal", err)
 	}
 }

@@ -863,6 +863,8 @@ const it: typeof en = {
     warm: 'Elaborazione accelerata',
     warmHint: 'I file vengono elaborati più velocemente e ogni replica del servizio multimediale occupa circa 55 MiB di memoria in più mentre attende. I processi mantenuti tra un file e l’altro indeboliscono un po’ l’isolamento del servizio.',
     warmUnavailable: 'Non c’è un servizio multimediale: l’applicazione legge i file da sé.',
+    mediaDisconnected: 'Il servizio multimediale non è connesso',
+    mediaDisconnectedHint: 'Foto e video sono in attesa. Controlla che i suoi container siano in esecuzione e abbiano lo stesso MEDIA_TOKEN dell’applicazione, e leggi il loro log.',
     faces: 'Persone',
     retryMinScore: 'Affidabilità minima per i volti su foto a basso contrasto',
     retryMinScoreHint:

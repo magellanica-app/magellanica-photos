@@ -56,6 +56,11 @@ services:
       - media-socket:/run/media
     ports:
       - "127.0.0.1:18080:8080"
+    # As in the compose files, but often, so that `up --wait` proves the command.
+    healthcheck:
+      test: ['CMD', 'magellanica-photos', 'healthcheck']
+      interval: 2s
+      retries: 30
 
   media:
     image: magellanica-photos:e2e

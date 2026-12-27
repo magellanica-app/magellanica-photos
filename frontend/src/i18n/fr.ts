@@ -863,6 +863,8 @@ const fr: typeof en = {
     warm: 'Traitement accéléré',
     warmHint: 'Les fichiers sont traités plus vite, et chaque réplique du service multimédia occupe environ 55 Mio de mémoire en plus pendant qu’elle attend. Les processus conservés d’un fichier à l’autre affaiblissent un peu l’isolation du service.',
     warmUnavailable: 'Il n’y a pas de service multimédia : l’application lit elle-même les fichiers.',
+    mediaDisconnected: 'Le service média n’est pas connecté',
+    mediaDisconnectedHint: 'Les photos et les vidéos attendent. Vérifiez que ses conteneurs tournent et ont le même MEDIA_TOKEN que l’application, et consultez leur journal.',
     faces: 'Personnes',
     retryMinScore: 'Confiance minimale pour les visages sur les photos peu contrastées',
     retryMinScoreHint:

@@ -62,6 +62,17 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	if err != nil {
 		return fmt.Errorf("create migration provider: %w", err)
 	}
+	// An older build would run against tables it does not know and go wrong later.
+	applied, err := provider.GetDBVersion(ctx)
+	if err != nil {
+		return fmt.Errorf("read the version of the database: %w", err)
+	}
+	sources := provider.ListSources()
+	if known := sources[len(sources)-1].Version; applied > known {
+		return fmt.Errorf("the database is at version %d and this build knows %d: a newer version of the "+
+			"application has used it. Run that version again, or restore the dump made before the update "+
+			"(see \"Going back\" in docs/deployment.md)", applied, known)
+	}
 	if _, err := provider.Up(ctx); err != nil {
 		return fmt.Errorf("apply migrations: %w", err)
 	}

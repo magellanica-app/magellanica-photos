@@ -2322,6 +2322,8 @@ export interface components {
             warm: boolean;
             /** @description False where the application reads files itself, without the media service, so the setting has no effect */
             available: boolean;
+            /** @description Whether a replica of the media service is connected, or was a moment ago; false without the service */
+            connected: boolean;
         };
         VideoSettings: {
             /**
