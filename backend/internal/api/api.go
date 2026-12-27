@@ -159,6 +159,8 @@ func NewHandler(deps Deps) http.Handler {
 	mux.HandleFunc("GET /api/v1/me/app-passwords", s.authenticated(s.listAppPasswords))
 	mux.HandleFunc("POST /api/v1/me/app-passwords", s.authenticated(s.createAppPassword))
 	mux.HandleFunc("DELETE /api/v1/me/app-passwords/{id}", s.authenticated(s.deleteAppPassword))
+	mux.HandleFunc("GET /api/v1/me/sessions", s.authenticated(s.listSessions))
+	mux.HandleFunc("DELETE /api/v1/me/sessions/{id}", s.authenticated(s.deleteSession))
 	mux.HandleFunc("GET /api/v1/me/devices", s.authenticated(s.listDevices))
 	mux.HandleFunc("POST /api/v1/me/devices/pairing", s.authenticated(s.startPairing))
 	mux.HandleFunc("DELETE /api/v1/me/devices/{id}", s.authenticated(s.deleteDevice))

@@ -27,7 +27,7 @@ export const profileSections = computed(() => [
   },
   {
     id: 'profile-password', group: t('nav.account'), icon: 'fa-user-shield', title: t('settings.security'),
-    terms: [t('profile.password'), t('twoFactor.title'), t('profile.providers'), '2FA', 'OIDC'],
+    terms: [t('profile.password'), t('twoFactor.title'), t('profile.providers'), t('profile.sessions'), '2FA', 'OIDC'],
   },
   {
     id: 'profile-phones', group: t('settings.connections'), icon: 'fa-mobile-screen', title: t('profile.phones'),

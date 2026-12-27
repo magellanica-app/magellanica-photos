@@ -13,7 +13,7 @@ import {
   type SignInOptions,
   type TwoFactorStatus,
   type ViewerField,
-  type WebDAVAlbum,
+  type Session, type WebDAVAlbum,
 } from '../api/client'
 import AppFormGroup from '../components/AppFormGroup.vue'
 import AppPasswordDialog from '../components/AppPasswordDialog.vue'
@@ -123,6 +123,23 @@ async function revoke() {
   }
   appPasswords.value = appPasswords.value.filter((p) => p.id !== password.id)
   notices.notify(t('profile.revoked', { name: password.name }))
+}
+
+const sessions = ref<Session[]>([])
+
+async function loadSessions(signal?: AbortSignal) {
+  const { data } = await api.GET('/me/sessions', { signal })
+  if (signal?.aborted || !data) return
+  sessions.value = data
+}
+
+async function endSession(session: Session) {
+  const { error: failure } = await api.DELETE('/me/sessions/{id}', { params: { path: { id: session.id } } })
+  if (failure) {
+    error.value = apiError(failure)
+    return
+  }
+  sessions.value = sessions.value.filter((other) => other.id !== session.id)
 }
 
 const devices = ref<Device[]>([])
@@ -305,7 +322,7 @@ watch(() => section.value.id, async (id, _, onCleanup) => {
   error.value = ''
   try {
     if (id === 'profile-language' && !samples.value.length && !route.query.setPassword && !route.query.linked && !route.query.error) await loadSamples()
-    if (id === 'profile-password') await Promise.all([loadTwoFactor(signal), loadIdentities(signal)])
+    if (id === 'profile-password') await Promise.all([loadTwoFactor(signal), loadIdentities(signal), loadSessions(signal)])
     if (id === 'profile-phones') await loadDevices(signal)
     if (id === 'profile-webdav') await Promise.all([loadAppPasswords(signal), loadFolderAlbums(signal)])
   } catch {
@@ -502,6 +519,33 @@ onMounted(showLinkOutcome)
           :action="t('profile.unlinkAction')"
           @confirm="unlinkIdentity"
         />
+      </section>
+      <section class="settings-card">
+        <h2 id="profile-sessions" class="mb-2">{{ t('profile.sessions') }}</h2>
+        <div class="text-medium-emphasis mb-4">{{ t('profile.sessionsHint') }}</div>
+        <v-table v-stack-table>
+          <thead>
+            <tr>
+              <th>{{ t('profile.browser') }}</th>
+              <th>{{ t('profile.created') }}</th>
+              <th>{{ t('profile.lastUsed') }}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="session in sessions" :key="session.id">
+              <td>
+                {{ session.client || '—' }}
+                <div v-if="session.current" class="text-caption text-medium-emphasis">{{ t('profile.thisBrowser') }}</div>
+              </td>
+              <td>{{ formatDate(session.createdAt) }}</td>
+              <td>{{ formatDate(session.lastUsedAt) }}</td>
+              <td class="text-right">
+                <v-btn v-if="!session.current" variant="text" size="small" :text="t('profile.signOut')" @click="endSession(session)" />
+              </td>
+            </tr>
+          </tbody>
+        </v-table>
       </section>
     </template>
 

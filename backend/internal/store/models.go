@@ -339,6 +339,9 @@ type Session struct {
 	CreatedAt  time.Time
 	ExpiresAt  time.Time
 	ActivityID *string
+	ID         int64
+	Client     string
+	LastUsedAt time.Time
 }
 
 type SignInSetting struct {

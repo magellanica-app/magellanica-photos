@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strconv"
@@ -64,6 +65,12 @@ func (s *server) authenticated(next http.HandlerFunc) http.HandlerFunc {
 			internalError(w, r, err)
 			return
 		}
+		if time.Since(session.LastUsedAt) > sessionTouch {
+			// Only the list of sessions reads it, so a failure does not refuse the request.
+			if err := s.Queries.TouchSession(r.Context(), auth.HashSessionToken(cookie.Value)); err != nil {
+				slog.Warn("note the use of a session", "error", err)
+			}
+		}
 		ctx := context.WithValue(r.Context(), userKey{}, session.User)
 		if session.ActivityID != nil {
 			ctx = context.WithValue(ctx, activitySessionKey{}, session.ActivityID)
@@ -108,6 +115,7 @@ func (s *server) startSession(w http.ResponseWriter, r *http.Request, userID int
 	}
 	err = s.Queries.CreateSession(r.Context(), store.CreateSessionParams{
 		TokenHash: tokenHash, UserID: userID, ExpiresAt: expires, ActivityID: event.SessionID,
+		Client: sessionClient(r.UserAgent()),
 	})
 	if err != nil {
 		event.SessionID = nil

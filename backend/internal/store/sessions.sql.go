@@ -11,7 +11,8 @@ import (
 )
 
 const createSession = `-- name: CreateSession :exec
-INSERT INTO sessions (token_hash, user_id, expires_at, activity_id) VALUES ($1, $2, $3, $4)
+INSERT INTO sessions (token_hash, user_id, expires_at, activity_id, client)
+VALUES ($1, $2, $3, $4, $5)
 `
 
 type CreateSessionParams struct {
@@ -19,6 +20,7 @@ type CreateSessionParams struct {
 	UserID     int64
 	ExpiresAt  time.Time
 	ActivityID *string
+	Client     string
 }
 
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) error {
@@ -27,6 +29,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 		arg.UserID,
 		arg.ExpiresAt,
 		arg.ActivityID,
+		arg.Client,
 	)
 	return err
 }
@@ -47,6 +50,23 @@ DELETE FROM sessions WHERE token_hash = $1
 func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) error {
 	_, err := q.db.Exec(ctx, deleteSession, tokenHash)
 	return err
+}
+
+const deleteUserSession = `-- name: DeleteUserSession :execrows
+DELETE FROM sessions WHERE id = $1 AND user_id = $2
+`
+
+type DeleteUserSessionParams struct {
+	ID     int64
+	UserID int64
+}
+
+func (q *Queries) DeleteUserSession(ctx context.Context, arg DeleteUserSessionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUserSession, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteUserSessions = `-- name: DeleteUserSessions :exec
@@ -73,7 +93,7 @@ func (q *Queries) DeleteUserSessionsExcept(ctx context.Context, arg DeleteUserSe
 }
 
 const getSessionUser = `-- name: GetSessionUser :one
-SELECT u.id, u.login, u.password_hash, u.role, u.disabled, u.created_at, u.shared_includes_albums, u.viewer_shows_originals, u.viewer_hidden_fields, u.navigation_hidden_on_phones, u.grid_squares, u.timeline_includes_shared, u.language, u.grid_size, u.email, u.totp_secret, u.totp_enabled, u.totp_last_step, u.albums_include_shared, u.faces_in_albums_only, s.activity_id
+SELECT u.id, u.login, u.password_hash, u.role, u.disabled, u.created_at, u.shared_includes_albums, u.viewer_shows_originals, u.viewer_hidden_fields, u.navigation_hidden_on_phones, u.grid_squares, u.timeline_includes_shared, u.language, u.grid_size, u.email, u.totp_secret, u.totp_enabled, u.totp_last_step, u.albums_include_shared, u.faces_in_albums_only, s.activity_id, s.last_used_at
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = $1 AND s.expires_at > now() AND NOT u.disabled
@@ -82,6 +102,7 @@ WHERE s.token_hash = $1 AND s.expires_at > now() AND NOT u.disabled
 type GetSessionUserRow struct {
 	User       User
 	ActivityID *string
+	LastUsedAt time.Time
 }
 
 func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSessionUserRow, error) {
@@ -109,6 +130,63 @@ func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSess
 		&i.User.AlbumsIncludeShared,
 		&i.User.FacesInAlbumsOnly,
 		&i.ActivityID,
+		&i.LastUsedAt,
 	)
 	return i, err
+}
+
+const listUserSessions = `-- name: ListUserSessions :many
+SELECT id, client, created_at, last_used_at, (token_hash = $1)::boolean AS current
+FROM sessions
+WHERE user_id = $2 AND expires_at > now()
+ORDER BY last_used_at DESC, id DESC
+`
+
+type ListUserSessionsParams struct {
+	TokenHash []byte
+	UserID    int64
+}
+
+type ListUserSessionsRow struct {
+	ID         int64
+	Client     string
+	CreatedAt  time.Time
+	LastUsedAt time.Time
+	Current    bool
+}
+
+func (q *Queries) ListUserSessions(ctx context.Context, arg ListUserSessionsParams) ([]ListUserSessionsRow, error) {
+	rows, err := q.db.Query(ctx, listUserSessions, arg.TokenHash, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUserSessionsRow
+	for rows.Next() {
+		var i ListUserSessionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Client,
+			&i.CreatedAt,
+			&i.LastUsedAt,
+			&i.Current,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const touchSession = `-- name: TouchSession :exec
+UPDATE sessions SET last_used_at = now() WHERE token_hash = $1
+`
+
+// Written at most once in a while, not on every request.
+func (q *Queries) TouchSession(ctx context.Context, tokenHash []byte) error {
+	_, err := q.db.Exec(ctx, touchSession, tokenHash)
+	return err
 }

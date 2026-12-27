@@ -570,6 +570,30 @@ paths:
           description: The token no longer works
         "401":
           $ref: "#/components/responses/Error"
+  /me/sessions:
+    get:
+      operationId: listSessions
+      summary: The browsers signed in to the account
+      responses:
+        "200":
+          description: The sessions, the last used first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Session"
+  /me/sessions/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    delete:
+      operationId: deleteSession
+      summary: Sign a browser out
+      responses:
+        "204":
+          description: The session no longer works
+        "404":
+          $ref: "#/components/responses/Error"
   /me/devices/{id}:
     parameters:
       - $ref: "#/components/parameters/Id"
@@ -3700,6 +3724,26 @@ components:
         backupSkippedAt:
           type: [string, "null"]
           format: date-time
+    Session:
+      type: object
+      required: [id, client, createdAt, lastUsedAt, current]
+      properties:
+        id:
+          type: integer
+          format: int64
+        client:
+          description: The browser and the system, empty for a session made before they were noted
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          description: Noted at most once an hour
+          type: string
+          format: date-time
+        current:
+          description: Whether this is the session that asks
+          type: boolean
     MediaSettings:
       type: object
       required: [warm, available, connected]
