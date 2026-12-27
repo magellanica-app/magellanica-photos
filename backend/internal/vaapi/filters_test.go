@@ -27,44 +27,47 @@ func TestFiltersKnownToFFmpeg(t *testing.T) {
 		}
 	}
 
-	hw := Hardware{Device: "/dev/dri/renderD128", Vendor: VendorIntel}
-	for _, hdr := range []bool{false, true} {
-		args, err := TranscodeArgs("in.mov", "out.mp4", Source{HDR: hdr, Width: 3840, Height: 2160}, hw)
-		if err != nil {
-			t.Fatal(err)
-		}
-		graph := args[slices.Index(args, "-vf")+1]
-		for f := range strings.SplitSeq(graph, ",") {
-			name, opts, _ := strings.Cut(f, "=")
-			known, ok := filterOptions(t, bin, name)
-			if !ok {
-				if bin == "ffmpeg-intel" {
-					t.Errorf("%s has no filter %s", bin, name)
-				} else {
-					t.Logf("%s has no filter %s, skipped", bin, name)
-				}
-				continue
+	// The AMD graph uses no filter that the Intel build lacks.
+	for _, v := range vendors {
+		hw := Hardware{Device: "/dev/dri/renderD128", Vendor: v.name}
+		for _, hdr := range []bool{false, true} {
+			args, err := TranscodeArgs("in.mov", "out.mp4", Source{HDR: hdr, Width: 3840, Height: 2160}, hw)
+			if err != nil {
+				t.Fatal(err)
 			}
-			if opts == "" {
-				continue
-			}
-			for opt := range strings.SplitSeq(opts, ":") {
-				key, value, named := strings.Cut(opt, "=")
-				if !named {
-					// A positional value, such as format=vaapi.
-					continue
-				}
-				consts, ok := known[key]
+			graph := args[slices.Index(args, "-vf")+1]
+			for f := range strings.SplitSeq(graph, ",") {
+				name, opts, _ := strings.Cut(f, "=")
+				known, ok := filterOptions(t, bin, name)
 				if !ok {
-					t.Errorf("%s: %s has no option %q", bin, name, key)
+					if bin == "ffmpeg-intel" {
+						t.Errorf("%s has no filter %s", bin, name)
+					} else {
+						t.Logf("%s has no filter %s, skipped", bin, name)
+					}
 					continue
 				}
-				if len(consts) == 0 {
+				if opts == "" {
 					continue
 				}
-				for v := range strings.SplitSeq(value, "+") {
-					if _, err := strconv.Atoi(v); err != nil && !slices.Contains(consts, v) {
-						t.Errorf("%s: %s option %s takes %v, not %q", bin, name, key, consts, v)
+				for opt := range strings.SplitSeq(opts, ":") {
+					key, value, named := strings.Cut(opt, "=")
+					if !named {
+						// A positional value, such as format=vaapi.
+						continue
+					}
+					consts, ok := known[key]
+					if !ok {
+						t.Errorf("%s: %s has no option %q", bin, name, key)
+						continue
+					}
+					if len(consts) == 0 {
+						continue
+					}
+					for v := range strings.SplitSeq(value, "+") {
+						if _, err := strconv.Atoi(v); err != nil && !slices.Contains(consts, v) {
+							t.Errorf("%s: %s option %s takes %v, not %q", bin, name, key, consts, v)
+						}
 					}
 				}
 			}

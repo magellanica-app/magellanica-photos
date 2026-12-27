@@ -4,6 +4,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- The transcoder for AMD graphics makes copies of HDR videos, tone mapped to SDR on the CPU. Take the new `latest-amd` image. Copies that failed before stay failed until you reset them, as in "Video copies" in the deployment guide.
+
 ## 0.8.3 - 2026-12-27
 
 - When the session ends during an upload, a notice says how many files were not sent, and after signing in again on the same page they are listed, ready to be retried. Signing in through a provider reloads the page, and the list is lost.

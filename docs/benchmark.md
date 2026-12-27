@@ -253,3 +253,9 @@ With `HDR_TONEMAP=vaapi`, `tonemap_vaapi` failed on both HLG files with `Failed 
 **The Intel image.** `ghcr.io/denuser/fuchsia-photos:latest-intel`, run with `TOOLS=/usr/local/bin` on 2026-11-13 over the same four files, matched the Jellyfin image: the same speed and size on every row, times within 0.2 seconds: its own ffmpeg build, the non-free iHD driver and Intel's OpenCL runtime work on the N150, HLG included.
 
 The tone mapped copies, kept with `KEEP=1`, looked right next to the originals. Not checked yet: phone videos with rotation and sound.
+
+### HDR on AMD graphics
+
+Tried on 2026-12-27 on a Radeon 860M (Ryzen AI 7 350, Mesa radeonsi). With FFmpeg 6.1.1 on the host, `tonemap_vaapi` reported that the driver does not support HDR, on both an HDR10 and an iPhone HLG clip. Sharing frames between VAAPI and libplacebo on Vulkan crashed on the HDR10 clip and reset the graphics on the HLG one, which ended the desktop session, so do not repeat that run on a machine in use.
+
+**HDR: the CPU.** The scaled frames are tone mapped with the posters' chain, which made the HDR10 copy with about eight cores busy. The speed against real time was not recorded. With the AMD image's FFmpeg 8.1.4 and Mesa 25.0.7, HDR10, HLG, H.264 HDR and AV1 HDR10 clips of a few seconds gave BT.709 copies that matched the CPU reference by eye on the sampled frames.

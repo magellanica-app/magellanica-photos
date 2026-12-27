@@ -671,11 +671,10 @@ The transcoder reads the videos from the library and the cache, and writes the c
 
 The setting there decides when copies are made. **When someone plays the video**, the default, makes the copy of a video the first time someone starts it and the browser asks for it; until then the original plays where the browser can, and otherwise the viewer waits for the copy. **After upload** makes copies in the background as videos come in, and of the videos uploaded before. Either way, copies are made one at a time, and a video someone is waiting for goes first. Turning copies off keeps the ones already made. While the transcoder is stopped, no copies are made and none fail; those that waited for it are made when it is back, on upload, or the next time someone plays the video.
 
-After upgrading an AMD transcoder, retry HDR copies that the old version marked as failed. In PostgreSQL, run the statement below with the affected photo IDs in place of the example IDs. Start playback again in **When someone plays the video** mode. To queue the reset copies in the background, switch to **When someone plays the video**, save, then switch back to **After upload** and save.
+After upgrading an AMD transcoder, retry the copies that the old version marked as failed. In PostgreSQL, run the statement below. It resets every failed copy, those of motion and Live Photos included. Start playback again in **When someone plays the video** mode. To queue the reset copies in the background, switch to **When someone plays the video**, save, then switch back to **After upload** and save.
 
 ```sql
-UPDATE photos SET video_copy = NULL
-WHERE video_copy = 'failed' AND hdr IS TRUE AND id IN (123, 456);
+UPDATE photos SET video_copy = NULL WHERE video_copy = 'failed';
 ```
 
 The transcoder's settings:
