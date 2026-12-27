@@ -597,6 +597,16 @@ docker compose -f deploy/compose.yaml up -d
 
 A build for an architecture other than the machine's own, such as `linux/amd64` on an Apple Silicon Mac, runs under emulation and is noticeably slower.
 
+## Checking an image
+
+The images published since 0.8.3 carry a signed [attestation](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations) that says the workflow of this repository built them. With the [GitHub CLI](https://cli.github.com), signed in:
+
+```sh
+gh attestation verify oci://ghcr.io/magellanica-app/magellanica-photos:<tag> --repo magellanica-app/magellanica-photos
+```
+
+For the transcoder, add `-transcoder` to the name of the image.
+
 ## Running from an image
 
 `deploy/compose.image.yaml` needs only the image, so the NAS does not need the source code. The application serves [HTTPS itself](#https-from-the-application) on port 10304, as port 443 is often taken, for example by the TrueNAS web interface. Open it at `https://<address>:10304/`. Plain HTTP is published to the NAS itself only, on `127.0.0.1:10303`.

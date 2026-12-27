@@ -6,6 +6,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 **Before you update:** dump the database: this version changes it.
 
+- Published images carry a signed attestation of their build, see "Checking an image" in the deployment guide.
 - The security settings list the browsers signed in to your account, and each can be signed out. The browser and system are noted, not the address.
 - What a disabled user has shared no longer shows in other people's photo lists. Albums that others own keep what was added to them.
 - On the users page an administrator can delete for good all photos of a disabled user.
