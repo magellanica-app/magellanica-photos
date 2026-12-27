@@ -248,6 +248,8 @@ CMD ["magellanica-photos-transcoder"]
 # prebuilt GPU kernels encode faster than the free build, and Intel's OpenCL
 # runtime, which Debian trixie does not package, from Intel's releases.
 FROM transcoder AS transcoder-intel
+# The compiler's packages carry the notices of what it includes, not its own license.
+COPY deploy/licenses/intel-graphics-compiler.txt /usr/share/doc/magellanica-photos/third-party/
 ARG COMPUTE_RUNTIME=26.40.40196.8
 ARG GMMLIB=22.10.2
 ARG IGC=2.42.6+23070
