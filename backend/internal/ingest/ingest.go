@@ -497,7 +497,7 @@ func (s *Service) store(ctx context.Context, tmp string, params store.InsertPhot
 				return Result{}, fmt.Errorf("queue repaired photo: %w", err)
 			}
 			path := s.Layout.Original(existing.OwnerID, existing.Sha256, existing.Mime)
-			if err := moveOriginal(tmp, path); err != nil {
+			if err := moveOriginal(s.Layout.Library, tmp, path); err != nil {
 				return Result{}, err
 			}
 			if err := queries.SetPhotoDamaged(ctx, store.SetPhotoDamagedParams{Damaged: false, ID: existing.ID, Sha256: existing.Sha256}); err != nil {
@@ -521,7 +521,7 @@ func (s *Service) store(ctx context.Context, tmp string, params store.InsertPhot
 	}
 
 	path := s.Layout.Original(params.OwnerID, params.Sha256, params.Mime)
-	if err := moveOriginal(tmp, path); err != nil {
+	if err := moveOriginal(s.Layout.Library, tmp, path); err != nil {
 		return Result{}, err
 	}
 
@@ -565,12 +565,17 @@ func (s *Service) originalPresent(ctx context.Context, queries *store.Queries, p
 	return present, nil
 }
 
-func moveOriginal(tmp, path string) error {
+// moveOriginal puts a file, whose content is already on the disk, in its place in the library, and
+// writes that through before the database says it is there.
+func moveOriginal(library, tmp, path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return fmt.Errorf("create photo folder: %w", err)
 	}
 	if err := os.Rename(tmp, path); err != nil {
 		return fmt.Errorf("move photo into place: %w", err)
+	}
+	if err := storage.SyncDirs(filepath.Dir(path), library); err != nil {
+		return fmt.Errorf("write the photo's folder to the disk: %w", err)
 	}
 	return nil
 }
@@ -607,7 +612,7 @@ func (s *Service) fileGone(ctx context.Context, queries *store.Queries, photo st
 // albums and previews.
 func (s *Service) adopt(ctx context.Context, queries *store.Queries, tmp string, photo store.Photo) (store.Photo, error) {
 	path := s.Layout.Original(photo.OwnerID, photo.Sha256, photo.Mime)
-	if err := moveOriginal(tmp, path); err != nil {
+	if err := moveOriginal(s.Layout.Library, tmp, path); err != nil {
 		return store.Photo{}, err
 	}
 	if err := queries.ForgetSourceOfPhoto(ctx, photo.ID); err != nil {
