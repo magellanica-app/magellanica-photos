@@ -4,6 +4,10 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- `MAX_MEGAPIXELS` applies to videos before a frame of them is decoded.
+- Demo mode does not take files in pieces, whatever `RESUMABLE_UPLOADS` says.
+- `make ml` without `ML_TOKEN` listens to its own machine only. If the server calls it over the network, set the same `ML_TOKEN` for both. The application warns at start when the service is on another machine and no token is set.
+- Keep a copy of `TOTP_KEY` apart from the database dumps, not with them, as the guide now says.
 - The application's container has a healthcheck, shown by `docker compose ps`. It needs the new Compose file or TrueNAS YAML.
 - The administration page warns when the media service is not connected, and the service logs a warning when it cannot reach the application.
 - The application, the media service and the transcoder write their version to the log at start.

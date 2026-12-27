@@ -7,6 +7,7 @@ learning" section of docs/architecture.md.
 
 import asyncio
 import io
+import hmac
 import os
 import threading
 
@@ -64,7 +65,8 @@ app = FastAPI(title="Magellanica Photos ML")
 
 
 async def check_token(authorization: str = Header(default="")) -> None:
-    if TOKEN and authorization != f"Bearer {TOKEN}":
+    # In constant time, and as bytes: compare_digest refuses text that is not ASCII.
+    if TOKEN and not hmac.compare_digest(authorization.encode(), f"Bearer {TOKEN}".encode()):
         raise HTTPException(status_code=401, detail="invalid token")
 
 

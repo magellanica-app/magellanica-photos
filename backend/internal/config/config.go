@@ -274,6 +274,21 @@ func refuseExampleSecrets(cfg Config) error {
 	return nil
 }
 
+// nearby tells whether host is this machine or a service in the same container network.
+func nearby(host string) bool {
+	ip, err := netip.ParseAddr(host)
+	if err == nil {
+		return ip.IsLoopback()
+	}
+	return host == "localhost" || !strings.Contains(host, ".")
+}
+
+// OpenMLLink tells whether the ML service is on another machine and is sent no token.
+func (c Config) OpenMLLink() bool {
+	u, err := url.Parse(c.MLURL)
+	return err == nil && c.MLURL != "" && c.MLToken == "" && !nearby(u.Hostname())
+}
+
 // PlainHTTPLinks names the settings that send photos' previews, search words or a token to another
 // machine over plain HTTP. Loopback and a single-word host, which is a service in the same
 // container network, are left out.
@@ -284,8 +299,7 @@ func (c Config) PlainHTTPLinks() []string {
 		if err != nil || u.Scheme != "http" {
 			continue
 		}
-		host := u.Hostname()
-		if ip, err := netip.ParseAddr(host); (err == nil && ip.IsLoopback()) || host == "localhost" || (err != nil && !strings.Contains(host, ".")) {
+		if nearby(u.Hostname()) {
 			continue
 		}
 		names = append(names, name)

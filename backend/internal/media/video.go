@@ -73,6 +73,10 @@ func ProbeVideo(ctx context.Context, path string) (Video, error) {
 		return Video{}, fmt.Errorf("probe %s: no video stream", path)
 	}
 	stream := probe.Streams[0]
+	// Before anything decodes a frame, as for pictures: see maxPixels.
+	if err := checkPixels(stream.Width, stream.Height); err != nil {
+		return Video{}, fmt.Errorf("probe %s: %w", path, err)
+	}
 	video := Video{Codec: stream.CodecName, Width: stream.Width, Height: stream.Height}
 	switch stream.ColorTransfer {
 	case "arib-std-b67", "smpte2084":
@@ -109,7 +113,9 @@ func Poster(ctx context.Context, path string, video Video) ([]byte, error) {
 }
 
 func frame(ctx context.Context, path string, at float64, filter string) ([]byte, error) {
-	args := []string{"-v", "error", "-ss", strconv.FormatFloat(at, 'f', 3, 64), "-i", path, "-frames:v", "1"}
+	// The size in the header may be smaller than that of the frames, so the decoder has the limit too.
+	args := []string{"-v", "error", "-max_pixels", strconv.FormatInt(maxPixels, 10),
+		"-ss", strconv.FormatFloat(at, 'f', 3, 64), "-i", path, "-frames:v", "1"}
 	if filter != "" {
 		args = append(args, "-vf", filter)
 	}

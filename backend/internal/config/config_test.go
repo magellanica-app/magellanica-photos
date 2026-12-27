@@ -217,3 +217,21 @@ func TestPlainHTTPLinks(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenMLLink(t *testing.T) {
+	for _, tt := range []struct {
+		url, token string
+		open       bool
+	}{
+		{"", "", false},
+		{"http://ml:8090", "", false},
+		{"http://127.0.0.1:8090", "", false},
+		{"http://mac.local:8090", "", true},
+		{"https://192.168.1.5:8090", "", true},
+		{"http://mac.local:8090", "token", false},
+	} {
+		if got := (Config{MLURL: tt.url, MLToken: tt.token}).OpenMLLink(); got != tt.open {
+			t.Errorf("OpenMLLink(%q, %q) = %v", tt.url, tt.token, got)
+		}
+	}
+}

@@ -41,6 +41,16 @@ func TestDemoReviewer(t *testing.T) {
 }
 
 // Outside the demo the setting does nothing: there is no login to keep from a new account.
+// Files are not taken in pieces on the demo, whatever RESUMABLE_UPLOADS says.
+func TestDemoTakesNoPieces(t *testing.T) {
+	e := setupWith(t, func(d *Deps) { d.DemoMode = true })
+	e.addUser("root", auth.RoleAdmin)
+	admin := e.loggedIn("root")
+	if res := admin.json(http.MethodPost, "/api/v1/device/uploads", nil); res.StatusCode != http.StatusNotFound && res.StatusCode != http.StatusMethodNotAllowed {
+		t.Errorf("status %d, want no such route", res.StatusCode)
+	}
+}
+
 func TestDemoReviewerNeedsDemoMode(t *testing.T) {
 	s := &server{Deps: Deps{DemoReviewer: "store-check"}}
 	if s.isDemoReviewer("store-check") {

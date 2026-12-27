@@ -111,10 +111,11 @@ dev-frontend: dev-cert
 dev-cert: $(DEV_TLS)/cert.pem
 
 # Natively rather than in Docker, which has no GPU access on macOS. Set
-# ML_TOKEN to require a token, as for a server the NAS calls over the network,
+# ML_TOKEN to require a token. Without it the service listens to this machine
+# alone; a server the NAS calls over the network needs one,
 # and ML_FACES=1 with it to find faces for People.
 ml:
-	cd ml && uv run $(ML_UV_ARGS) uvicorn server:app --host 0.0.0.0 --port $(ML_PORT)
+	cd ml && uv run $(ML_UV_ARGS) uvicorn server:app --host $(if $(ML_TOKEN),0.0.0.0,127.0.0.1) --port $(ML_PORT)
 
 $(DEV_TLS)/cert.pem:
 	mkdir -p "$(DEV_TLS)"

@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -100,5 +101,27 @@ func TestProbeCodec(t *testing.T) {
 	}
 	if video.Codec != "h264" || video.Width != 320 || video.Height != 240 || NeedsCopy(video) {
 		t.Errorf("probe = %+v", video)
+	}
+}
+
+func TestVideoOverTheLimit(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join("testdata", "video.mp4")
+	video, err := ProbeVideo(ctx, path)
+	if err != nil {
+		if ToolMissing(err) {
+			t.Skip("no ffprobe")
+		}
+		t.Fatal(err)
+	}
+	limit := maxPixels
+	defer func() { maxPixels = limit }()
+	maxPixels = int64(video.Width)*int64(video.Height) - 1
+	if _, err := ProbeVideo(ctx, path); err == nil || !strings.Contains(err.Error(), "over the limit") {
+		t.Errorf("probe: %v, want a refusal", err)
+	}
+	// The decoder has the limit as well, for a header that says less than the frames hold.
+	if _, err := frame(ctx, path, 0, ""); err == nil {
+		t.Error("a frame over the limit was decoded")
 	}
 }

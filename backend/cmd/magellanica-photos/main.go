@@ -115,6 +115,10 @@ func run(args []string) error {
 		slog.Warn("the link is plain HTTP: what goes over it, a token included, can be read on the way; keep it inside a network you trust, or use https", "setting", name)
 	}
 
+	if cfg.OpenMLLink() {
+		slog.Warn("the ML service is on another machine and ML_TOKEN is empty: anyone on the network can use it; set the same token for both")
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 

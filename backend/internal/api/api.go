@@ -179,7 +179,8 @@ func NewHandler(deps Deps) http.Handler {
 	mux.HandleFunc("POST /api/v1/photos", s.authenticated(s.uploadPhoto))
 	mux.HandleFunc("POST /api/v1/photos/check", s.deviceOrSession(s.checkPhotos))
 	mux.HandleFunc("PUT /api/v1/device/files", s.deviceOrSession(s.receiveFile))
-	if s.ResumableUploads {
+	// Not on the demo, where the limit on the size of a request keeps large files out.
+	if s.ResumableUploads && !s.DemoMode {
 		s.routeUploads(mux)
 	}
 	mux.HandleFunc("GET /api/v1/photos/events", s.authenticated(s.photoEvents))

@@ -37,7 +37,7 @@ Edit `deploy/.env`:
 | `BACKUP_KEEP` | `14` | How many nightly dumps are kept |
 | `TZ` | `UTC` | Time zone of `BACKUP_TIME`, for example `Europe/Moscow` |
 | `ML_URL` | empty | The ML service, for example `http://mac.local:8090`. See [Search and people](#search-and-people) |
-| `ML_TOKEN` | empty | Token the application sends to the ML service. People need it |
+| `ML_TOKEN` | empty | Token the application sends to the ML service. People need it, and so does a service on another machine: `make ml` without it listens to its own machine only |
 | `MAX_MEGAPIXELS` | `250` | The largest picture that is decoded, from 1 to 1000. A larger one is kept and marked as failed. Lower it where memory is short |
 | `DISK_RESERVE` | empty | The least free space kept on every volume, such as `5G`, whatever is set in the application. See [Disk space](#disk-space) |
 | `RESUMABLE_UPLOADS` | on | `false` turns off [uploads in pieces](#uploads-in-pieces) |
@@ -348,7 +348,7 @@ An account made through a provider can set a first password in its profile, so t
 
 ## Demo mode
 
-`DEMO_MODE=true` is for a public demo that anyone may try, not for a home installation. Every visitor signs in through a provider and gets an account of their own, so a provider must be set as above. In this mode the sign-in settings are fixed (accounts are made for anyone the provider admits, passwords only for administrators), sharing and public links are off, a visitor sees no other login, an account holds at most 100 files and 300 MB, and the instance makes at most 60 accounts besides administrators. Wipe the data on a schedule, as the demo's operator does; nothing in the application removes accounts.
+`DEMO_MODE=true` is for a public demo that anyone may try, not for a home installation. Every visitor signs in through a provider and gets an account of their own, so a provider must be set as above. In this mode the sign-in settings are fixed (accounts are made for anyone the provider admits, passwords only for administrators), sharing and public links are off, a visitor sees no other login, files are not taken in pieces, an account holds at most 100 files and 300 MB, and the instance makes at most 60 accounts besides administrators. Wipe the data on a schedule, as the demo's operator does; nothing in the application removes accounts.
 
 An app store asks for a login and a password with which its reviewer can try a mobile app. `DEMO_REVIEWER=<login>` names one account of the demo that signs in with a password and may make app passwords; in everything else it is a visitor. No visitor is given that login. An administrator creates the account with the role of a user, a long random password and a login that is not easy to guess, as wrong passwords slow a login down for everybody who uses it. Uploads over WebDAV are not counted against the demo's limits, so give these credentials to reviewers only. If the data is wiped by restoring a dump, take the dump with the account and its app password in it.
 
@@ -400,7 +400,7 @@ openssl rand -base64 32
 
 `TOTP_KEY` is at least 32 characters. The application keeps each user's secret encrypted under it, so it cannot be turned on without it, and the application refuses to start when it is set to something shorter.
 
-**Keep `TOTP_KEY` with the database backups.** A dump restored on another machine without the key cannot open the secrets. At start the application finds the users whose secret it cannot open, turns two-factor sign-in off for them, so that they are not locked out, and writes a warning with their logins. Starting without `TOTP_KEY` at all does the same for everyone, so a key lost from `.env` by mistake leaves passwords alone protecting the accounts until each user sets it up again. Changing the key has the same effect.
+**Keep a copy of `TOTP_KEY` apart from the database dumps,** for example in a password manager: whoever has both can read the secrets. A dump restored on another machine without the key cannot open the secrets. At start the application finds the users whose secret it cannot open, turns two-factor sign-in off for them, so that they are not locked out, and writes a warning with their logins. Starting without `TOTP_KEY` at all does the same for everyone, so a key lost from `.env` by mistake leaves passwords alone protecting the accounts until each user sets it up again. Changing the key has the same effect.
 
 Each user turns it on in the profile: scan the picture or type the key into the app, enter a code to confirm, and save the ten recovery codes, which are shown once. A recovery code signs in once when the app is lost. Turning it off asks for the password and a code. If both the app and the codes are lost, an administrator resets it on the users page, and the user signs in with the password alone and sets it up again.
 
@@ -408,7 +408,7 @@ It applies to the password form only. A sign-in through a provider is not asked 
 
 ## Uploads in pieces
 
-A phone can send a large file in several requests and go on after a broken connection (the [tus protocol](https://tus.io), under `/api/v1/device/uploads`). Until the file is complete it waits in `LIBRARY_DIR/tmp/uploads`; a daily job removes what had nothing sent to it for 14 days, and one user can have at most 20 unfinished uploads of 20 GB together. Where a limit on the size of a request is what keeps large files out, as on a public demo behind Cloudflare, set `RESUMABLE_UPLOADS=false`. A reverse proxy in front of the application has to pass the `PATCH` and `HEAD` methods and the `Upload-` and `Tus-` headers.
+A phone can send a large file in several requests and go on after a broken connection (the [tus protocol](https://tus.io), under `/api/v1/device/uploads`). Until the file is complete it waits in `LIBRARY_DIR/tmp/uploads`; a daily job removes what had nothing sent to it for 14 days, and one user can have at most 20 unfinished uploads of 20 GB together. `RESUMABLE_UPLOADS=false` turns this off. It is always off in [demo mode](#demo-mode), where a limit on the size of a request keeps large files out. A reverse proxy in front of the application has to pass the `PATCH` and `HEAD` methods and the `Upload-` and `Tus-` headers.
 
 ## Disk space
 
