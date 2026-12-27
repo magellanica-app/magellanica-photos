@@ -728,10 +728,9 @@ const de: typeof en = {
   },
   activity: {
     title: 'Aktivitätsprotokoll',
-    description: 'Zugriffsänderungen und Löschungen, mit ACTIVITY_LOG=true auch Web-Anmeldungen und Uploads. Das Protokoll enthält keine IP-Adressen oder Zugangsdaten.',
-    disabled: 'Anmeldungen und Uploads werden nicht aufgezeichnet. Setzen Sie dafür ACTIVITY_LOG=true.',
+    description: 'Web-Anmeldungen, Uploads, Zugriffsänderungen und Löschungen. Das Protokoll enthält keine IP-Adressen oder Zugangsdaten.',
     none: 'Das Protokoll ist leer',
-    noneText: 'Hier erscheinen Zugriffsänderungen und Löschungen.',
+    noneText: 'Hier erscheinen Anmeldungen, Uploads, Zugriffsänderungen und Löschungen.',
     days: 'Letzte 30 Tage',
     day: 'Tag',
     logins: 'Anmeldungen',

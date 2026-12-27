@@ -728,10 +728,9 @@ const zh: typeof en = {
   },
   activity: {
     title: '活动日志',
-    description: '记录访问权限的更改和删除操作；设置 ACTIVITY_LOG=true 时还记录网页登录和上传。日志不包含 IP 地址或凭据。',
-    disabled: '未记录登录和上传。设置 ACTIVITY_LOG=true 即可记录。',
+    description: '记录网页登录和上传、访问权限的更改和删除操作。日志不包含 IP 地址或凭据。',
     none: '日志为空',
-    noneText: '访问权限的更改和删除操作会显示在这里。',
+    noneText: '登录、上传、访问权限的更改和删除操作会显示在这里。',
     days: '最近 30 天',
     day: '日期',
     logins: '登录',

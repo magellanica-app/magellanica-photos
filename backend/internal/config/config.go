@@ -18,7 +18,6 @@ const DefaultHTTPAddr = ":8080"
 
 // Config holds the application settings.
 type Config struct {
-	ActivityLog bool
 	// DemoMode is the public demo: sign-in settings are fixed, sharing is off and accounts are limited.
 	DemoMode bool
 	// DemoReviewer is the login of the one demo account that may also use a password, for an
@@ -99,7 +98,6 @@ const maxOIDCProviders = 9
 // Load reads the settings from the environment.
 func Load() (Config, error) {
 	cfg := Config{
-		ActivityLog:              os.Getenv("ACTIVITY_LOG") == "true",
 		DemoMode:                 os.Getenv("DEMO_MODE") == "true",
 		DemoReviewer:             strings.TrimSpace(os.Getenv("DEMO_REVIEWER")),
 		ResumableUploads:         os.Getenv("RESUMABLE_UPLOADS") != "false",

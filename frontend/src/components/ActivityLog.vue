@@ -95,14 +95,6 @@ function failed(event: ActivityEvent) {
         class="mb-4"
         :title="error"
       />
-      <v-alert
-        v-if="journal && !journal.enabled"
-        type="info"
-        density="compact"
-        class="mb-4"
-        :title="t('activity.disabled')"
-        data-testid="activity-disabled"
-      />
 
       <EmptyState
         v-if="journal && journal.events.length === 0"

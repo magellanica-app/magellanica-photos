@@ -40,8 +40,7 @@ type Pinger interface {
 // Deps are the handler's dependencies.
 type Deps struct {
 	// Disk refuses uploads below the reserve of free space.
-	Disk        *disk.Monitor
-	ActivityLog bool
+	Disk *disk.Monitor
 	// DemoMode makes the application the public demo, see demo.go.
 	DemoMode bool
 	// DemoReviewer is the login of the demo's account for app store reviews, see demo.go.

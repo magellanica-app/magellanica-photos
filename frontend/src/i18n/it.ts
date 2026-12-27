@@ -729,10 +729,9 @@ const it: typeof en = {
   },
   activity: {
     title: 'Registro attività',
-    description: 'Modifiche degli accessi ed eliminazioni e, con ACTIVITY_LOG=true, anche accessi e caricamenti dal web. Il registro non contiene indirizzi IP né credenziali.',
-    disabled: 'Accessi e caricamenti non vengono registrati. Imposta ACTIVITY_LOG=true per registrarli.',
+    description: 'Accessi e caricamenti dal web, modifiche degli accessi ed eliminazioni. Il registro non contiene indirizzi IP né credenziali.',
     none: 'Il registro è vuoto',
-    noneText: 'Qui compaiono le modifiche degli accessi e le eliminazioni.',
+    noneText: 'Qui compaiono accessi, caricamenti, modifiche degli accessi ed eliminazioni.',
     days: 'Ultimi 30 giorni',
     day: 'Giorno',
     logins: 'Accessi',

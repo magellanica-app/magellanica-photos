@@ -186,13 +186,11 @@ func (s *server) finishUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	user := currentUser(r)
 	var event store.RecordActivityParams
-	if s.ActivityLog {
-		event.Action = "upload"
-		event.AccountID = &user.ID
-		rec := &responseRecorder{ResponseWriter: w}
-		w = rec
-		defer s.recordActivity(r, rec, &event)
-	}
+	event.Action = "upload"
+	event.AccountID = &user.ID
+	rec := &responseRecorder{ResponseWriter: w}
+	w = rec
+	defer s.recordActivity(r, rec, &event)
 	var req struct {
 		Name   string `json:"name"`
 		Sha256 string `json:"sha256"`

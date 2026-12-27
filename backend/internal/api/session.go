@@ -89,11 +89,11 @@ func (s *server) admin(next http.HandlerFunc) http.HandlerFunc {
 	})
 }
 
-// trackLogin starts the activity event of a sign-in, when the journal is on. The caller defers
+// trackLogin starts the activity event of a sign-in, unless it is not to be tracked. The caller defers
 // the returned function, which records it once the response is written.
 func (s *server) trackLogin(w http.ResponseWriter, r *http.Request, track bool) (http.ResponseWriter, *store.RecordActivityParams, func()) {
 	event := &store.RecordActivityParams{}
-	if !track || !s.ActivityLog {
+	if !track {
 		return w, event, func() {}
 	}
 	event.Action = "login"

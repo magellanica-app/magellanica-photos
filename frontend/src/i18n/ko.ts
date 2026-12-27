@@ -728,10 +728,9 @@ const ko: typeof en = {
   },
   activity: {
     title: '활동 로그',
-    description: '접근 권한 변경과 삭제를 기록합니다. ACTIVITY_LOG=true이면 웹 로그인과 업로드도 기록합니다. IP 주소나 인증 정보는 저장하지 않습니다.',
-    disabled: '로그인과 업로드는 기록되지 않습니다. 기록하려면 ACTIVITY_LOG=true로 설정하세요.',
+    description: '웹 로그인과 업로드, 접근 권한 변경과 삭제를 기록합니다. IP 주소나 인증 정보는 저장하지 않습니다.',
     none: '로그가 비어 있습니다',
-    noneText: '접근 권한 변경과 삭제가 여기에 표시됩니다.',
+    noneText: '로그인, 업로드, 접근 권한 변경과 삭제가 여기에 표시됩니다.',
     days: '최근 30일',
     day: '날짜',
     logins: '로그인',

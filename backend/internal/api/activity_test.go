@@ -12,7 +12,6 @@ import (
 
 func TestActivityJournal(t *testing.T) {
 	e := setupWith(t, func(d *Deps) {
-		d.ActivityLog = true
 		d.ActivityMaintenanceToken = "maintenance-secret"
 	})
 	user := e.addUser("demo", auth.RoleUser)
@@ -150,21 +149,8 @@ func TestActivityJournal(t *testing.T) {
 	wantStatus(t, b.upload("rotated.jpg"), http.StatusOK)
 }
 
-func TestActivityJournalDisabled(t *testing.T) {
-	e := setup(t)
-	e.addUser("demo", auth.RoleUser)
-	wantStatus(t, e.loggedIn("demo").upload("landscape.jpg"), http.StatusCreated)
-	var count int
-	if err := e.pool.QueryRow(context.Background(), "SELECT count(*) FROM activity.events").Scan(&count); err != nil {
-		t.Fatal(err)
-	}
-	if count != 0 {
-		t.Fatalf("got %d events with recording disabled", count)
-	}
-}
-
 func TestActivityPage(t *testing.T) {
-	e := setupWith(t, func(d *Deps) { d.ActivityLog = true })
+	e := setup(t)
 	e.addUser("demo", auth.RoleUser)
 	e.addUser("boss", auth.RoleAdmin)
 	wantStatus(t, e.loggedIn("demo").get("/api/v1/activity"), http.StatusForbidden)
@@ -180,8 +166,8 @@ func TestActivityPage(t *testing.T) {
 	admin := e.loggedIn("boss")
 	wantStatus(t, admin.get("/api/v1/activity?before=x"), http.StatusBadRequest)
 	first := decode[activityJSON](t, admin.get("/api/v1/activity"))
-	if !first.Enabled || len(first.Events) != activityPageSize || first.Next == nil || *first.Next != first.Events[99].ID {
-		t.Fatalf("first page: enabled %v, %d events, next %v", first.Enabled, len(first.Events), first.Next)
+	if len(first.Events) != activityPageSize || first.Next == nil || *first.Next != first.Events[99].ID {
+		t.Fatalf("first page: %d events, next %v", len(first.Events), first.Next)
 	}
 	if first.Events[0].ID < first.Events[1].ID {
 		t.Errorf("events are not newest first: %+v", first.Events[:2])

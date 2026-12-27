@@ -729,10 +729,9 @@ const pt: typeof en = {
   },
   activity: {
     title: 'Registro de atividade',
-    description: 'Mudanças de acesso e exclusões e, com ACTIVITY_LOG=true, também logins e envios pela web. O registro não contém endereços IP nem credenciais.',
-    disabled: 'Logins e envios não são registrados. Defina ACTIVITY_LOG=true para registrá-los.',
+    description: 'Logins e envios pela web, mudanças de acesso e exclusões. O registro não contém endereços IP nem credenciais.',
     none: 'O registro está vazio',
-    noneText: 'Aqui aparecem as mudanças de acesso e as exclusões.',
+    noneText: 'Aqui aparecem logins, envios, mudanças de acesso e exclusões.',
     days: 'Últimos 30 dias',
     day: 'Dia',
     logins: 'Logins',

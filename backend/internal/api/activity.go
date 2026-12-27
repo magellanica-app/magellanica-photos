@@ -87,9 +87,9 @@ func clientFamilies(agent string) (browser, os string) {
 	return browser, os
 }
 
-// note records what a user did that changes who has access or destroys data. Unlike sign-ins and
-// uploads, it is recorded whether or not ActivityLog is on. The object is the ID of what was acted
-// on, zero for none, and the detail never holds a password, a token or the value of a setting.
+// note records what a user did that changes who has access or destroys data. The object is the ID
+// of what was acted on, zero for none, and the detail never holds a password, a token or the value
+// of a setting.
 func (s *server) note(r *http.Request, actor int64, action string, object int64, detail string) {
 	event := store.RecordActivityParams{Action: action, Outcome: "succeeded", HttpStatus: http.StatusOK, AccountID: &actor}
 	if object != 0 {
@@ -153,9 +153,8 @@ type activityEventJSON struct {
 }
 
 type activityJSON struct {
-	Enabled bool                `json:"enabled"`
-	Days    []activityDayJSON   `json:"days"`
-	Events  []activityEventJSON `json:"events"`
+	Days   []activityDayJSON   `json:"days"`
+	Events []activityEventJSON `json:"events"`
 	// Next is the "before" value of the next page, or null after the last one.
 	Next *int64 `json:"next"`
 }
@@ -182,7 +181,7 @@ func (s *server) getActivity(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
-	out := activityJSON{Enabled: s.ActivityLog, Days: make([]activityDayJSON, len(days))}
+	out := activityJSON{Days: make([]activityDayJSON, len(days))}
 	for i, d := range days {
 		out.Days[i] = activityDayJSON(d)
 	}

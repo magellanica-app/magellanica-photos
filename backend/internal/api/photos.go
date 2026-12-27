@@ -712,16 +712,14 @@ func (s *server) uploadPhoto(w http.ResponseWriter, r *http.Request) {
 	}
 	user := currentUser(r)
 	var event store.RecordActivityParams
-	if s.ActivityLog {
-		// One event per request: the browser sends one file in each, so a
-		// request with several files keeps the outcome of the last one.
-		event.Action = "upload"
-		event.AccountID = &user.ID
-		event.SessionID, _ = r.Context().Value(activitySessionKey{}).(*string)
-		rec := &responseRecorder{ResponseWriter: w}
-		w = rec
-		defer s.recordActivity(r, rec, &event)
-	}
+	// One event per request: the browser sends one file in each, so a
+	// request with several files keeps the outcome of the last one.
+	event.Action = "upload"
+	event.AccountID = &user.ID
+	event.SessionID, _ = r.Context().Value(activitySessionKey{}).(*string)
+	rec := &responseRecorder{ResponseWriter: w}
+	w = rec
+	defer s.recordActivity(r, rec, &event)
 	// The album is a query parameter rather than a form field, as the file
 	// streams into ingest and a field after it would come too late.
 	var albumID int64

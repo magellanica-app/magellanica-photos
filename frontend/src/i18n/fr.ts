@@ -729,10 +729,9 @@ const fr: typeof en = {
   },
   activity: {
     title: 'Journal d\'activité',
-    description: 'Modifications des accès et suppressions, et avec ACTIVITY_LOG=true les connexions et envois web. Le journal ne contient ni adresses IP ni identifiants.',
-    disabled: 'Les connexions et les envois ne sont pas enregistrés. Définissez ACTIVITY_LOG=true pour les enregistrer.',
+    description: 'Connexions et envois web, modifications des accès et suppressions. Le journal ne contient ni adresses IP ni identifiants.',
     none: 'Le journal est vide',
-    noneText: 'Les modifications des accès et les suppressions apparaissent ici.',
+    noneText: 'Les connexions, les envois, les modifications des accès et les suppressions apparaissent ici.',
     days: '30 derniers jours',
     day: 'Jour',
     logins: 'Connexions',

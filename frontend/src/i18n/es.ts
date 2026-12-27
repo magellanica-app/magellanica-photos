@@ -728,10 +728,9 @@ const es: typeof en = {
   },
   activity: {
     title: 'Registro de actividad',
-    description: 'Cambios de acceso y eliminaciones, y con ACTIVITY_LOG=true también inicios de sesión y subidas por web. El registro no contiene direcciones IP ni credenciales.',
-    disabled: 'Los inicios de sesión y las subidas no se registran. Defina ACTIVITY_LOG=true para registrarlos.',
+    description: 'Inicios de sesión y subidas por web, cambios de acceso y eliminaciones. El registro no contiene direcciones IP ni credenciales.',
     none: 'El registro está vacío',
-    noneText: 'Aquí aparecen los cambios de acceso y las eliminaciones.',
+    noneText: 'Aquí aparecen los inicios de sesión, las subidas, los cambios de acceso y las eliminaciones.',
     days: 'Últimos 30 días',
     day: 'Día',
     logins: 'Inicios de sesión',

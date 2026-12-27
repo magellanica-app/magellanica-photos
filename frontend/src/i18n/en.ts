@@ -729,10 +729,9 @@ export default {
   },
   activity: {
     title: 'Activity journal',
-    description: 'Changes of access and deletions, and with ACTIVITY_LOG=true also web sign-ins and uploads. The journal holds no IP addresses or credentials.',
-    disabled: 'Sign-ins and uploads are not recorded. Set ACTIVITY_LOG=true to record them.',
+    description: 'Web sign-ins, uploads, changes of access and deletions. The journal holds no IP addresses or credentials.',
     none: 'The journal is empty',
-    noneText: 'Changes of access and deletions appear here.',
+    noneText: 'Sign-ins, uploads, changes of access and deletions appear here.',
     days: 'Last 30 days',
     day: 'Day',
     logins: 'Sign-ins',

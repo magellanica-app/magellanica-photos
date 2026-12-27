@@ -1443,7 +1443,7 @@ export interface paths {
         };
         /**
          * The activity journal (administrators only)
-         * @description The summary of the last 30 days by calendar day in Europe/Berlin and one page of events, newest first. Changes of access and deletions are always recorded; web sign-ins and uploads only while ACTIVITY_LOG is on, which `enabled` tells. The summary counts sign-ins and uploads. The journal holds no IP addresses or credentials.
+         * @description The summary of the last 30 days by calendar day in Europe/Berlin and one page of events, newest first. It holds web sign-ins, uploads, changes of access and deletions. The summary counts sign-ins and uploads. The journal holds no IP addresses or credentials.
          */
         get: operations["getActivity"];
         put?: never;
@@ -2946,8 +2946,6 @@ export interface components {
             state: components["schemas"]["MLState"];
         };
         Activity: {
-            /** @description Whether new events are being recorded */
-            enabled: boolean;
             days: components["schemas"]["ActivityDay"][];
             events: components["schemas"]["ActivityEvent"][];
             /** Format: int64 */

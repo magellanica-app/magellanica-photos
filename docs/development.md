@@ -267,10 +267,9 @@ On the tag, CI runs `make test` and, if it passes, publishes the image with the 
 ## Activity journal
 
 Changes of access (users, passwords, sessions, phones, sharing, public links),
-deletions for good, library folders, imports and settings are always recorded in
-PostgreSQL, with who did it and on what; nothing removes old records. Set
-`ACTIVITY_LOG=true` to also record web logins and authenticated web uploads, as
-the public demo does. A deployment can set `ACTIVITY_MAINTENANCE_TOKEN` to a random
+deletions for good, library folders, imports, settings, web logins and
+authenticated uploads are recorded in PostgreSQL, with who did it and on what;
+nothing removes old records. A deployment can set `ACTIVITY_MAINTENANCE_TOKEN` to a random
 secret. A login carrying the matching `X-Activity-Maintenance` header is
 excluded from the journal and still authenticates normally. Keep the secret
 private.

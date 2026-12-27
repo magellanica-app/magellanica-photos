@@ -393,13 +393,11 @@ func (s *server) receiveFile(w http.ResponseWriter, r *http.Request) {
 	}
 	user := currentUser(r)
 	var event store.RecordActivityParams
-	if s.ActivityLog {
-		event.Action = "upload"
-		event.AccountID = &user.ID
-		rec := &responseRecorder{ResponseWriter: w}
-		w = rec
-		defer s.recordActivity(r, rec, &event)
-	}
+	event.Action = "upload"
+	event.AccountID = &user.ID
+	rec := &responseRecorder{ResponseWriter: w}
+	w = rec
+	defer s.recordActivity(r, rec, &event)
 	name := strings.TrimSpace(r.URL.Query().Get("name"))
 	if !validFileName(name) {
 		writeError(w, http.StatusBadRequest, "name is the file name, 1 to 255 characters")

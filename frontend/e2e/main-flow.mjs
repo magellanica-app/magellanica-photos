@@ -706,10 +706,8 @@ const steps = {
     await page.reload()
     await waitFor('the saved size', () => document.querySelector('[data-testid=grid-edge] input')?.value === '300')
   },
-  'an administrator opens the activity journal, which is off': async () => {
+  'an administrator opens the activity journal': async () => {
     await page.goto(`${BASE}/logs`)
-    await page.getByTestId('activity-disabled').waitFor()
-    // Sign-ins are off, but what was shared and deleted above is recorded.
     await page.getByTestId('activity-events').getByText('Public link created').first().waitFor()
   },
   'an administrator imports a folder for the second user, twice': async () => {

@@ -9,8 +9,7 @@ import (
 	"github.com/magellanica-app/magellanica-photos/backend/internal/auth"
 )
 
-// Changes of access are recorded with the journal of sign-ins and uploads off, and only when they
-// happen.
+// Changes of access are recorded only when they happen.
 func TestJournalOfActions(t *testing.T) {
 	e := setup(t)
 	e.addUser("root", auth.RoleAdmin)
@@ -33,7 +32,7 @@ func TestJournalOfActions(t *testing.T) {
 	wantStatus(t, admin.json(http.MethodPost, "/api/v1/photos/trash/empty", nil), http.StatusNoContent)
 
 	rows, err := e.pool.Query(context.Background(),
-		"SELECT action || ' ' || account_id || ' ' || coalesce(object_id::text, '-') || ' ' || coalesce(detail, '-') FROM activity.events ORDER BY id")
+		"SELECT action || ' ' || account_id || ' ' || coalesce(object_id::text, '-') || ' ' || coalesce(detail, '-') FROM activity.events WHERE action <> 'login' ORDER BY id")
 	if err != nil {
 		t.Fatal(err)
 	}
