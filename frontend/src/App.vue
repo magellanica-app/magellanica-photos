@@ -181,7 +181,10 @@ function requestLogout() {
 }
 
 async function logout() {
-  if (!(await auth.logout())) {
+  uploads.leaving = true
+  const left = await auth.logout()
+  uploads.leaving = false
+  if (!left) {
     useNoticesStore().notify(t('common.sessionUnavailable'), 'error')
     return
   }

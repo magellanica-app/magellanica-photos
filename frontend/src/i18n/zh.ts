@@ -218,6 +218,8 @@ const zh: typeof en = {
     status: '上传失败，状态码 {status}',
     into: '上传到 {album}',
     albumGone: '相册 {album} 已不存在，或你已无权向其中添加照片',
+    sessionEnded: '会话已结束，上传已停止。未发送的文件：{n}。请登录后重试，或重新选择相同的文件：已上传的会被跳过。',
+    notSent: '未发送：会话已结束',
   },
   uploadDialog: {
     title: '上传',

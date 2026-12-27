@@ -4,6 +4,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+- When the session ends during an upload, a notice says how many files were not sent, and after signing in again on the same page they are listed, ready to be retried. Signing in through a provider reloads the page, and the list is lost.
+
 ## 0.8.2 - 2026-12-27
 
 **Before you update:** without `IMAGE_TAG`, the Compose file and the TrueNAS YAML now name a release instead of `latest`. If you run `latest` and want to stay on it, set `IMAGE_TAG=latest` in `.env`, or keep `latest` in your YAML: going back to an older build is not supported.

@@ -217,6 +217,8 @@ const es: typeof en = {
     status: 'Error al subir, estado {status}',
     into: 'En {album}',
     albumGone: 'El álbum {album} ya no existe o ya no puedes añadir a él',
+    sessionEnded: 'La subida se detuvo porque terminó la sesión. Archivos sin enviar: {n}. Inicia sesión y reinténtalo, o vuelve a elegir los mismos archivos: los ya subidos se omiten.',
+    notSent: 'Sin enviar: la sesión terminó',
   },
   uploadDialog: {
     title: 'Subir',

@@ -218,6 +218,8 @@ const it: typeof en = {
     status: 'Caricamento non riuscito con stato {status}',
     into: 'In {album}',
     albumGone: 'L’album {album} non esiste più o non puoi più aggiungervi foto',
+    sessionEnded: 'Il caricamento si è interrotto perché la sessione è terminata. File non inviati: {n}. Accedi e riprova, oppure scegli di nuovo gli stessi file: quelli già caricati vengono saltati.',
+    notSent: 'Non inviato: la sessione è terminata',
   },
   uploadDialog: {
     title: 'Carica',

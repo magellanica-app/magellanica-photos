@@ -88,6 +88,11 @@ export const useUploadsStore = defineStore('uploads', () => {
 
   let queue: Upload[] = []
   let controller = new AbortController()
+  // What a session that ended left unsent, by the account that chose the files. It is shown to
+  // that account only, and lasts as long as the page.
+  const unsent = new Map<number, FailedUpload[]>()
+  // Set while the user signs out, which they confirmed cancels the uploads.
+  const leaving = ref(false)
 
   function session(): UploadSession | null {
     return auth.user ? { owner: auth.user.id, signal: controller.signal } : null
@@ -106,7 +111,16 @@ export const useUploadsStore = defineStore('uploads', () => {
     album.value = null
   }
 
-  watch(() => auth.user?.id, () => {
+  watch(() => auth.user?.id, (id, previous) => {
+    if (previous !== undefined && !leaving.value) {
+      // In flight, queued, and failed before, which keep their reason: none of them is in the library for certain.
+      const notSent = t('uploads.notSent')
+      const left = [...[...sending.value.keys(), ...queue].map(({ file, album }) => ({ file, album, error: notSent })), ...failures.value]
+      if (left.length > 0) {
+        unsent.set(previous, left)
+        useNoticesStore().notify(t('uploads.sessionEnded', { n: left.length }), 'error')
+      }
+    }
     controller.abort()
     controller = new AbortController()
     queue = []
@@ -116,6 +130,13 @@ export const useUploadsStore = defineStore('uploads', () => {
     dialogOpen.value = false
     dialogAlbum.value = null
     resetSummary()
+    const left = id === undefined ? undefined : unsent.get(id)
+    if (left) {
+      unsent.delete(id!)
+      total.value = left.length
+      totalBytes.value = endedBytes.value = bytes(left.map((u) => u.file))
+      failures.value = left
+    }
   }, { flush: 'sync' })
 
   function add(files: File[], into: UploadAlbum | null = null, skippedFiles: string[] = []) {
@@ -334,6 +355,7 @@ export const useUploadsStore = defineStore('uploads', () => {
     landed,
     dialogOpen,
     dialogAlbum,
+    leaving,
     openDialog,
     session,
     add,

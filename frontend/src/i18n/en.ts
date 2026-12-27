@@ -217,6 +217,8 @@ export default {
     status: 'Upload failed with status {status}',
     into: 'Into {album}',
     albumGone: 'The album {album} no longer exists, or you can no longer add to it',
+    sessionEnded: 'Uploading stopped as the session ended. Files not sent: {n}. Sign in and retry them, or choose the same files again: those already uploaded are skipped.',
+    notSent: 'Not sent: the session ended',
   },
   uploadDialog: {
     title: 'Upload',

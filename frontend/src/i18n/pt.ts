@@ -218,6 +218,8 @@ const pt: typeof en = {
     status: 'Falha no envio com status {status}',
     into: 'Para {album}',
     albumGone: 'O álbum {album} não existe mais ou você não pode mais adicionar a ele',
+    sessionEnded: 'O envio parou porque a sessão terminou. Arquivos não enviados: {n}. Entre e tente novamente, ou escolha os mesmos arquivos outra vez: os já enviados são ignorados.',
+    notSent: 'Não enviado: a sessão terminou',
   },
   uploadDialog: {
     title: 'Enviar',

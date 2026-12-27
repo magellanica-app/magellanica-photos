@@ -218,6 +218,8 @@ const fr: typeof en = {
     status: 'Échec de l’importation, statut {status}',
     into: 'Dans {album}',
     albumGone: 'L’album {album} n’existe plus, ou vous ne pouvez plus y ajouter',
+    sessionEnded: 'L’envoi s’est arrêté, car la session a pris fin. Fichiers non envoyés : {n}. Connectez-vous et réessayez, ou choisissez à nouveau les mêmes fichiers : ceux déjà envoyés sont ignorés.',
+    notSent: 'Non envoyé : la session a pris fin',
   },
   uploadDialog: {
     title: 'Importer',

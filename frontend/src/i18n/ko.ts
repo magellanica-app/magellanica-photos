@@ -218,6 +218,8 @@ const ko: typeof en = {
     status: '업로드 실패 (상태 {status})',
     into: '{album}(으)로',
     albumGone: '앨범 {album}이(가) 없거나 더 이상 추가할 수 없습니다',
+    sessionEnded: '세션이 종료되어 업로드가 중단되었습니다. 보내지 않은 파일: {n}. 로그인해 다시 시도하거나 같은 파일을 다시 선택하세요. 이미 업로드한 파일은 건너뜁니다.',
+    notSent: '보내지 않음: 세션이 종료되었습니다',
   },
   uploadDialog: {
     title: '업로드',

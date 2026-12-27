@@ -217,6 +217,8 @@ const de: typeof en = {
     status: 'Hochladen fehlgeschlagen mit Status {status}',
     into: 'In {album}',
     albumGone: 'Das Album {album} existiert nicht mehr, oder du darfst ihm nichts mehr hinzufügen',
+    sessionEnded: 'Das Hochladen wurde abgebrochen, weil die Sitzung beendet ist. Nicht gesendete Dateien: {n}. Melde dich an und versuche es erneut, oder wähle dieselben Dateien noch einmal: bereits hochgeladene werden übersprungen.',
+    notSent: 'Nicht gesendet: Sitzung beendet',
   },
   uploadDialog: {
     title: 'Hochladen',
