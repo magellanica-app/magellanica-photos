@@ -694,7 +694,7 @@ export default {
     purge: 'Delete photos',
     purging: 'Deleting…',
     purgeTitle: 'Delete all photos of {login}',
-    purgeText: 'All photos of this user, the trash included, and their files are deleted for good. The account stays, and so do the files of their library folders. This cannot be undone.',
+    purgeText: 'All photos of this user, the trash included, and their files are deleted for good. The account stays, and so do the files of their library folders. This cannot be undone. They also leave the albums of other people.',
     purgeConfirm: 'Type the login {login} to confirm',
   },
   logs: {
@@ -977,6 +977,8 @@ export default {
     loginFormat: 'A login must be 2 to 64 characters: letters, digits, dot, dash or underscore',
     loginTaken: 'This login is taken',
     ownRole: 'You cannot change your own role or disable yourself',
+    disableFirst: 'Disable the user first',
+    loginMismatch: 'The login does not match',
     nameLength: 'A name must be 1 to {max} characters, without control characters',
     tagTaken: 'You already have a tag with this name',
     folderLinked: 'This folder is already linked to an album',

@@ -2932,8 +2932,6 @@ SET deleted_at = now(),
 WHERE owner_id = $1 AND deleted_at IS NULL AND purged_at IS NULL AND source_path IS NULL
 `
 
-// Everything a user has in the library, moved to the trash to be deleted for good. Files in
-// library folders are not the application's to delete and stay.
 func (q *Queries) TrashAllPhotos(ctx context.Context, ownerID int64) error {
 	_, err := q.db.Exec(ctx, trashAllPhotos, ownerID)
 	return err
@@ -2965,5 +2963,21 @@ type TrashPhotosParams struct {
 // shown above them, and not on their own.
 func (q *Queries) TrashPhotos(ctx context.Context, arg TrashPhotosParams) error {
 	_, err := q.db.Exec(ctx, trashPhotos, arg.Ids, arg.ActorID, arg.ActorIsAdmin)
+	return err
+}
+
+const unpairFolderPhotos = `-- name: UnpairFolderPhotos :exec
+DELETE FROM photo_links l
+USING photos s, photos h
+WHERE s.id = l.shown_id AND h.id = l.hidden_id AND s.owner_id = $1
+  AND (s.source_path IS NULL) <> (h.source_path IS NULL)
+`
+
+// Everything a user has in the library, moved to the trash to be deleted for good. Files in
+// library folders are not the application's to delete and stay.
+// Separates the pairs made of a stored file and a file of a library folder, so that the one can
+// be deleted and the other kept.
+func (q *Queries) UnpairFolderPhotos(ctx context.Context, ownerID int64) error {
+	_, err := q.db.Exec(ctx, unpairFolderPhotos, ownerID)
 	return err
 }

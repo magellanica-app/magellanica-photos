@@ -694,7 +694,7 @@ const it: typeof en = {
     purge: 'Elimina foto',
     purging: 'Eliminazione…',
     purgeTitle: 'Elimina tutte le foto di {login}',
-    purgeText: 'Tutte le foto di questo utente, cestino compreso, e i relativi file vengono eliminati per sempre. L’account rimane, così come i file delle sue cartelle di libreria. L’operazione non si può annullare.',
+    purgeText: 'Tutte le foto di questo utente, cestino compreso, e i relativi file vengono eliminati per sempre. L’account rimane, così come i file delle sue cartelle di libreria. L’operazione non si può annullare. Scompaiono anche dagli album degli altri.',
     purgeConfirm: 'Digita il nome utente {login} per confermare',
   },
   logs: {
@@ -977,6 +977,8 @@ const it: typeof en = {
     loginFormat: 'Un nome utente deve avere da 2 a 64 caratteri: lettere, cifre, punto, trattino o trattino basso',
     loginTaken: 'Questo nome utente è già in uso',
     ownRole: 'Non puoi cambiare il tuo ruolo né disattivarti',
+    disableFirst: 'Prima disattiva l’utente',
+    loginMismatch: 'Il nome utente non corrisponde',
     nameLength: 'Un nome deve avere da 1 a {max} caratteri, senza caratteri di controllo',
     tagTaken: 'Hai già un tag con questo nome',
     folderLinked: 'Questa cartella è già collegata a un album',

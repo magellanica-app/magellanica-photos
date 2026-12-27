@@ -694,7 +694,7 @@ const fr: typeof en = {
     purge: 'Supprimer les photos',
     purging: 'Suppression…',
     purgeTitle: 'Supprimer toutes les photos de {login}',
-    purgeText: 'Toutes les photos de cet utilisateur, corbeille comprise, et leurs fichiers sont supprimés définitivement. Le compte reste, ainsi que les fichiers de ses dossiers de bibliothèque. Cette action est irréversible.',
+    purgeText: 'Toutes les photos de cet utilisateur, corbeille comprise, et leurs fichiers sont supprimés définitivement. Le compte reste, ainsi que les fichiers de ses dossiers de bibliothèque. Cette action est irréversible. Elles disparaissent aussi des albums des autres.',
     purgeConfirm: 'Saisissez l’identifiant {login} pour confirmer',
   },
   logs: {
@@ -977,6 +977,8 @@ const fr: typeof en = {
     loginFormat: 'Un identifiant doit compter de 2 à 64 caractères : lettres, chiffres, point, tiret ou tiret bas',
     loginTaken: 'Cet identifiant est déjà pris',
     ownRole: 'Vous ne pouvez ni changer votre propre rôle ni vous désactiver',
+    disableFirst: 'Désactivez d’abord l’utilisateur',
+    loginMismatch: 'L’identifiant ne correspond pas',
     nameLength: 'Un nom doit compter de 1 à {max} caractères, sans caractères de contrôle',
     tagTaken: 'Vous avez déjà une étiquette de ce nom',
     folderLinked: 'Ce dossier est déjà lié à un album',

@@ -694,7 +694,7 @@ const pt: typeof en = {
     purge: 'Excluir fotos',
     purging: 'Excluindo…',
     purgeTitle: 'Excluir todas as fotos de {login}',
-    purgeText: 'Todas as fotos deste usuário, incluindo a lixeira, e os arquivos delas são excluídos para sempre. A conta permanece, assim como os arquivos das pastas de biblioteca dele. Não é possível desfazer.',
+    purgeText: 'Todas as fotos deste usuário, incluindo a lixeira, e os arquivos delas são excluídos para sempre. A conta permanece, assim como os arquivos das pastas de biblioteca dele. Não é possível desfazer. Elas também saem dos álbuns de outras pessoas.',
     purgeConfirm: 'Digite o login {login} para confirmar',
   },
   logs: {
@@ -977,6 +977,8 @@ const pt: typeof en = {
     loginFormat: 'O usuário deve ter de 2 a 64 caracteres: letras, números, ponto, hífen ou sublinhado',
     loginTaken: 'Este usuário já existe',
     ownRole: 'Você não pode alterar sua própria função nem se desativar',
+    disableFirst: 'Desative o usuário primeiro',
+    loginMismatch: 'O login não confere',
     nameLength: 'O nome deve ter de 1 a {max} caracteres, sem caracteres de controle',
     tagTaken: 'Você já tem uma etiqueta com este nome',
     folderLinked: 'Esta pasta já está vinculada a um álbum',

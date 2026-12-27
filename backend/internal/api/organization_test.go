@@ -581,12 +581,19 @@ func TestDisabledUser(t *testing.T) {
 	}
 	const list = "/api/v1/photos?withShared=true"
 	wantIDs(t, anna.photoIDs(list), id)
+	album := boris.newAlbum(t, "Trip", id)
+	shareAlbum(t, boris, album, map[string]any{"visibility": "all"})
+	albumPath := "/api/v1/albums/" + itoa(album)
+	wantStatus(t, anna.get(albumPath), http.StatusOK)
 
 	path := "/api/v1/users/" + itoa(photo.OwnerID)
 	confirm := map[string]any{"login": "boris"}
 	wantStatus(t, admin.json(http.MethodPost, path+"/purge-photos", confirm), http.StatusConflict)
 	wantStatus(t, admin.json(http.MethodPatch, path, map[string]any{"disabled": true}), http.StatusOK)
 	wantIDs(t, anna.photoIDs(list))
+	wantStatus(t, anna.get(albumPath), http.StatusNotFound)
+	// The administrator still has the photos, under their owner.
+	wantIDs(t, admin.photoIDs("/api/v1/photos/all?owner="+itoa(photo.OwnerID)), id)
 
 	wantStatus(t, anna.json(http.MethodPost, path+"/purge-photos", confirm), http.StatusForbidden)
 	wantStatus(t, admin.json(http.MethodPost, path+"/purge-photos", map[string]any{"login": "anna"}), http.StatusBadRequest)

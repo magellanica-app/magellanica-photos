@@ -232,6 +232,10 @@ func (s *server) purgeUserPhotos(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "the login does not match")
 		return
 	}
+	if err := s.Queries.UnpairFolderPhotos(ctx, id); err != nil {
+		internalError(w, r, err)
+		return
+	}
 	if err := s.Queries.TrashAllPhotos(ctx, id); err != nil {
 		internalError(w, r, err)
 		return

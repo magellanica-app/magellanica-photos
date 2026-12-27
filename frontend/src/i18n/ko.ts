@@ -693,7 +693,7 @@ const ko: typeof en = {
     purge: '사진 삭제',
     purging: '삭제 중…',
     purgeTitle: '{login}의 모든 사진 삭제',
-    purgeText: '휴지통을 포함해 이 사용자의 모든 사진과 파일이 영구 삭제됩니다. 계정과 라이브러리 폴더의 파일은 남습니다. 되돌릴 수 없습니다.',
+    purgeText: '휴지통을 포함해 이 사용자의 모든 사진과 파일이 영구 삭제됩니다. 계정과 라이브러리 폴더의 파일은 남습니다. 되돌릴 수 없습니다. 다른 사람의 앨범에서도 사라집니다.',
     purgeConfirm: '확인하려면 로그인 이름 {login}을(를) 입력하세요',
   },
   logs: {
@@ -976,6 +976,8 @@ const ko: typeof en = {
     loginFormat: '아이디는 2~64자의 영문자, 숫자, 마침표, 하이픈, 밑줄이어야 합니다',
     loginTaken: '이미 사용 중인 아이디입니다',
     ownRole: '자신의 역할을 바꾸거나 자신을 비활성화할 수 없습니다',
+    disableFirst: '먼저 사용자를 비활성화하세요',
+    loginMismatch: '로그인 이름이 일치하지 않습니다',
     nameLength: '이름은 제어 문자 없이 1~{max}자여야 합니다',
     tagTaken: '이 이름의 태그가 이미 있습니다',
     folderLinked: '이 폴더는 이미 앨범에 연결되어 있습니다',

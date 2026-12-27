@@ -473,6 +473,14 @@ RETURNING *;
 
 -- Everything a user has in the library, moved to the trash to be deleted for good. Files in
 -- library folders are not the application's to delete and stay.
+-- Separates the pairs made of a stored file and a file of a library folder, so that the one can
+-- be deleted and the other kept.
+-- name: UnpairFolderPhotos :exec
+DELETE FROM photo_links l
+USING photos s, photos h
+WHERE s.id = l.shown_id AND h.id = l.hidden_id AND s.owner_id = @owner_id
+  AND (s.source_path IS NULL) <> (h.source_path IS NULL);
+
 -- name: TrashAllPhotos :exec
 UPDATE photos
 SET deleted_at = now(),

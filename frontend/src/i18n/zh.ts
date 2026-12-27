@@ -693,7 +693,7 @@ const zh: typeof en = {
     purge: '删除照片',
     purging: '正在删除…',
     purgeTitle: '删除 {login} 的所有照片',
-    purgeText: '该用户的所有照片（包括回收站中的）及其文件将被永久删除。账户以及其照片库文件夹中的文件会保留。此操作无法撤销。',
+    purgeText: '该用户的所有照片（包括回收站中的）及其文件将被永久删除。账户以及其照片库文件夹中的文件会保留。此操作无法撤销。它们也会从其他人的相册中消失。',
     purgeConfirm: '输入登录名 {login} 以确认',
   },
   logs: {
@@ -976,6 +976,8 @@ const zh: typeof en = {
     loginFormat: '用户名长度必须为 2 到 64 个字符：字母、数字、点、短横线或下划线',
     loginTaken: '此用户名已被使用',
     ownRole: '你不能更改自己的角色，也不能停用自己',
+    disableFirst: '请先停用该用户',
+    loginMismatch: '登录名不匹配',
     nameLength: '名称长度必须为 1 到 {max} 个字符，且不含控制字符',
     tagTaken: '你已有同名标签',
     folderLinked: '此文件夹已关联到相册',

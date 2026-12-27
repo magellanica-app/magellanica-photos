@@ -693,7 +693,7 @@ const de: typeof en = {
     purge: 'Fotos löschen',
     purging: 'Wird gelöscht…',
     purgeTitle: 'Alle Fotos von {login} löschen',
-    purgeText: 'Alle Fotos dieses Benutzers, auch die im Papierkorb, und ihre Dateien werden endgültig gelöscht. Das Konto bleibt, ebenso die Dateien in seinen Bibliotheksordnern. Das lässt sich nicht rückgängig machen.',
+    purgeText: 'Alle Fotos dieses Benutzers, auch die im Papierkorb, und ihre Dateien werden endgültig gelöscht. Das Konto bleibt, ebenso die Dateien in seinen Bibliotheksordnern. Das lässt sich nicht rückgängig machen. Sie verschwinden auch aus den Alben anderer.',
     purgeConfirm: 'Zur Bestätigung den Anmeldenamen {login} eingeben',
   },
   logs: {
@@ -976,6 +976,8 @@ const de: typeof en = {
     loginFormat: 'Ein Benutzername muss 2 bis 64 Zeichen lang sein: Buchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich',
     loginTaken: 'Dieser Benutzername ist vergeben',
     ownRole: 'Du kannst deine eigene Rolle nicht ändern und dich nicht selbst deaktivieren',
+    disableFirst: 'Deaktivieren Sie zuerst den Benutzer',
+    loginMismatch: 'Der Anmeldename stimmt nicht überein',
     nameLength: 'Ein Name muss 1 bis {max} Zeichen lang sein, ohne Steuerzeichen',
     tagTaken: 'Du hast bereits ein Schlagwort mit diesem Namen',
     folderLinked: 'Dieser Ordner ist bereits mit einem Album verknüpft',

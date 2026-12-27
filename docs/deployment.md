@@ -599,7 +599,7 @@ A build for an architecture other than the machine's own, such as `linux/amd64` 
 
 ## Checking an image
 
-The images published since 0.8.3 carry a signed [attestation](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations) that says the workflow of this repository built them. With the [GitHub CLI](https://cli.github.com), signed in:
+The images published after 0.8.3 carry a signed [attestation](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations) that says the workflow of this repository built them. With the [GitHub CLI](https://cli.github.com), signed in:
 
 ```sh
 gh attestation verify oci://ghcr.io/magellanica-app/magellanica-photos:<tag> --repo magellanica-app/magellanica-photos
