@@ -133,6 +133,8 @@ Text search leaves out photos less similar to the query than a threshold the ser
 
 Once the service is up, the application finds it within 30 seconds and embeds all processed photos in the background. The administration page shows the progress. The service has no automated tests during the stage 7 spike; the backend tests use a fake service.
 
+On an Intel machine, `ML_OPENVINO=CPU` or `ML_OPENVINO=GPU` runs the model with OpenVINO instead of PyTorch, with the same vectors. The first start converts the model into the Hugging Face cache. The graphics need Intel's OpenCL runtime on the host, and in a container the render node and its group.
+
 ### Face inference
 
 The existing ML service can optionally detect faces and compute face vectors on its host CPU. Enable it on a trusted home-network host with `ML_FACES=1` and an `ML_TOKEN`:

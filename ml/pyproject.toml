@@ -18,3 +18,6 @@ package = false
 
 [project.optional-dependencies]
 faces = ["opencv-python-headless==5.1.0.95"]
+openvino = [
+    "openvino>=2026.5.1",
+]

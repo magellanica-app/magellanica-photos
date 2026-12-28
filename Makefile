@@ -7,7 +7,7 @@ DEV_DATABASE_URL = postgres://photos:photos@localhost:5432/photos
 BENCH_OUT ?= .bench
 ML_PORT ?= 8090
 # ML_FACES=1 turns on face inference, with the OpenCV extra it needs.
-ML_UV_ARGS ?= $(if $(filter 1 true yes,$(ML_FACES)),--extra faces,)
+ML_UV_ARGS ?= $(if $(filter 1 true yes,$(ML_FACES)),--extra faces,) $(if $(ML_OPENVINO),--extra openvino,)
 # The volume keeps its old name so that existing development databases survive the
 # rename to Magellanica Photos.
 DEV_DB_VOLUME = fuchsia-photos-dev-db

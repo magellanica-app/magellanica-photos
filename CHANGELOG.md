@@ -6,6 +6,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 **Before you update:** dump the database: this version changes it.
 
+- A text search no longer waits for the whole batch of photos the ML service is embedding on the CPU.
+- The ML service can run its model with OpenVINO on an Intel processor or its graphics, set by `ML_OPENVINO`.
 - Published images carry a signed attestation of their build, see "Checking an image" in the deployment guide.
 - The activity journal now also records who changed access or deleted something: users and passwords, sessions and phones, sharing and public links, deletions for good, library folders, imports and settings.
 - The activity journal is always on: `ACTIVITY_LOG` is gone, and web sign-ins and uploads are recorded on every installation.

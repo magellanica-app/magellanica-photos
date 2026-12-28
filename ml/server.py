@@ -10,6 +10,7 @@ import io
 import hmac
 import os
 import threading
+from contextlib import contextmanager
 
 import torch
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, UploadFile
@@ -54,12 +55,63 @@ def pick_device() -> str:
     return "cpu"
 
 
-DEVICE = pick_device()
-# float32 everywhere, so that vectors match across devices.
-model = AutoModel.from_pretrained(MODEL_NAME, dtype=torch.float32).to(DEVICE).eval()
+# CPU or GPU runs the model with OpenVINO instead of PyTorch.
+OPENVINO_DEVICE = os.environ.get("ML_OPENVINO", "").upper()
 processor = AutoProcessor.from_pretrained(MODEL_NAME)
-# One model on one device: run one request at a time.
-lock = threading.Lock()
+if OPENVINO_DEVICE:
+    from openvino_model import OpenVINOModel
+
+    DEVICE = "cpu"  # where the tensors are
+    DEVICE_NAME = f"openvino:{OPENVINO_DEVICE.lower()}"
+    openvino_model = OpenVINOModel(MODEL_NAME, OPENVINO_DEVICE, processor.image_processor.size["height"], TEXT_LENGTH)
+else:
+    DEVICE = DEVICE_NAME = pick_device()
+    openvino_model = None
+    # float32 everywhere, so that vectors match across devices.
+    model = AutoModel.from_pretrained(MODEL_NAME, dtype=torch.float32).to(DEVICE).eval()
+# On the CPU photos go through the model one at a time, so that a search waits
+# for one photo and not for the whole batch.
+# OpenVINO takes one photo at a time on any device.
+IMAGE_CHUNK = 1 if DEVICE == "cpu" else MAX_BATCH
+
+
+class ModelLock:
+    """One model on one device: one run at a time, texts before photos."""
+
+    def __init__(self) -> None:
+        self._changed = threading.Condition()
+        self._busy = False
+        self._texts = 0
+
+    @contextmanager
+    def text(self):
+        with self._changed:
+            self._texts += 1
+            self._changed.wait_for(lambda: not self._busy)
+            self._texts -= 1
+            self._busy = True
+        with self._release():
+            yield
+
+    @contextmanager
+    def photos(self):
+        with self._changed:
+            self._changed.wait_for(lambda: not self._busy and not self._texts)
+            self._busy = True
+        with self._release():
+            yield
+
+    @contextmanager
+    def _release(self):
+        try:
+            yield
+        finally:
+            with self._changed:
+                self._busy = False
+                self._changed.notify_all()
+
+
+lock = ModelLock()
 
 app = FastAPI(title="Magellanica Photos ML")
 
@@ -86,7 +138,9 @@ def text_features(text: str) -> torch.Tensor:
     inputs = processor(
         text=[text], padding="max_length", max_length=TEXT_LENGTH, truncation=True, return_tensors="pt"
     ).to(DEVICE)
-    with lock, torch.inference_mode():
+    if openvino_model is not None:
+        return openvino_model.text_features(inputs["input_ids"])
+    with lock.text(), torch.inference_mode():
         return as_tensor(model.get_text_features(**inputs))
 
 
@@ -95,7 +149,7 @@ DIMENSIONS = text_features("photo").shape[-1]
 
 @app.get("/health", dependencies=[Depends(check_token)])
 async def health() -> dict:
-    status = {"model": MODEL_ID, "dimensions": DIMENSIONS, "device": DEVICE, "minSimilarity": MIN_SIMILARITY_FOR_MODEL}
+    status = {"model": MODEL_ID, "dimensions": DIMENSIONS, "device": DEVICE_NAME, "minSimilarity": MIN_SIMILARITY_FOR_MODEL}
     if face_inference is not None:
         status["faces"] = {
             "model": face_inference.model,
@@ -165,10 +219,13 @@ def embed_image(images: list[UploadFile]) -> dict:
             positions.append(i)
         except Exception as error:  # noqa: BLE001 - any decoding failure is reported per image
             results[i] = {"error": f"decode: {error}"}
-    if decoded:
-        inputs = processor(images=decoded, return_tensors="pt").to(DEVICE)
-        with lock, torch.inference_mode():
-            features = as_tensor(model.get_image_features(**inputs))
-        for position, embedding in zip(positions, normalized(features)):
+    for start in range(0, len(decoded), IMAGE_CHUNK):
+        inputs = processor(images=decoded[start : start + IMAGE_CHUNK], return_tensors="pt").to(DEVICE)
+        if openvino_model is not None:
+            features = openvino_model.image_features(inputs["pixel_values"])
+        else:
+            with lock.photos(), torch.inference_mode():
+                features = as_tensor(model.get_image_features(**inputs))
+        for position, embedding in zip(positions[start : start + IMAGE_CHUNK], normalized(features)):
             results[position] = {"embedding": embedding}
     return {"model": MODEL_ID, "results": results}
