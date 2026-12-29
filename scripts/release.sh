@@ -49,7 +49,7 @@ if echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
 	rm -f README.md.bak
 	# The release that runs without IMAGE_TAG, and the one in the TrueNAS YAML.
 	sed -E -i.bak "s|(IMAGE_TAG:-)[0-9.]+\}|\1$version}|" deploy/compose.image.yaml
-	sed -E -i.bak "s|^( *image: ghcr.io/magellanica-app/magellanica-photos:)[0-9.]+\$|\1$version|" docs/deployment.md
+	sed -E -i.bak "s|^( *image: ghcr.io/magellanica-app/magellanica-photos(-ml)?:)[0-9.]+\$|\1$version|" docs/deployment.md
 	rm -f deploy/compose.image.yaml.bak docs/deployment.md.bak
 fi
 

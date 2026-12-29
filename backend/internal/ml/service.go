@@ -22,7 +22,7 @@ import (
 const (
 	// MaxAttempts is how often a photo may fail before the job skips it.
 	MaxAttempts = 3
-	batchSize   = 16
+	batchSize   = 8
 	// A run of the job ends after this long and the next one goes on, so that
 	// a large library does not hold one job for hours.
 	runLength  = 10 * time.Minute

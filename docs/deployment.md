@@ -300,15 +300,82 @@ A RAW and JPEG from the same owner are paired if the base name, capture time inc
 
 ## Search and people
 
-Search by description, similar photos and People need the ML service, which runs on another machine of the home network, such as a Mac or a computer with a graphics card, as described in the [development guide](development.md#ml-service). Without it the library works as before.
+Search by description, similar photos and People need the ML service. Without it the library works as before. It runs as a container next to the application or on another machine of the home network.
 
-Start the service on that machine with a token, and with `ML_FACES=1` for People:
+The image is `ghcr.io/magellanica-app/magellanica-photos-ml`, with the same tags as the application's; it is published from the release after 0.8.3. Before that, give the `ml` service the tag `latest` in its own `image` line: `IMAGE_TAG=latest` would move the application to the newest `master` too, with its database migrations, so [dump the database](#updating) first if you do that. For `linux/amd64` it can also run the model with OpenVINO on an Intel processor or its graphics. It has no CUDA: on a computer with an NVIDIA card or on a Mac, run it from source, as below.
+
+Time for a photo, measured on an Intel N150, without faces:
+
+| | A photo |
+|---|---|
+| PyTorch, the default | 4.6 s |
+| `ML_OPENVINO=CPU` | 4.5 s |
+| `ML_OPENVINO=GPU` | 0.8 s |
+
+Finding faces adds about 1.5 s a photo. Allow the container 4 GB of memory: on the graphics it took 2.8 GB during an hour of embedding with the face model loaded, and the first start with OpenVINO, which converts the model, takes more. The first start also downloads the models from Hugging Face, about 1.5 GB for search and 40 MB for faces, and the service answers only after that.
+
+### Next to the application
+
+With the Compose file, add to `.env`, and run `docker compose up -d`:
+
+```sh
+COMPOSE_PROFILES=ml
+ML_URL=http://ml:8090
+ML_TOKEN=<change-me>
+# On an Intel N150 or another processor with graphics, also uncomment devices and
+# group_add of the ml service in the Compose file:
+# ML_OPENVINO=GPU
+```
+
+On TrueNAS, create a dataset `ml-cache` owned by the user `apps` (568), add to the `environment` of `app`:
+
+```yaml
+      ML_URL: http://ml:8090
+      ML_TOKEN: <change-me>
+```
+
+and add the service under `services`. Leave out `ML_OPENVINO`, `devices` and `group_add` without Intel graphics; the group is what `stat -c %g /dev/dri/renderD128` says.
+
+```yaml
+  ml:
+    image: ghcr.io/magellanica-app/magellanica-photos-ml:0.8.3
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    environment:
+      ML_TOKEN: <change-me>
+      ML_FACES: '1'
+      ML_OPENVINO: GPU
+    group_add:
+      - '107'
+    devices:
+      - /dev/dri/renderD128:/dev/dri/renderD128
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+    volumes:
+      - /mnt/pool/magellanica/ml-cache:/cache
+```
+
+### On another machine
+
+Start the service there with a token, and with `ML_FACES=1` for People. From source, as described in the [development guide](development.md#ml-service):
 
 ```sh
 ML_TOKEN=<token> ML_FACES=1 make ml
 ```
 
-The first start downloads the models from Hugging Face, about 1.5 GB for search and 40 MB for faces. Then set `ML_URL` to the service's address, such as `http://mac.local:8090`, and `ML_TOKEN` to the same token for the application, in `.env` or in the TrueNAS YAML under `app` → `environment`, and restart it. The application finds the service within 30 seconds. The administration page shows the progress of search, and People fill in from the photos already in the library. Old and faded photos where no face is found at once are checked again with stretched contrast, which also finds faces in flowers and leaves; such faces join People only from the confidence set under People on the administration page (0.75 by default, lower it for a library of film scans). Update the ML service together with the application: People pause until it reports face scores.
+or from the image:
+
+```sh
+docker run -d --restart unless-stopped -p 8090:8090 -e ML_TOKEN=<token> -e ML_FACES=1 -v ml_cache:/cache ghcr.io/magellanica-app/magellanica-photos-ml:latest
+```
+
+Then set `ML_URL` to the service's address, such as `http://mac.local:8090`, and `ML_TOKEN` to the same token for the application, in `.env` or in the TrueNAS YAML under `app` → `environment`, and restart it. The application finds the service within 30 seconds. The administration page shows the progress of search, and People fill in from the photos already in the library. Old and faded photos where no face is found at once are checked again with stretched contrast, which also finds faces in flowers and leaves; such faces join People only from the confidence set under People on the administration page (0.75 by default, lower it for a library of film scans). Update the ML service together with the application: People pause until it reports face scores.
 
 The token travels over plain HTTP, and face vectors are biometric data, so keep the service on the home network. The application logs a warning at each start while `ML_URL` or `TRANSCODER_URL` is an `http` address of another machine (not loopback, not a service of the same compose network); it still works.
 
@@ -1024,7 +1091,7 @@ sudo docker exec -it <container> magellanica-photos create-admin admin
 
 ### Updates
 
-The YAML below names a release, so TrueNAS shows no update: to move to a new release, change the tag in **Edit**, in both `app` and `media`. With `latest` instead, the newest build of `master`, TrueNAS shows **Update** on the app when the image in the registry differs. Either way the new image recreates the containers, and migrations run on start.
+The YAML below names a release, so TrueNAS shows no update: to move to a new release, change the tag in **Edit**, in `app`, `media` and, if it is there, `ml`. With `latest` instead, the newest build of `master`, TrueNAS shows **Update** on the app when the image in the registry differs. Either way the new image recreates the containers, and migrations run on start.
 
 Before updating, note the version on the sign-in page, and dump the database in the TrueNAS shell, with the name of the `backup` container from `sudo docker ps`:
 

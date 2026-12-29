@@ -6,6 +6,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 **Before you update:** dump the database: this version changes it.
 
+- The ML service is published as a container image, `magellanica-photos-ml`, and can run next to the application, see "Search and people" in the deployment guide.
+- The application sends the ML service 8 photos at a time, not 16, so that a slow processor answers in time.
 - A text search no longer waits for the whole batch of photos the ML service is embedding on the CPU.
 - The ML service can run its model with OpenVINO on an Intel processor or its graphics, set by `ML_OPENVINO`.
 - The ML service starts from its cached models without asking Hugging Face, which could hold a start up for a minute when it limited requests.

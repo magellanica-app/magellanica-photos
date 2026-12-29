@@ -148,6 +148,9 @@ VERSION_ARG = --build-arg VERSION="$$(git describe --tags --match 'v*' --long --
 image:
 	docker buildx build --platform $(PLATFORM) $(VERSION_ARG) --load -f deploy/Dockerfile -t magellanica-photos:latest .
 
+ml-image:
+	docker buildx build --platform $(PLATFORM) --load -f deploy/Dockerfile.ml -t magellanica-photos-ml:latest .
+
 release:
 	scripts/release.sh "$(VERSION)"
 

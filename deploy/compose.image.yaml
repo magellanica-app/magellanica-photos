@@ -159,6 +159,40 @@ services:
       # Temporary files, on a volume of each replica's own.
       - /var/tmp
 
+  # The ML service for search by description, similar photos and people, started with
+  # COMPOSE_PROFILES=ml in .env. See "Search and people" in docs/deployment.md.
+  ml:
+    profiles: [ml]
+    image: ghcr.io/magellanica-app/magellanica-photos-ml:${IMAGE_TAG:-0.8.3}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    environment:
+      ML_TOKEN: ${ML_TOKEN:-}
+      # Faces need the token.
+      ML_FACES: ${ML_FACES:-1}
+      # CPU or GPU runs the model with OpenVINO on Intel, amd64 only.
+      ML_OPENVINO: ${ML_OPENVINO:-}
+    # For ML_OPENVINO=GPU: the render node and its group, from stat -c %g /dev/dri/renderD128.
+    # devices:
+    #   - /dev/dri/renderD128:/dev/dri/renderD128
+    # group_add:
+    #   - '107'
+    deploy:
+      resources:
+        limits:
+          memory: ${ML_MEMORY_LIMIT:-4G}
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+    volumes:
+      - ml_cache:/cache
+
   # Dumps the database every night and keeps the latest dumps. See "Backups" in
   # docs/deployment.md. $$ stands for $ in the script.
   backup:
@@ -286,6 +320,8 @@ services:
 
 volumes:
   media_socket:
+  # The downloaded models.
+  ml_cache:
 
 # Part of this file, so the NAS needs nothing else.
 configs:

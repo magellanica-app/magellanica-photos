@@ -117,7 +117,7 @@ A new migration file has an empty `Up` and `Down` section, and both must be fill
 
 ## ML service
 
-`ml/` holds the ML service: Python, FastAPI and PyTorch, with dependencies managed by uv. It runs natively, as Docker on macOS has no access to the GPU.
+`ml/` holds the ML service: Python, FastAPI and PyTorch, with dependencies managed by uv. It runs natively, as Docker on macOS has no access to the GPU. `make ml-image` builds its container image from `deploy/Dockerfile.ml`, which CI publishes, see [Search and people](deployment.md#search-and-people).
 
 | Task | Command |
 |---|---|

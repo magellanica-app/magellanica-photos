@@ -172,6 +172,12 @@ async def health() -> dict:
     return status
 
 
+@app.get("/healthz")
+async def healthz() -> dict:
+    """For a container's health check, which has no token: says only that the models are loaded."""
+    return {"status": "ok"}
+
+
 @app.post("/faces", dependencies=[Depends(check_token)])
 async def detect_faces(request: Request) -> dict:
     if face_inference is None:

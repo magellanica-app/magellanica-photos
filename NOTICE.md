@@ -34,4 +34,4 @@ Place names come from [GeoNames](https://www.geonames.org), licensed [CC BY 4.0]
 
 ## Other software in the images
 
-The container images carry the license texts of the Go modules, JavaScript packages and fonts they are built from, and of FFmpeg and LibRaw with the address of their source, in `/usr/share/doc/magellanica-photos/third-party/`. Debian packages keep theirs in `/usr/share/doc/`.
+The container images carry the license texts of the Go modules, JavaScript packages and fonts they are built from, and of FFmpeg and LibRaw with the address of their source, in `/usr/share/doc/magellanica-photos/third-party/`. Debian packages keep theirs in `/usr/share/doc/`, and the Python packages of the ML service's image beside their code. `tokenizers` and `kernels` carry none there: their Apache License 2.0 is in `third-party/`. The models that service downloads at its first start are not part of the image.
