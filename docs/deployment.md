@@ -338,7 +338,7 @@ and add the service under `services`. Leave out `ML_OPENVINO`, `devices` and `gr
 
 ```yaml
   ml:
-    image: ghcr.io/magellanica-app/magellanica-photos-ml:0.8.3
+    image: ghcr.io/magellanica-app/magellanica-photos-ml:0.9.0
     restart: unless-stopped
     read_only: true
     tmpfs:
@@ -815,7 +815,7 @@ services:
       start_period: 60s
 
   app:
-    image: ghcr.io/magellanica-app/magellanica-photos:0.8.3
+    image: ghcr.io/magellanica-app/magellanica-photos:0.9.0
     restart: unless-stopped
     user: '568:568'
     read_only: true
@@ -870,7 +870,7 @@ services:
           memory: 1G
 
   media:
-    image: ghcr.io/magellanica-app/magellanica-photos:0.8.3
+    image: ghcr.io/magellanica-app/magellanica-photos:0.9.0
     command: [magellanica-photos, media]
     restart: unless-stopped
     user: '568:568'

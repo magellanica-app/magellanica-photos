@@ -4,6 +4,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+## 0.9.0 - 2026-12-29
+
 **Before you update:** dump the database: this version changes it.
 
 - The ML service is published as a container image, `magellanica-photos-ml`, and can run next to the application, see "Search and people" in the deployment guide.

@@ -65,17 +65,17 @@ Supported formats: JPEG, PNG, WebP, HEIC and TIFF photos, MP4 (including XAVC), 
 
 ## Quick start
 
-This runs release `0.8.3` with PostgreSQL and the nightly backup, over HTTPS. Run the commands on the NAS:
+This runs release `0.9.0` with PostgreSQL and the nightly backup, over HTTPS. Run the commands on the NAS:
 
 ```sh
 mkdir magellanica-photos && cd magellanica-photos
 curl -fsSL -o docker-compose.yml \
-  https://raw.githubusercontent.com/magellanica-app/magellanica-photos/v0.8.3/deploy/compose.image.yaml
+  https://raw.githubusercontent.com/magellanica-app/magellanica-photos/v0.9.0/deploy/compose.image.yaml
 (umask 077; cat > .env <<ENV
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 APP_DB_PASSWORD=$(openssl rand -hex 24)
 MEDIA_TOKEN=$(openssl rand -hex 32)
-IMAGE_TAG=0.8.3
+IMAGE_TAG=0.9.0
 ENV
 )
 mkdir -p data/library data/cache data/import data/folders data/tls
