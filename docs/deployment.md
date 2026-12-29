@@ -312,7 +312,7 @@ Time for a photo, measured on an Intel N150, without faces:
 | `ML_OPENVINO=CPU` | 4.5 s |
 | `ML_OPENVINO=GPU` | 0.8 s |
 
-Finding faces adds about 1.5 s a photo. Allow the container 4 GB of memory: on the graphics it took 2.8 GB during an hour of embedding with the face model loaded, and the first start with OpenVINO, which converts the model, takes more. The first start also downloads the models from Hugging Face, about 1.5 GB for search and 40 MB for faces, and the service answers only after that.
+Finding faces adds about 1.5 s a photo. Allow the container 4 GB of memory: with OpenVINO on the graphics it took at the most 4.2 GB on the first start, which converts the model, and 2.6 to 2.8 GB while processing after that. The first start also downloads the models from Hugging Face, about 1.5 GB for search and 40 MB for faces, and the service answers only after that.
 
 ### Next to the application
 
