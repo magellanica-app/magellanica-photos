@@ -302,7 +302,7 @@ A RAW and JPEG from the same owner are paired if the base name, capture time inc
 
 Search by description, similar photos and People need the ML service. Without it the library works as before. It runs as a container next to the application or on another machine of the home network.
 
-The image is `ghcr.io/magellanica-app/magellanica-photos-ml`, with the same tags as the application's; it is published from the release after 0.8.3. Before that, give the `ml` service the tag `latest` in its own `image` line: `IMAGE_TAG=latest` would move the application to the newest `master` too, with its database migrations, so [dump the database](#updating) first if you do that. For `linux/amd64` it can also run the model with OpenVINO on an Intel processor or its graphics. It has no CUDA: on a computer with an NVIDIA card or on a Mac, run it from source, as below.
+The image is `ghcr.io/magellanica-app/magellanica-photos-ml`, with the same tags as the application's; it is published from release 0.9.0. For `linux/amd64` it can also run the model with OpenVINO on an Intel processor or its graphics. It has no CUDA: on a computer with an NVIDIA card or on a Mac, run it from source, as below.
 
 Time for a photo, measured on an Intel N150, without faces:
 
