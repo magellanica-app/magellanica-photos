@@ -8,6 +8,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 - A text search no longer waits for the whole batch of photos the ML service is embedding on the CPU.
 - The ML service can run its model with OpenVINO on an Intel processor or its graphics, set by `ML_OPENVINO`.
+- The ML service starts from its cached models without asking Hugging Face, which could hold a start up for a minute when it limited requests.
+- The ML service loads a fixed revision of its search model, and the administration page shows it and the face model. With OpenVINO the first start of this version converts the model again.
 - Published images carry a signed attestation of their build, see "Checking an image" in the deployment guide.
 - The activity journal now also records who changed access or deleted something: users and passwords, sessions and phones, sharing and public links, deletions for good, library folders, imports and settings.
 - The activity journal is always on: `ACTIVITY_LOG` is gone, and web sign-ins and uploads are recorded on every installation.

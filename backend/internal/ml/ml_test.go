@@ -26,12 +26,13 @@ const testModel = "test-model@1"
 // fakeService stands in for the ML service. An image whose content is "bad"
 // fails on its own; the vector of any other image is [1,0,0].
 type fakeService struct {
-	mu     sync.Mutex
-	model  string
-	faces  *FaceModel
-	down   bool
-	sent   map[string]int // How often each image name was sent.
-	server *httptest.Server
+	mu       sync.Mutex
+	model    string
+	revision string
+	faces    *FaceModel
+	down     bool
+	sent     map[string]int // How often each image name was sent.
+	server   *httptest.Server
 }
 
 func newFakeService(t *testing.T) *fakeService {
@@ -60,7 +61,7 @@ func (f *fakeService) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.URL.Path {
 	case "/health":
-		json.NewEncoder(w).Encode(Health{Model: f.model, Dimensions: 3, Device: "cpu", Faces: f.faces})
+		json.NewEncoder(w).Encode(Health{Model: f.model, Dimensions: 3, Device: "cpu", Revision: f.revision, Faces: f.faces})
 	case "/embed/text":
 		json.NewEncoder(w).Encode(map[string]any{"model": f.model, "embedding": []float32{1, 0, 0}})
 	case "/embed/image":
@@ -100,7 +101,10 @@ func TestMonitorStates(t *testing.T) {
 	if got := monitor.Check(ctx).State; got != StateAvailable {
 		t.Errorf("service up: %s, want available", got)
 	}
-	monitor.Check(ctx)
+	fake.set(func(f *fakeService) { f.revision = "abc123" })
+	if got := monitor.Check(ctx).Revision; got != "abc123" {
+		t.Errorf("revision %q, want the service's", got)
+	}
 	if availableCalls != 1 {
 		t.Errorf("OnAvailable called %d times for one transition, want 1", availableCalls)
 	}

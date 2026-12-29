@@ -27,10 +27,14 @@ type Status struct {
 	// Model is the configured model.
 	Model string `json:"model"`
 	// ServiceModel is the model the service reported, if it answered.
-	ServiceModel string     `json:"serviceModel,omitempty"`
-	Device       string     `json:"device,omitempty"`
-	Error        string     `json:"error,omitempty"`
-	CheckedAt    *time.Time `json:"checkedAt"`
+	ServiceModel string `json:"serviceModel,omitempty"`
+	Device       string `json:"device,omitempty"`
+	// Revision and FaceModel are what the service reported about the weights
+	// of its search and face models.
+	Revision  string     `json:"revision,omitempty"`
+	FaceModel string     `json:"faceModel,omitempty"`
+	Error     string     `json:"error,omitempty"`
+	CheckedAt *time.Time `json:"checkedAt"`
 }
 
 // Monitor asks the service for its health at an interval and keeps the
@@ -147,6 +151,12 @@ func (m *Monitor) Check(ctx context.Context) Status {
 		next.State = StateAvailable
 		next.ServiceModel = health.Model
 		next.Device = health.Device
+	}
+	if err == nil {
+		next.Revision = health.Revision
+		if health.Faces != nil {
+			next.FaceModel = health.Faces.Model
+		}
 	}
 	faceState := StateUnavailable
 	switch {

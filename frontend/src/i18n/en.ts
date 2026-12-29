@@ -938,6 +938,8 @@ export default {
     service: 'Service',
     model: 'Model',
     serviceModel: 'Service model',
+    revision: 'Model revision',
+    faceModel: 'Face model',
     device: 'Device',
     processed: 'Processed photos',
     progress: '{done} of {total} ({percent}%)',

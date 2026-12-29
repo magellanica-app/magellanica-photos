@@ -56,6 +56,9 @@ type Health struct {
 	Model      string `json:"model"`
 	Dimensions int    `json:"dimensions"`
 	Device     string `json:"device"`
+	// Revision is the commit of the model's weights, empty when the service is
+	// older or loads the latest one.
+	Revision string `json:"revision"`
 	// MinSimilarity is the least cosine similarity of a search match, if the
 	// service knows one for its model.
 	MinSimilarity *float64   `json:"minSimilarity"`

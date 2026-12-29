@@ -3015,6 +3015,10 @@ export interface components {
             serviceModel?: string;
             /** @description Where the service runs the model, such as mps or cuda */
             device?: string;
+            /** @description The commit of the model's weights, if the service reports it */
+            revision?: string;
+            /** @description The face model the service reported, if face inference is on */
+            faceModel?: string;
             error?: string;
             /** Format: date-time */
             checkedAt: string | null;

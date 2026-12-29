@@ -937,6 +937,8 @@ const ko: typeof en = {
     service: '서비스',
     model: '모델',
     serviceModel: '서비스 모델',
+    revision: '모델 리비전',
+    faceModel: '얼굴 모델',
     device: '장치',
     processed: '처리된 사진',
     progress: '{total}개 중 {done}개 ({percent}%)',

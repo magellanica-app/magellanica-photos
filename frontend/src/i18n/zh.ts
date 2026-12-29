@@ -937,6 +937,8 @@ const zh: typeof en = {
     service: '服务',
     model: '模型',
     serviceModel: '服务的模型',
+    revision: '模型修订版本',
+    faceModel: '人脸模型',
     device: '设备',
     processed: '已处理的照片',
     progress: '{done}/{total}（{percent}%）',

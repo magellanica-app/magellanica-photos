@@ -44,9 +44,11 @@ WEIGHTS = (
 def download(weights: tuple[str, str, str]) -> str:
     from huggingface_hub import hf_hub_download
 
+    from hub import cached
+
     repo, filename, sha256 = weights
-    path = hf_hub_download(repo, filename)
-    hf_hub_download(repo, "LICENSE")
+    path = cached(hf_hub_download, repo, filename)
+    cached(hf_hub_download, repo, "LICENSE")
     with open(path, "rb") as file:
         digest = hashlib.file_digest(file, "sha256").hexdigest()
     if digest != sha256:

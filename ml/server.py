@@ -19,12 +19,21 @@ from pydantic import BaseModel
 from transformers import AutoModel, AutoProcessor
 
 from faces import DIMENSIONS as FACE_DIMENSIONS, IMAGE_FORMATS, MAX_IMAGE_PIXELS, MAX_UPLOAD_BYTES, FaceInference, InvalidPreview
+from hub import cached
 
 MODEL_NAME = os.environ.get("ML_MODEL", "google/siglip2-base-patch16-384")
 # Change it whenever the preprocessing below changes, so that the application
 # does not mix vectors made in different ways.
 PREPROCESSING_VERSION = 1
 MODEL_ID = f"{MODEL_NAME}@{PREPROCESSING_VERSION}"
+# The commit of the model's repository on Hugging Face, so that every
+# installation loads the same weights: a newer commit under the same name could
+# give other vectors. Another model takes its commit from ML_MODEL_REVISION,
+# or the latest one without it.
+REVISIONS = {
+    "google/siglip2-base-patch16-384": "f775b65a79762255128c981547af89addcfe0f88",
+}
+REVISION = os.environ.get("ML_MODEL_REVISION") or REVISIONS.get(MODEL_NAME)
 TOKEN = os.environ.get("ML_TOKEN", "")
 face_inference = FaceInference.from_environment(TOKEN)
 face_request = asyncio.Lock()
@@ -57,18 +66,18 @@ def pick_device() -> str:
 
 # CPU or GPU runs the model with OpenVINO instead of PyTorch.
 OPENVINO_DEVICE = os.environ.get("ML_OPENVINO", "").upper()
-processor = AutoProcessor.from_pretrained(MODEL_NAME)
+processor = cached(AutoProcessor.from_pretrained, MODEL_NAME, revision=REVISION)
 if OPENVINO_DEVICE:
     from openvino_model import OpenVINOModel
 
     DEVICE = "cpu"  # where the tensors are
     DEVICE_NAME = f"openvino:{OPENVINO_DEVICE.lower()}"
-    openvino_model = OpenVINOModel(MODEL_NAME, OPENVINO_DEVICE, processor.image_processor.size["height"], TEXT_LENGTH)
+    openvino_model = OpenVINOModel(MODEL_NAME, REVISION, OPENVINO_DEVICE, processor.image_processor.size["height"], TEXT_LENGTH)
 else:
     DEVICE = DEVICE_NAME = pick_device()
     openvino_model = None
     # float32 everywhere, so that vectors match across devices.
-    model = AutoModel.from_pretrained(MODEL_NAME, dtype=torch.float32).to(DEVICE).eval()
+    model = cached(AutoModel.from_pretrained, MODEL_NAME, revision=REVISION, dtype=torch.float32).to(DEVICE).eval()
 # On the CPU photos go through the model one at a time, so that a search waits
 # for one photo and not for the whole batch.
 # OpenVINO takes one photo at a time on any device.
@@ -150,6 +159,8 @@ DIMENSIONS = text_features("photo").shape[-1]
 @app.get("/health", dependencies=[Depends(check_token)])
 async def health() -> dict:
     status = {"model": MODEL_ID, "dimensions": DIMENSIONS, "device": DEVICE_NAME, "minSimilarity": MIN_SIMILARITY_FOR_MODEL}
+    if REVISION:
+        status["revision"] = REVISION
     if face_inference is not None:
         status["faces"] = {
             "model": face_inference.model,

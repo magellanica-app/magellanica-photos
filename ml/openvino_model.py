@@ -20,6 +20,8 @@ import transformers  # noqa: E402
 from huggingface_hub.constants import HF_HOME  # noqa: E402
 from transformers import AutoModel  # noqa: E402
 
+from hub import cached  # noqa: E402
+
 
 class _ImageTower(torch.nn.Module):
     def __init__(self, model) -> None:
@@ -43,8 +45,8 @@ def _tensor(output):
     return output if isinstance(output, torch.Tensor) else output.pooler_output
 
 
-def _convert(name: str, directory: Path, image_size: int, text_length: int) -> None:
-    model = AutoModel.from_pretrained(name, dtype=torch.float32).eval()
+def _convert(name: str, revision: str | None, directory: Path, image_size: int, text_length: int) -> None:
+    model = cached(AutoModel.from_pretrained, name, revision=revision, dtype=torch.float32).eval()
     directory.parent.mkdir(parents=True, exist_ok=True)
     # Written beside and renamed, so that an interrupted start leaves no half of it.
     temporary = Path(tempfile.mkdtemp(dir=directory.parent))
@@ -66,14 +68,14 @@ def _convert(name: str, directory: Path, image_size: int, text_length: int) -> N
 class OpenVINOModel:
     """One photo or text at a time, each part behind a lock of its own."""
 
-    def __init__(self, name: str, device: str, image_size: int, text_length: int) -> None:
+    def __init__(self, name: str, revision: str | None, device: str, image_size: int, text_length: int) -> None:
         core = ov.Core()
         if device not in core.available_devices:
             raise RuntimeError(f"OpenVINO finds no {device}, only {core.available_devices}")
-        key = f"{name.replace('/', '--')}-{ov.__version__.split('-')[0]}-{torch.__version__.split('+')[0]}-{transformers.__version__}"
+        key = f"{name.replace('/', '--')}-{ov.__version__.split('-')[0]}-{torch.__version__.split('+')[0]}-{transformers.__version__}-{(revision or 'latest')[:12]}"
         directory = Path(HF_HOME) / "openvino" / key
         if not directory.is_dir():
-            _convert(name, directory, image_size, text_length)
+            _convert(name, revision, directory, image_size, text_length)
         if device != "CPU":
             # Kept kernels make the next start on graphics quicker.
             core.set_property(device, {"CACHE_DIR": str(Path(HF_HOME) / "openvino" / "compiled")})

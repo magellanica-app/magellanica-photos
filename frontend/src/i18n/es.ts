@@ -937,6 +937,8 @@ const es: typeof en = {
     service: 'Servicio',
     model: 'Modelo',
     serviceModel: 'Modelo del servicio',
+    revision: 'Revisión del modelo',
+    faceModel: 'Modelo de caras',
     device: 'Dispositivo',
     processed: 'Fotos procesadas',
     progress: '{done} de {total} ({percent} %)',

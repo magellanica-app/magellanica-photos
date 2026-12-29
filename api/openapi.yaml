@@ -4693,6 +4693,12 @@ components:
         device:
           description: Where the service runs the model, such as mps or cuda
           type: string
+        revision:
+          description: The commit of the model's weights, if the service reports it
+          type: string
+        faceModel:
+          description: The face model the service reported, if face inference is on
+          type: string
         error:
           type: string
         checkedAt:

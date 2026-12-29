@@ -938,6 +938,8 @@ const ru: typeof en = {
     service: 'Сервис',
     model: 'Модель',
     serviceModel: 'Модель сервиса',
+    revision: 'Ревизия модели',
+    faceModel: 'Модель лиц',
     device: 'Устройство',
     processed: 'Обработано фото',
     progress: '{done} из {total} ({percent}%)',

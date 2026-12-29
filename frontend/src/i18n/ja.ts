@@ -937,6 +937,8 @@ const ja: typeof en = {
     service: 'サービス',
     model: 'モデル',
     serviceModel: 'サービスのモデル',
+    revision: 'モデルのリビジョン',
+    faceModel: '顔モデル',
     device: 'デバイス',
     processed: '処理済みの写真',
     progress: '{total} 件中 {done} 件 ({percent}%)',

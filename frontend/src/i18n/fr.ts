@@ -938,6 +938,8 @@ const fr: typeof en = {
     service: 'Service',
     model: 'Modèle',
     serviceModel: 'Modèle du service',
+    revision: 'Révision du modèle',
+    faceModel: 'Modèle de visages',
     device: 'Appareil',
     processed: 'Photos traitées',
     progress: '{done} sur {total} ({percent} %)',

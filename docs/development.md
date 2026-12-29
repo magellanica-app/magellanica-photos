@@ -127,7 +127,7 @@ A new migration file has an empty `Up` and `Down` section, and both must be fill
 
 The first start downloads the model from Hugging Face, about 1.5 GB, into `~/.cache/huggingface`. The service picks CUDA, then Apple's GPU (MPS), then the CPU. It listens on all interfaces, so the NAS can reach it; set `ML_TOKEN` there and on the service when it runs outside your own machine.
 
-`ML_MODEL` on the service picks a Hugging Face model of the SigLIP 2 family, by default `google/siglip2-base-patch16-384`. The application's `ML_MODEL` must then name it too, with the `@` suffix the service reports.
+`ML_MODEL` on the service picks a Hugging Face model of the SigLIP 2 family, by default `google/siglip2-base-patch16-384`. The application's `ML_MODEL` must then name it too, with the `@` suffix the service reports. The default model is loaded at a fixed revision, `REVISIONS` in `ml/server.py`; `ML_MODEL_REVISION` on the service sets another, or the revision of another model. A revision with other weights gives other vectors under the same name, so it also needs a new `PREPROCESSING_VERSION` there, which makes the application embed all photos again.
 
 Text search leaves out photos less similar to the query than a threshold the service gives for its model: `MIN_SIMILARITY` in `ml/server.py`, or `ML_MIN_SIMILARITY` on the service to try another value. A model without one returns the nearest photos, matching or not. To calibrate a new model, look at the distances of the photos `/api/v1/search` returns for queries with known answers and put the threshold between the last match and the first unrelated photo.
 

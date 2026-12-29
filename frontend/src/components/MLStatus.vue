@@ -59,6 +59,15 @@ onUnmounted(() => clearInterval(timer))
             <td>{{ t('ml.serviceModel') }}</td>
             <td class="text-error">{{ status.serviceModel }}</td>
           </tr>
+          <tr v-if="status.revision">
+            <td>{{ t('ml.revision') }}</td>
+            <td :title="status.revision">{{ status.revision.slice(0, 12) }}</td>
+          </tr>
+          <tr v-if="status.faceModel">
+            <td>{{ t('ml.faceModel') }}</td>
+            <!-- The hashes of the weights follow the name and the version. -->
+            <td :title="status.faceModel">{{ status.faceModel.split('/').slice(0, 2).join('/') }}</td>
+          </tr>
           <tr v-if="status.device">
             <td>{{ t('ml.device') }}</td>
             <td>{{ status.device }}</td>
