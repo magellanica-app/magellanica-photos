@@ -23,3 +23,5 @@ Thanks for looking at Magellanica Photos. Bug reports, ideas and pull requests a
 ## License
 
 By contributing you agree that your work is released under the [GNU Affero General Public License v3.0 only](LICENSE).
+
+AI coding assistants are allowed. You are responsible for what you submit: review it, understand it, and make sure you have the right to contribute it under AGPL-3.0-only. If a substantial part of a pull request was generated, say so in its description.
