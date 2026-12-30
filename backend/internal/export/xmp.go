@@ -27,6 +27,8 @@ func (p *Photo) xmp() []byte {
  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
   <rdf:Description rdf:about=""
     xmlns:dc="http://purl.org/dc/elements/1.1/"
+    xmlns:digiKam="http://www.digikam.org/ns/1.0/"
+    xmlns:lr="http://ns.adobe.com/lightroom/1.0/"
     xmlns:exif="http://ns.adobe.com/exif/1.0/"
     xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/">
 `)
@@ -34,11 +36,14 @@ func (p *Photo) xmp() []byte {
 		fmt.Fprintf(&b, "   <dc:description><rdf:Alt><rdf:li xml:lang=\"x-default\">%s</rdf:li></rdf:Alt></dc:description>\n", text(p.Description))
 	}
 	if len(p.Tags) > 0 {
-		b.WriteString("   <dc:subject><rdf:Bag>\n")
-		for _, tag := range p.Tags {
-			fmt.Fprintf(&b, "    <rdf:li>%s</rdf:li>\n", text(tag))
+		// Three times, as no one field is read by all: Immich does not look at dc:subject.
+		for _, field := range [][2]string{{"dc:subject", "Bag"}, {"lr:hierarchicalSubject", "Bag"}, {"digiKam:TagsList", "Seq"}} {
+			fmt.Fprintf(&b, "   <%s><rdf:%s>\n", field[0], field[1])
+			for _, tag := range p.Tags {
+				fmt.Fprintf(&b, "    <rdf:li>%s</rdf:li>\n", text(tag))
+			}
+			fmt.Fprintf(&b, "   </rdf:%s></%s>\n", field[1], field[0])
 		}
-		b.WriteString("   </rdf:Bag></dc:subject>\n")
 	}
 	if p.DateAdded {
 		at := p.TakenAt.UTC().Format(time.RFC3339)

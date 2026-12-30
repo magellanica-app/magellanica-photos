@@ -189,6 +189,9 @@ func TestExport(t *testing.T) {
 			t.Errorf("no %s in %s", part, xmp)
 		}
 	}
+	if n := strings.Count(xmp, "<rdf:li>море</rdf:li>"); n != 3 || !strings.Contains(xmp, "<digiKam:TagsList>") || !strings.Contains(xmp, "<lr:hierarchicalSubject>") {
+		t.Errorf("the tag is there %d times, want it in three fields: %s", n, xmp)
+	}
 	for decoder := xml.NewDecoder(strings.NewReader(xmp)); ; {
 		if _, err := decoder.Token(); err == io.EOF {
 			break
