@@ -24,6 +24,7 @@ import (
 	"github.com/magellanica-app/magellanica-photos/backend/internal/auth"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/config"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/disk"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/export"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ingest"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/jobs"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/library"
@@ -50,6 +51,8 @@ commands:
   create-admin <login>  create an administrator, reading the password from stdin
   verify-originals      read every stored original and mark the damaged ones, to be
                         replaced by the next copy that is uploaded or imported
+  export <dir> [login]  copy the photos of every user, or of one, into the folder under their
+                        own names, by album, with their tags and descriptions
   render-grid           queue new grid previews of all photos with the current
                         settings; a running server makes them
   render-previews       queue new grid and viewer previews of all photos from
@@ -95,6 +98,7 @@ func run(args []string) error {
 	case command == "migrate" && len(args) == 1:
 	case command == "create-admin" && len(args) == 2:
 	case command == "verify-originals" && len(args) == 1:
+	case command == "export" && (len(args) == 2 || len(args) == 3):
 	case command == "render-grid" && len(args) == 1:
 	case command == "render-previews" && len(args) == 1:
 	case command == "load-places" && len(args) <= 2:
@@ -144,6 +148,8 @@ func run(args []string) error {
 			return err
 		}
 		fmt.Fprintf(os.Stderr, "Checked %d originals: %d damaged, %d missing, %d unreadable\n", res.Checked, res.Damaged, res.Missing, res.Unreadable)
+	case "export":
+		return exportLibrary(ctx, cfg, pool, args[1:])
 	case "render-grid":
 		count, err := jobs.QueueGridRenders(ctx, pool)
 		if err != nil {
@@ -163,6 +169,34 @@ func run(args []string) error {
 		fmt.Fprintf(os.Stderr, "Queued %d failed photos again\n", failed)
 	case "load-places":
 		return loadPlaces(ctx, cfg, pool, args[1:])
+	}
+	return nil
+}
+
+// exportLibrary writes the libraries to the folder given, of the user given or of all.
+func exportLibrary(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, args []string) error {
+	reserve, err := (&disk.Monitor{Queries: store.New(pool), MinReserve: cfg.DiskReserve}).Reserve(ctx)
+	if err != nil {
+		return err
+	}
+	exporter := &export.Exporter{
+		Pool:    pool,
+		Layout:  storage.Layout{Library: cfg.LibraryDir, Cache: cfg.CacheDir, Folders: cfg.FoldersDir},
+		Apart:   []string{cfg.ImportDir},
+		Reserve: reserve,
+		Report:  func(line string) { fmt.Fprintln(os.Stderr, line) },
+	}
+	login := ""
+	if len(args) == 2 {
+		login = args[1]
+	}
+	res, err := exporter.Run(ctx, args[0], login)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(os.Stderr, "Exported %d files, %d names changed; %d photos of other users in albums left out\n", res.Photos, res.Renamed, res.Others)
+	if res.Problems > 0 {
+		return fmt.Errorf("%d originals are missing, cannot be read or are not as they were added; they are listed above", res.Problems)
 	}
 	return nil
 }

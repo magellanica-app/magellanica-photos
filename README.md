@@ -46,6 +46,7 @@ Magellanica Photos is built by two people with the help of AI coding assistants.
 - Public links to albums for people with no account, with an optional expiry and password, showing previews only
 - Users created by the administrator, with no self-registration, and two roles: administrator and user
 - Search by description and similar photos, with an optional ML service
+- Export of the library with a command: originals under their own names, by album, with tags and descriptions in XMP files
 - Nightly database dumps with a tested restore, request logs and the job queue on the administration page
 - The interface in ten languages: English, Russian, Simplified Chinese, Spanish, Brazilian Portuguese, German, French, Japanese, Korean and Italian; light, dark and high contrast themes
 
@@ -61,7 +62,7 @@ Supported formats: JPEG, PNG, WebP, HEIC and TIFF photos, MP4 (including XAVC), 
 ## Before you trust it with your photos
 
 - **The nightly dump holds the database, not the photos.** Keep a second copy of the library folder and of the dumps off the NAS: a snapshot on the same pool is lost with the pool. See [Backups](docs/deployment.md#backups).
-- **Originals are stored under names made from their content.** File names, albums, tags and descriptions are only in the database, so a copy of the library alone is a pile of unnamed files. Export is [not built yet](https://github.com/magellanica-app/magellanica-photos/issues/65). Photos in [library folders](docs/deployment.md#library-folders) keep their own names and places.
+- **Originals are stored under names made from their content.** File names, albums, tags and descriptions are only in the database, so a copy of the library alone is a pile of unnamed files. To leave, [export](docs/deployment.md#exporting-the-library) it while the database is there. Photos in [library folders](docs/deployment.md#library-folders) keep their own names and places.
 
 ## Quick start
 

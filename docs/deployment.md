@@ -120,6 +120,7 @@ To keep Caddy, for example with a public domain, run it on its own and point it 
 | Dump the database now | `docker compose exec backup pg_dump --format=custom --file=/backups/manual.dump` |
 | Make all previews again, and process failed photos again | `docker compose exec app magellanica-photos render-previews` |
 | Check that the stored originals are intact | `docker compose exec app magellanica-photos verify-originals` |
+| Copy the photos out under their own names | See [Exporting the library](#exporting-the-library) |
 
 Migrations are also applied automatically each time the application starts.
 
@@ -252,7 +253,7 @@ An import copies the photos into the library. A library folder is read where it 
 
 Put the folders under `FOLDERS_DIR`, which is mounted read-only at `/data/folders`, and as an administrator open **Library folders** in the account menu. Choose the owner, a folder and how often to scan it, which is every 10 minutes by default and at least a minute. The first scan reads every file once and can take a long time for a large share; later scans read only the folders and the files that changed, by size and modification time. **Scan now** starts one at once. The photos belong to the owner like any other: the library folder only says where their files are, and other users see them through albums and shares.
 
-Use library folders when you want to keep your own file names and folder structure: copy or sync the photos to the share with a tool of your choice, rather than upload them to the application, and the files stay readable without it. Photos uploaded in the browser or over WebDAV, and imported ones, are stored under names made from their content. Albums, tags, favorites and descriptions set in the application are kept in the database only, for library folder photos too, and [export](https://github.com/magellanica-app/magellanica-photos/issues/65) is not built yet.
+Use library folders when you want to keep your own file names and folder structure: copy or sync the photos to the share with a tool of your choice, rather than upload them to the application, and the files stay readable without it. Photos uploaded in the browser or over WebDAV, and imported ones, are stored under names made from their content. Albums, tags, favorites and descriptions set in the application are kept in the database only, for library folder photos too; [export](#exporting-the-library) writes them out.
 
 - **Edits.** A file that changes at the same path stays the same photo, with its albums, tags and shares, and its previews are made again. A file whose new content is another photo of the owner is not merged into it: the page lists it under **Problems**.
 - **Moves.** A file that appears at a new path when the old one is gone, in this folder or in another of the owner's, is the same photo moved. Nothing is processed again.
@@ -262,6 +263,38 @@ Use library folders when you want to keep your own file names and folder structu
 - **Removing a folder.** A folder with photos cannot be removed. Delete the photos first; their files are not touched.
 
 On Linux, the application reads the folder as the user it runs as, UID 1000 or `apps` (568), so it needs read access there. On TrueNAS, files that a Mac writes to the share over SMB get their permissions from the dataset's ACL: give `apps` an inheritable entry that can read and traverse, or every new file shows up under **Problems** as unreadable. The originals in a library folder are not in the nightly dump or in the library's snapshots: back them up with the share. The dump holds only which file is which photo.
+
+## Exporting the library
+
+The `export` command copies the originals into an empty folder under their own names, to take them to another program. It changes nothing in the library. The folder needs room for a copy of every photo and must lie outside the folders of the application:
+
+```sh
+mkdir /path/to/export
+sudo chown 1000:1000 /path/to/export
+docker compose run --rm -v /path/to/export:/data/export app magellanica-photos export /data/export
+```
+
+Add a login at the end to export one user. On TrueNAS, create the folder for the user `apps` (568), add `- /mnt/pool/export:/data/export` to the `volumes` of `app` in the YAML, and run `sudo docker exec <app container> magellanica-photos export /data/export`; take the line out afterwards.
+
+Each user gets a folder:
+
+```
+anna/
+  Albums/Trip/IMG_1234.HEIC
+  Albums/Trip/IMG_1234.HEIC.xmp
+  No album/2026/12/IMG_1300.JPG
+  library.json
+```
+
+- **Albums.** A photo in several albums is in each of their folders. The copies are hard links to one file, so they take its room once, and a change to one changes all. Where the target has no hard links, as on exFAT, they are separate files. Only the user's own photos are exported: those that others added to an album are counted, and photos added to somebody else's album go where they would without it.
+- **Names.** Of two files with one name in a folder, the second becomes `IMG_1234_1.HEIC`; names that differ only in case count as one. A RAW and its JPEG, and the two files of a Live Photo, get the same number. Characters that some systems do not allow become `_`. The command lists the names it changed.
+- **XMP files** hold the tags and the description, and the date and the place where they came from an import or a phone and are not in the file itself. A RAW gets `IMG_1234.xmp`, where Lightroom looks for it. Changes made in Lightroom to a photo in a library folder are in the XMP next to the original there, which is not copied.
+- **`library.json`** lists the albums and the photos with all of the above, and what XMP has no common field for: favorites, the archive, turns made in the application, and which file belongs to which.
+- **Left out:** the trash, people and sharing.
+
+An export that was stopped goes on when the command is run again with the same folder. If the library has changed since, start with an empty folder: files whose place changed would stay in the old one too. Originals that are missing or damaged are listed, and the command then ends with an error; run it again once they are repaired. A finished export is never written over: choose an empty folder for a new one.
+
+To export from a backup, [restore](#restoring) it first.
 
 ## Uploading from a phone over WebDAV
 
