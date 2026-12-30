@@ -298,9 +298,22 @@ type PhotoShare struct {
 	CreatedAt time.Time
 }
 
+type PhotoSidecar struct {
+	PhotoID     int64
+	Path        string
+	Size        int64
+	Mtime       time.Time
+	Tags        []string
+	Description string
+	TakenAt     *time.Time
+	Latitude    *float64
+	Longitude   *float64
+}
+
 type PhotoTag struct {
-	TagID   int64
-	PhotoID int64
+	TagID     int64
+	PhotoID   int64
+	SidecarOf *int64
 }
 
 type Place struct {

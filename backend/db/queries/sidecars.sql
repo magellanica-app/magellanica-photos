@@ -1,0 +1,56 @@
+-- The photos read from a library folder with what is known of their sidecars.
+-- name: ListFolderSidecars :many
+SELECT f.path AS photo_path, p.id AS photo_id, s.path AS sidecar_path, s.size, s.mtime
+FROM photo_files f
+JOIN photos p ON p.id = f.photo_id
+LEFT JOIN photo_sidecars s ON s.photo_id = p.id
+WHERE f.folder_id = @folder_id AND f.state = 'source' AND p.purged_at IS NULL
+ORDER BY f.path;
+
+-- Holds back the processing of a photo while its sidecar is applied: a photo that became ready in
+-- between would take neither the date nor the place.
+-- name: LockPhotoForSidecar :exec
+SELECT id FROM photos WHERE id = @id FOR UPDATE;
+
+-- name: GetPhotoSidecar :one
+SELECT * FROM photo_sidecars WHERE photo_id = @photo_id;
+
+-- name: SavePhotoSidecar :one
+INSERT INTO photo_sidecars (photo_id, path, size, mtime, tags, description, taken_at, latitude, longitude)
+VALUES (@photo_id, @path, @size, @mtime, @tags::text[], clean_description(@description::text),
+        sqlc.narg(taken_at), sqlc.narg(latitude), sqlc.narg(longitude))
+ON CONFLICT (photo_id) DO UPDATE
+SET path = excluded.path, size = excluded.size, mtime = excluded.mtime, tags = excluded.tags,
+    description = excluded.description, taken_at = excluded.taken_at,
+    latitude = excluded.latitude, longitude = excluded.longitude
+RETURNING *;
+
+-- name: CreateTags :exec
+INSERT INTO tags (owner_id, name)
+SELECT @owner_id::bigint, unnest(@names::text[])
+ON CONFLICT (owner_id, lower(name)) DO NOTHING;
+
+-- Tags a photo, and the one it is hidden under, from its sidecar. A tag that is there already
+-- stays whose it was.
+-- name: AddSidecarTags :exec
+INSERT INTO photo_tags (tag_id, photo_id, sidecar_of)
+SELECT DISTINCT t.id, target.id, @photo_id::bigint
+FROM tags t
+CROSS JOIN (VALUES (@photo_id::bigint), (photo_top(@photo_id::bigint))) AS target (id)
+WHERE t.owner_id = @owner_id
+  AND lower(t.name) IN (SELECT lower(name) FROM unnest(@names::text[]) AS name)
+ON CONFLICT DO NOTHING;
+
+-- name: RemoveSidecarTags :exec
+DELETE FROM photo_tags pt
+USING tags t
+WHERE t.id = pt.tag_id AND pt.sidecar_of = @photo_id::bigint
+  AND lower(t.name) IN (SELECT lower(name) FROM unnest(@names::text[]) AS name);
+
+-- Gives a photo, and the one it is hidden under, the description of its sidecar where they
+-- still have the one the sidecar had before.
+-- name: SetSidecarDescription :exec
+UPDATE photos
+SET description = @description, updated_at = now()
+WHERE id IN (@photo_id::bigint, photo_top(@photo_id::bigint))
+  AND purged_at IS NULL AND description = @previous AND description <> @description;

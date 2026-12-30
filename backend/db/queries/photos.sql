@@ -536,6 +536,7 @@ WITH albums_removed AS (DELETE FROM album_photos ap WHERE ap.photo_id = @id),
      favorites_removed AS (DELETE FROM photo_favorites f WHERE f.photo_id = @id),
      archive_removed AS (DELETE FROM photo_archive a WHERE a.photo_id = @id),
      tags_removed AS (DELETE FROM photo_tags pt WHERE pt.photo_id = @id),
+     sidecar_removed AS (DELETE FROM photo_sidecars c WHERE c.photo_id = @id),
      covers_cleared AS (UPDATE albums a SET cover_photo_id = NULL WHERE a.cover_photo_id = @id),
      embeddings_removed AS (DELETE FROM photo_embeddings e WHERE e.photo_id = @id),
      failures_removed AS (DELETE FROM photo_embedding_failures f WHERE f.photo_id = @id)
@@ -835,15 +836,20 @@ UPDATE photos SET clean_video = NULL, clean_size = NULL, clean_used_at = NULL
 WHERE id = @id AND clean_video = 'ready';
 
 -- The processed photos among the given ones, or edited copies of them, that
--- have metadata from an import, with what the date and location are worked
--- out from.
+-- have metadata from an import or a sidecar, with what the date and location
+-- are worked out from.
 -- name: ListImportedForApply :many
-SELECT m.photo_id, p.mime, p.exif, p.sent_taken_at, m.taken_at, m.latitude, m.longitude,
-       (m.original_id IS NOT NULL)::boolean AS edited, o.mime AS original_mime, o.exif AS original_exif
-FROM imported_metadata m
-JOIN photos p ON p.id = m.photo_id
+SELECT p.id AS photo_id, p.mime, p.exif, p.sent_taken_at, m.taken_at, m.latitude, m.longitude,
+       (m.original_id IS NOT NULL)::boolean AS edited, o.mime AS original_mime, o.exif AS original_exif,
+       c.taken_at AS sidecar_taken_at, c.latitude AS sidecar_latitude, c.longitude AS sidecar_longitude
+FROM photos p
+LEFT JOIN imported_metadata m ON m.photo_id = p.id
 LEFT JOIN photos o ON o.id = m.original_id
-WHERE (m.photo_id = ANY(@ids::bigint[]) OR m.original_id = ANY(@ids::bigint[])) AND p.status = 'ready';
+LEFT JOIN photo_sidecars c ON c.photo_id = p.id
+WHERE p.id IN (SELECT unnest(@ids::bigint[])
+               UNION SELECT e.photo_id FROM imported_metadata e WHERE e.original_id = ANY(@ids::bigint[]))
+  AND (m.photo_id IS NOT NULL OR c.photo_id IS NOT NULL)
+  AND p.status = 'ready';
 
 -- Sets the date and the imported location of photos. A date of the zero time
 -- and a location of NaN stand for none.

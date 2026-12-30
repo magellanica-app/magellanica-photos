@@ -37,6 +37,7 @@ Magellanica Photos is built by two people with the help of AI coding assistants.
 - Upload from phones over WebDAV, with sync apps such as PhotoSync and FolderSync. A folder can be linked to an album
 - Import from a folder on the NAS, which stays untouched. A repeated import skips the photos already imported or deleted
 - Library folders: a share such as a Lightroom folder is read where it is, with no copy, and followed as files are added, edited, moved and deleted. A photo keeps its albums and tags when its file is edited or moved
+- Tags, descriptions, dates and places from the XMP files that Lightroom, digiKam or Immich keep next to photos, in library folders and imports, and followed as they change in a library folder
 - Import from Google Takeout, straight from its `.zip` or `.tgz` parts: dates and places from Google, albums, descriptions, favorites, the archive and the trash, with edited copies shown over their originals
 - A timeline that stays fast in large libraries, with a year scrubber and filters by date, tag, camera and lens
 - A map of photos by where they were taken, with clusters that open their photos, on OpenStreetMap tiles (the browser asks OpenStreetMap for them, so it sees the visitor's IP address and the area viewed, never the photos)

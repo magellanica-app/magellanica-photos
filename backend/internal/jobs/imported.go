@@ -19,7 +19,9 @@ import (
 //     application reads as UTC, or no date gives way to the time the import
 //     knew, which is the real moment;
 //   - the file's own location stays; the import's fills a file without one;
-//   - without either date, the one a phone sent with the file stays;
+//   - a file without a date or a location, and without the import's, takes the
+//     one in the XMP file next to it;
+//   - without any of these dates, the one a phone sent with the file stays;
 //   - an edited copy takes its original's metadata only when both files have
 //     the same EXIF date, so that a file whose name only looks like a copy's
 //     gets nothing.
@@ -66,20 +68,22 @@ func importedDetails(row store.ListImportedForApplyRow) (*time.Time, *metadata.L
 		}
 		applies = sameTakenAt(row.Exif, row.Mime, row.OriginalExif, originalMime)
 	}
-	// A phone's date is the last resort, after the file's own and the import's.
-	if !applies {
-		return cmp.Or(own.At, row.SentTakenAt), nil
-	}
 
 	takenAt := own.At
-	if !own.Zoned && row.TakenAt != nil {
+	if applies && !own.Zoned && row.TakenAt != nil {
 		takenAt = row.TakenAt
 	}
 	var location *metadata.Location
-	if _, fromFile := metadata.Details(row.Exif); fromFile == nil && row.Latitude != nil && row.Longitude != nil {
-		location = &metadata.Location{Latitude: *row.Latitude, Longitude: *row.Longitude}
+	if _, fromFile := metadata.Details(row.Exif); fromFile == nil {
+		switch {
+		case applies && row.Latitude != nil && row.Longitude != nil:
+			location = &metadata.Location{Latitude: *row.Latitude, Longitude: *row.Longitude}
+		case row.SidecarLatitude != nil && row.SidecarLongitude != nil:
+			location = &metadata.Location{Latitude: *row.SidecarLatitude, Longitude: *row.SidecarLongitude}
+		}
 	}
-	return cmp.Or(takenAt, row.SentTakenAt), location
+	// A phone's date is the last resort.
+	return cmp.Or(takenAt, row.SidecarTakenAt, row.SentTakenAt), location
 }
 
 // sameTakenAt tells whether an edited copy and its original have the same

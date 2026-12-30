@@ -32,6 +32,9 @@ func TestImportedDetails(t *testing.T) {
 		{"an edited copy of an original not processed yet", store.ListImportedForApplyRow{Mime: mime, Exif: local, TakenAt: &imported, Edited: true}, time.Date(2017, 7, 4, 13, 58, 10, 0, time.UTC), false},
 		{"no date of either takes the phone's", store.ListImportedForApplyRow{Mime: mime, Exif: []byte(`{}`), SentTakenAt: &imported}, imported, false},
 		{"the file's date wins over the phone's", store.ListImportedForApplyRow{Mime: mime, Exif: zoned, SentTakenAt: &sent}, imported, false},
+		{"no date takes the sidecar's", store.ListImportedForApplyRow{Mime: mime, Exif: []byte(`{}`), SidecarTakenAt: &imported, SidecarLatitude: &lat, SidecarLongitude: &lon, SentTakenAt: &sent}, imported, true},
+		{"the file's date and location win over the sidecar's", store.ListImportedForApplyRow{Mime: mime, Exif: withGPS, SidecarTakenAt: &sent, SidecarLatitude: &lat, SidecarLongitude: &lon}, time.Date(2017, 7, 4, 13, 58, 10, 0, time.UTC), false},
+		{"the import's date wins over the sidecar's", store.ListImportedForApplyRow{Mime: mime, Exif: []byte(`{}`), TakenAt: &imported, SidecarTakenAt: &sent}, imported, false},
 		{"the import's date wins over the phone's", store.ListImportedForApplyRow{Mime: mime, Exif: []byte(`{}`), TakenAt: &imported, SentTakenAt: &sent}, imported, false},
 	}
 	for _, tt := range tests {

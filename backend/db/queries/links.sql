@@ -111,8 +111,8 @@ archive_moved AS (
     ON CONFLICT DO NOTHING
 ),
 tags_added AS (
-    INSERT INTO photo_tags (tag_id, photo_id)
-    SELECT t.tag_id, transfer.shown_id FROM photo_tags t JOIN transfer ON t.photo_id = transfer.hidden_id
+    INSERT INTO photo_tags (tag_id, photo_id, sidecar_of)
+    SELECT t.tag_id, transfer.shown_id, t.sidecar_of FROM photo_tags t JOIN transfer ON t.photo_id = transfer.hidden_id
     ON CONFLICT DO NOTHING
 ),
 video_moved AS (

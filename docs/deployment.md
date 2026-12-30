@@ -257,12 +257,26 @@ Use library folders when you want to keep your own file names and folder structu
 
 - **Edits.** A file that changes at the same path stays the same photo, with its albums, tags and shares, and its previews are made again. A file whose new content is another photo of the owner is not merged into it: the page lists it under **Problems**.
 - **Moves.** A file that appears at a new path when the old one is gone, in this folder or in another of the owner's, is the same photo moved. Nothing is processed again.
+- **XMP files.** What Lightroom, digiKam or Immich wrote in an `.xmp` file next to a photo is read too, see [XMP files](#xmp-files).
 - **Missing files.** A file that two scans in a row do not find sends its photo to the trash, where it shows "the file is not available" and keeps its previews. When the file comes back, the photo comes out of the trash, unless its owner put it there. If an identical copy of the file lies elsewhere in a library folder, the photo is read from the copy and goes nowhere. A folder that cannot be read or lists no files, as an unmounted share does, stops the scan without marking anything.
 - **Deleting.** The folder is mounted read-only. Moving a photo to the trash and deleting it permanently never touch its file, and a photo deleted permanently stays deleted even if its file is edited later. A copy of a file the owner already has is skipped, and **Files** lists these and the files that are not photos or videos, such as PSD and TIFF, which are read again only when they change.
 - **Links.** Symbolic links are not followed: a link left in the share is skipped when scanning, and a file swapped for a link stops being readable. This is not a defense against somebody who can write to the share and means harm, who could still race the programs that read a file. A library folder's share may be written only by its owner and by administrators.
 - **Removing a folder.** A folder with photos cannot be removed. Delete the photos first; their files are not touched.
 
 On Linux, the application reads the folder as the user it runs as, UID 1000 or `apps` (568), so it needs read access there. On TrueNAS, files that a Mac writes to the share over SMB get their permissions from the dataset's ACL: give `apps` an inheritable entry that can read and traverse, or every new file shows up under **Problems** as unreadable. The originals in a library folder are not in the nightly dump or in the library's snapshots: back them up with the share. The dump holds only which file is which photo.
+
+## XMP files
+
+A scan of a library folder and an import from a folder read the `.xmp` file next to a photo, as written by Lightroom Classic for RAW files, digiKam, darktable or Immich. Files sent from the browser or over WebDAV are read without one.
+
+- **What is read:** the keywords, as tags, and the description. The date and the place are taken only when the photo's own file has none. Ratings, color labels and the edits of a RAW are not read: to show a photo as Lightroom does, export a JPEG next to the RAW, with the same name and all metadata, and the two are shown as one photo.
+- **Which photo:** `IMG_1234.JPG.xmp` belongs to `IMG_1234.JPG`. `IMG_1234.xmp` belongs to the RAW of that name or, without one, to the only photo of that name. The tags and the description of a RAW show on the JPEG above it too; its date and place do not.
+- **Changes:** a library folder's scan reads an `.xmp` file again when it changes; an import reads it each time. A keyword removed from the file is removed from the photo. What you did in the application stays: tags you added, tags you took off, and a description you wrote or cleared. Deleting the `.xmp` file changes nothing.
+- In a library folder, a file skipped as a copy of a photo you already have does not get its `.xmp` file read.
+- The files are only read, so changes made in the application do not reach Lightroom.
+- A file that cannot be read is listed under **Problems** of the library folder, or in the details of the import, and the photo is added without it.
+
+Lightroom Classic writes these files when **Automatically write changes into XMP** is on in the catalog settings. For JPEG, DNG and TIFF it writes inside the photo's file instead, and keywords there are not read.
 
 ## Exporting the library
 
@@ -288,7 +302,7 @@ anna/
 
 - **Albums.** A photo in several albums is in each of their folders. The copies are hard links to one file, so they take its room once, and a change to one changes all. Where the target has no hard links, as on exFAT, they are separate files. Only the user's own photos are exported: those that others added to an album are counted, and photos added to somebody else's album go where they would without it.
 - **Names.** Of two files with one name in a folder, the second becomes `IMG_1234_1.HEIC`; names that differ only in case count as one. A RAW and its JPEG, and the two files of a Live Photo, get the same number. Characters that some systems do not allow become `_`. The command lists the names it changed.
-- **XMP files** hold the tags and the description, and the date and the place where they came from an import or a phone and are not in the file itself. A RAW gets `IMG_1234.xmp`, where Lightroom looks for it. Changes made in Lightroom to a photo in a library folder are in the XMP next to the original there, which is not copied.
+- **XMP files** hold the tags and the description, and the date and the place where they came from an import, a phone or another XMP file and are not in the file itself. A RAW gets `IMG_1234.xmp`, where Lightroom looks for it. Changes made in Lightroom to a photo in a library folder are in the XMP next to the original there, which is not copied.
 - **`library.json`** lists the albums and the photos with all of the above, and what XMP has no common field for: favorites, the archive, turns made in the application, and which file belongs to which.
 - **Left out:** the trash, people and sharing.
 

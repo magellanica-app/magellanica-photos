@@ -24,6 +24,7 @@ import (
 
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ingest"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/jobs"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/sidecar"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 )
 
@@ -169,6 +170,8 @@ type scanRun struct {
 	// scan trashed that were stored there since; a duplicate of either is read again.
 	lost    map[int64]bool
 	awaited map[int64]bool
+	// sidecars are the XMP files next to the photos, read once the photos are known.
+	sidecars []listed
 }
 
 func (r *scanRun) scan(ctx context.Context) error {
@@ -225,12 +228,83 @@ func (r *scanRun) scan(ctx context.Context) error {
 	if !complete {
 		// A part of the folder could not be read, so what is not listed may only be unreadable.
 		slog.Warn("library scan: part of the folder was unreadable, so no file is marked missing", "folder", r.folder.Path)
-		return nil
+	} else if err := r.missing(ctx, rows); err != nil {
+		return err
 	}
-	return r.missing(ctx, rows)
+	return r.readSidecars(ctx)
 }
 
-// list walks the folder. complete is false if a folder inside it could not be read.
+// readSidecars reads the XMP files that are new or changed since they were last read. One that
+// is gone changes nothing.
+func (r *scanRun) readSidecars(ctx context.Context) error {
+	if len(r.sidecars) == 0 {
+		return nil
+	}
+	rows, err := r.queries.ListFolderSidecars(ctx, r.folder.ID)
+	if err != nil {
+		return fmt.Errorf("list photos with sidecars: %w", err)
+	}
+	known := make(map[string]store.ListFolderSidecarsRow, len(rows))
+	photos := make([]string, len(rows))
+	for i, row := range rows {
+		known[row.PhotoPath] = row
+		photos[i] = row.PhotoPath
+	}
+	paths := make([]string, len(r.sidecars))
+	for i, f := range r.sidecars {
+		paths[i] = f.path
+	}
+	matched := sidecar.Match(paths, photos)
+	for _, f := range r.sidecars {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		source := r.sourcePath(f.path)
+		read := slices.ContainsFunc(matched[f.path], func(photo string) bool {
+			row := known[photo]
+			return row.SidecarPath != nil && *row.SidecarPath == source && *row.Size == f.size && sameTime(*row.Mtime, f.mtime)
+		})
+		if len(matched[f.path]) == 0 || read {
+			continue
+		}
+		if time.Since(f.mtime) < r.Stable {
+			r.result.Waiting++
+			continue
+		}
+		// A sidecar that could not be read is a failed file, forgotten here and looked at again.
+		if row, ok := r.rows[f.path]; ok {
+			if err := r.queries.DeletePhotoFiles(ctx, []int64{row.ID}); err != nil {
+				return fmt.Errorf("forget file: %w", err)
+			}
+		}
+		data, err := r.parseSidecar(source)
+		if err != nil {
+			if err := r.failedNew(ctx, f, err); err != nil {
+				return err
+			}
+			continue
+		}
+		photo, ok := data.Pick(matched[f.path])
+		if !ok {
+			continue
+		}
+		if err := sidecar.Apply(ctx, r.Ingest.Pool, known[photo].PhotoID, r.folder.OwnerID, sidecar.File{Path: source, Size: f.size, Mtime: f.mtime}, data); err != nil {
+			return fmt.Errorf("apply %s: %w", source, err)
+		}
+	}
+	return nil
+}
+
+func (r *scanRun) parseSidecar(source string) (sidecar.Data, error) {
+	file, err := r.Ingest.Layout.OpenSource(filepath.Join(r.Ingest.Layout.Folders, filepath.FromSlash(source)))
+	if err != nil {
+		return sidecar.Data{}, err
+	}
+	defer file.Close()
+	return sidecar.Parse(file)
+}
+
+// list walks the folder, and keeps the sidecars apart. complete is false if a folder inside it could not be read.
 func (r *scanRun) list(ctx context.Context) (files []listed, complete bool, err error) {
 	complete = true
 	err = fs.WalkDir(r.root.FS(), r.folder.Path, func(p string, entry fs.DirEntry, err error) error {
@@ -251,7 +325,7 @@ func (r *scanRun) list(ctx context.Context) (files []listed, complete bool, err 
 			return nil
 		}
 		// Links are left out, so that they cannot bring in a file twice.
-		if entry.IsDir() || !entry.Type().IsRegular() || sidecar(entry.Name()) {
+		if entry.IsDir() || !entry.Type().IsRegular() || strings.EqualFold(path.Ext(entry.Name()), ".aae") {
 			return nil
 		}
 		rel := strings.TrimPrefix(p, r.folder.Path+"/")
@@ -262,6 +336,10 @@ func (r *scanRun) list(ctx context.Context) (files []listed, complete bool, err 
 		info, err := entry.Info()
 		if err != nil {
 			complete = false
+			return nil
+		}
+		if sidecar.Is(entry.Name()) {
+			r.sidecars = append(r.sidecars, listed{rel, info.Size(), info.ModTime()})
 			return nil
 		}
 		files = append(files, listed{rel, info.Size(), info.ModTime()})
@@ -281,13 +359,6 @@ func (r *scanRun) list(ctx context.Context) (files []listed, complete bool, err 
 // folders NAS systems keep next to files, such as @eaDir and #recycle.
 func skipped(name string) bool {
 	return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "@") || strings.HasPrefix(name, "#")
-}
-
-// sidecar recognizes files that describe a photo rather than hold one. The
-// XMP sidecars of Lightroom are read by a later improvement.
-func sidecar(name string) bool {
-	ext := strings.ToLower(path.Ext(name))
-	return ext == ".aae" || ext == ".xmp"
 }
 
 func (r *scanRun) sourcePath(rel string) string {

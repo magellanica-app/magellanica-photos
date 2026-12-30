@@ -22,6 +22,7 @@ import (
 	"github.com/magellanica-app/magellanica-photos/backend/internal/disk"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ingest"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/jobs"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/sidecar"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 )
 
@@ -221,13 +222,13 @@ func skipped(name string) bool {
 	return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "@") || strings.HasPrefix(name, "#")
 }
 
-// sidecar recognizes files that describe a photo rather than hold one, such as
+// describes recognizes files that describe a photo rather than hold one, such as
 // the edits Apple Photos exports next to an original in an .aae file, like the
 // range a slow-motion video plays slowed, or the JSON that Google Takeout keeps
 // next to each photo, which only a Takeout scan reads. A folder scan leaves
-// them out without a report.
-func sidecar(name string) bool {
-	return strings.EqualFold(path.Ext(name), ".aae") || strings.HasSuffix(name, takeoutSidecarSuffix)
+// them out without a report; it reads an XMP file with its photo.
+func describes(name string) bool {
+	return strings.EqualFold(path.Ext(name), ".aae") || strings.HasSuffix(name, takeoutSidecarSuffix) || sidecar.Is(name)
 }
 
 type worker struct {
@@ -242,7 +243,7 @@ func (s *Service) wanted(kind, p, name string) bool {
 	if kind == KindTakeout {
 		return takeoutPart(name) || inTakeoutFolder(p)
 	}
-	return !sidecar(name)
+	return !describes(name)
 }
 
 func (w *worker) Work(ctx context.Context, job *river.Job[Args]) error {
@@ -409,6 +410,7 @@ func (s *Service) process(ctx context.Context, run store.ImportRun, slice time.D
 	}
 	defer root.Close()
 
+	sidecars := &sidecars{root: root}
 	deadline := time.Now().Add(slice)
 	for {
 		// Reading the run again notices a request to stop.
@@ -428,7 +430,7 @@ func (s *Service) process(ctx context.Context, run store.ImportRun, slice time.D
 			return 0, false, queries.FinishImportRun(ctx, run.ID)
 		}
 		for _, file := range files {
-			if err := s.importFile(ctx, root, run, file); err != nil {
+			if err := s.importFile(ctx, root, sidecars, run, file); err != nil {
 				return 0, false, err
 			}
 		}
@@ -440,7 +442,7 @@ func (s *Service) process(ctx context.Context, run store.ImportRun, slice time.D
 
 // importFile returns an error only for a problem with the scan itself. A problem
 // with the file goes into the report.
-func (s *Service) importFile(ctx context.Context, root *os.Root, run store.ImportRun, listed store.ListPendingImportFilesRow) error {
+func (s *Service) importFile(ctx context.Context, root *os.Root, sidecars *sidecars, run store.ImportRun, listed store.ListPendingImportFilesRow) error {
 	queries := s.queries()
 	failed := func(cause error) error {
 		if ctx.Err() != nil {
@@ -482,7 +484,12 @@ func (s *Service) importFile(ctx context.Context, root *os.Root, run store.Impor
 		return finish("purged")
 	case res.InTrash:
 		return finish("in_trash")
-	case res.Duplicate:
+	}
+	// Before the file is finished: a scan stopped here comes back to both.
+	if err := s.applySidecar(ctx, sidecars, run, listed.Path, res.Photo); err != nil {
+		return err
+	}
+	if res.Duplicate {
 		return finish("duplicate")
 	}
 	return finish("added")
