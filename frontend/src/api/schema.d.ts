@@ -1256,6 +1256,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/photos/{id}/albums": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the albums that hold one of the current user's photos
+         * @description Of the user's own albums and those shared with them. Empty for another user's photo.
+         */
+        get: operations["getPhotoAlbums"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/photos/{id}/sharing": {
         parameters: {
             query?: never;
@@ -3174,6 +3194,11 @@ export interface components {
             collaborative: boolean;
             /** @description Whether a public link to the album works. Told to the owner, to those who can add and to those with photos in it; false for others */
             publicLink: boolean;
+        };
+        AlbumRef: {
+            /** Format: int64 */
+            id: number;
+            name: string;
         };
         TagRef: {
             /** Format: int64 */
@@ -5510,6 +5535,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TagRef"][];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    getPhotoAlbums: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The albums, by name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlbumRef"][];
                 };
             };
             404: components["responses"]["Error"];

@@ -253,6 +253,40 @@ const steps = {
     await expectRequest('/photos', () => button('Create').click())
     await page.getByText('3 selected').waitFor({ state: 'hidden' })
   },
+  'add the open photo to an album from the viewer': async () => {
+    await page.getByTestId('tile-open').first().click()
+    const viewer = page.getByTestId('viewer')
+    await viewer.waitFor()
+    // The dialog marks the album the photo is in already.
+    await viewerMenu('viewer-album-button')
+    await page.locator('.v-list-item', { hasText: 'Trip' }).getByText('Already in this album').waitFor()
+    await page.getByLabel('New album').fill('Solo')
+    await expectRequest('/photos', () => button('Create').click())
+    await page.getByText('1 photo added to Solo').waitFor()
+    // The details list both albums, and take the photo out of one.
+    const listed = page.getByTestId('viewer-albums')
+    if ((await listed.count()) === 0) {
+      await page.getByTestId('viewer-info').click()
+    }
+    await listed.getByText('Trip').waitFor()
+    await expectRequest('/photos/remove', () => listed.getByRole('button', { name: 'Remove Solo' }).click())
+    await listed.getByText('Solo').waitFor({ state: 'detached' })
+    // Out of the way of the later steps.
+    const albums = await (await page.request.get(`${BASE}/api/v1/albums`)).json()
+    const solo = albums.find((album) => album.name === 'Solo')
+    if (solo?.photoCount !== 0) {
+      throw new Error('the photo did not leave the new album')
+    }
+    await page.request.delete(`${BASE}/api/v1/albums/${solo.id}`)
+    // The viewer stayed open, and an album in the details leads to its page.
+    await viewer.waitFor()
+    await listed.getByText('Trip').click()
+    await page.waitForURL(/\/albums\/\d+$/)
+    await viewer.waitFor({ state: 'detached' })
+    await tiles(3)
+    await page.goto(BASE)
+    await previews(5)
+  },
   'tag photos': async () => {
     await select(0)
     await select(1)

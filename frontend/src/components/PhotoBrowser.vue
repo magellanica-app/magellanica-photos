@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
-import type { Photo } from '../api/client'
+import { api, type AlbumRef, type Photo } from '../api/client'
 import type { TimelineView } from '../stores/appearance'
 import { useAuthStore } from '../stores/auth'
 import { type NoticeType, useNoticesStore } from '../stores/notices'
@@ -48,7 +48,7 @@ const props = defineProps<{
   // Rows of details instead of the grid of photos.
   view?: TimelineView
 }>()
-const emit = defineEmits<{ tagged: [] }>()
+const emit = defineEmits<{ tagged: []; leftAlbum: [] }>()
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -70,7 +70,7 @@ const compareDialog = ref(false)
 const compared = ref<Photo[]>([])
 
 const selectedIds = computed(() => [...selected.value])
-// The tag and share dialogs serve both the selection and the photo in the viewer.
+// The tag, share and album dialogs serve both the selection and the photo in the viewer.
 const tagTargets = computed(() => (viewerTargets.value.length > 0 ? viewerTargets.value : selectedIds.value))
 const dialogOpen = computed(() => tagDialog.value || albumDialog.value || purgeDialog.value || shareDialog.value)
 const canManage = computed(() => props.mode === 'library' || props.mode === 'admin')
@@ -245,9 +245,21 @@ function onShared() {
   say(t('browser.sharingSaved'))
 }
 
+function openSelectionAlbums() {
+  viewerTargets.value = []
+  albumDialog.value = true
+}
+
+function openViewerAlbums(photo: Photo) {
+  viewerTargets.value = [photo.id]
+  albumDialog.value = true
+}
+
 function onAddedToAlbum(album: string) {
-  const n = selected.value.size
-  clearSelection()
+  const n = tagTargets.value.length
+  if (viewerTargets.value.length === 0) {
+    clearSelection()
+  }
   say(t('browser.addedToAlbum', { album }, n))
 }
 
@@ -263,6 +275,27 @@ async function trashOpened(photo: Photo) {
   } catch (failure) {
     say(apiError((failure as Error).message), 'error')
   }
+}
+
+// Taking the open photo out of the album on the page moves the viewer to a
+// neighbour, as trashing does. done tells the viewer to read the albums again.
+async function leaveAlbum(photo: Photo, album: AlbumRef, done: () => void) {
+  const { error } = await api.POST('/albums/{id}/photos/remove', { params: { path: { id: album.id } }, body: { ids: [photo.id] } })
+  if (error) {
+    say(apiError(error), 'error')
+    return
+  }
+  say(t('album.removed', 1))
+  if (photos.query.album === album.id) {
+    if (opened.value?.id === photo.id) {
+      const ready = viewerPhotos.value.filter((p) => p.status === 'ready')
+      const index = ready.findIndex((p) => p.id === photo.id)
+      opened.value = ready[index + 1] ?? ready[index - 1] ?? null
+    }
+    photos.remove([photo.id])
+    emit('leftAlbum')
+  }
+  done()
 }
 
 const viewerCanSetCover = computed(() => props.setCover !== undefined && opened.value !== null && !selectable(opened.value))
@@ -312,7 +345,7 @@ const selectionActions = computed<SelectionAction[]>(() => {
   if (canManage.value) {
     if (props.mode === 'library') {
       list.push(
-        { key: 'album', icon: 'fa-book-open', text: t('browser.addToAlbum'), click: () => (albumDialog.value = true) },
+        { key: 'album', icon: 'fa-book-open', text: t('browser.addToAlbum'), click: openSelectionAlbums },
         { key: 'tags', icon: 'fa-tag', text: t('browser.tags'), click: openSelectionTags },
       )
       // On the Favorites page every photo is one already.
@@ -467,6 +500,7 @@ defineExpose({ clearSelection, say })
       :photos="viewerPhotos"
       :photo="opened"
       :can-tag="viewerCanTag"
+      :can-add-to-album="viewerCanTag"
       :can-manage="viewerCanManage"
       :can-find-similar="props.mode !== 'trash'"
       :can-archive="props.mode !== 'trash' && props.mode !== 'admin'"
@@ -479,6 +513,8 @@ defineExpose({ clearSelection, say })
       @trash="trashOpened"
       @archive="archiveOpened"
       @tags="openViewerTags"
+      @album="openViewerAlbums"
+      @leave-album="leaveAlbum"
       @share="openViewerSharing"
       @similar="findSimilar"
     />
@@ -486,7 +522,7 @@ defineExpose({ clearSelection, say })
     <PhotoCompare v-model="compareDialog" :photos="compared" />
     <TagDialog v-model="tagDialog" :photo-ids="tagTargets" @done="onTagged" />
     <ShareDialog v-model="shareDialog" :photo-ids="tagTargets" @done="onShared" />
-    <AddToAlbumDialog v-model="albumDialog" :photo-ids="selectedIds" @done="onAddedToAlbum" />
+    <AddToAlbumDialog v-model="albumDialog" :photo-ids="tagTargets" @done="onAddedToAlbum" />
     <PurgeDialog
       v-model="purgeDialog"
       :ids="selectedIds"

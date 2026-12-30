@@ -15,6 +15,8 @@ const props = defineProps<{ photoIds: number[] }>()
 const emit = defineEmits<{ done: [album: string] }>()
 
 const albums = shallowRef<Album[]>([])
+// The albums that hold the photo already, known only when there is one photo.
+const holding = shallowRef<ReadonlySet<number>>(new Set())
 const newName = ref('')
 const error = ref('')
 const saving = ref(false)
@@ -25,7 +27,18 @@ watch(open, async (isOpen) => {
   }
   newName.value = ''
   error.value = ''
-  albums.value = await addableAlbums()
+  holding.value = new Set()
+  const ids = props.photoIds
+  const [list, held] = await Promise.all([
+    addableAlbums(),
+    ids.length === 1 ? api.GET('/photos/{id}/albums', { params: { path: { id: ids[0]! } } }) : undefined,
+  ])
+  // The dialog may have opened for another photo meanwhile.
+  if (ids !== props.photoIds) {
+    return
+  }
+  albums.value = list
+  holding.value = new Set(held?.data?.map((album) => album.id))
 })
 
 async function addTo(album: Album) {
@@ -69,10 +82,12 @@ async function createAndAdd() {
         v-for="album in albums"
         :key="album.id"
         :title="album.name"
-        :subtitle="t('common.photos', album.photoCount)"
+        :subtitle="holding.has(album.id) ? `${t('addToAlbum.alreadyIn')} · ${t('common.photos', album.photoCount)}` : t('common.photos', album.photoCount)"
         :disabled="saving"
-        prepend-icon="fa-book-open"
-        @click="addTo(album)"
+        :active="holding.has(album.id)"
+        color="primary"
+        :prepend-icon="holding.has(album.id) ? 'fa-circle-check' : 'fa-book-open'"
+        v-on="holding.has(album.id) ? {} : { click: () => addTo(album) }"
       />
     </v-list>
   </AppDialog>

@@ -263,3 +263,26 @@ func changed(w http.ResponseWriter, r *http.Request, rows int64, err error) bool
 	}
 	return true
 }
+
+type albumRefJSON struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+// getPhotoAlbums lists the albums that hold a photo of the current user, among those the user sees. Of another user's photo it tells nothing, so the list is empty.
+func (s *server) getPhotoAlbums(w http.ResponseWriter, r *http.Request) {
+	photo, ok := s.visiblePhoto(w, r)
+	if !ok {
+		return
+	}
+	albums, err := s.Queries.ListPhotoAlbums(r.Context(), store.ListPhotoAlbumsParams{PhotoID: photo.ID, UserID: currentUser(r).ID})
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	out := make([]albumRefJSON, len(albums))
+	for i, a := range albums {
+		out[i] = albumRefJSON{ID: a.ID, Name: a.Name}
+	}
+	writeJSON(w, http.StatusOK, out)
+}

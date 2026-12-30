@@ -376,6 +376,7 @@ export default {
   addToAlbum: {
     title: 'Add to album',
     newAlbum: 'New album',
+    alreadyIn: 'Already in this album',
   },
   changePassword: {
     title: 'Change password',

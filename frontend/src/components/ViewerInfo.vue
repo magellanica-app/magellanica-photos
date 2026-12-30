@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { Photo, TagRef, ViewerField } from '../api/client'
+import type { AlbumRef, Photo, TagRef, ViewerField } from '../api/client'
 import { formatBytes, formatLongDate, t } from '../i18n'
 import { formatDuration } from '../lib/duration'
 import { aperture, cameraName, exposureTime, round } from '../lib/photoText'
@@ -16,12 +16,15 @@ const props = defineProps<{
   // The user's own tags, shown where they can be changed.
   canTag: boolean
   tags: TagRef[]
+  // The albums that hold the photo, shown where they can be changed.
+  canAddToAlbum: boolean
+  albums: AlbumRef[]
   place: { text: string; to: { path: string; query: Record<string, string> } } | null
   hidden: Set<ViewerField>
   owner: string | null
   folder: string | null
 }>()
-const emit = defineEmits<{ close: []; editDescription: []; editTags: [] }>()
+const emit = defineEmits<{ close: []; editDescription: []; editTags: []; addToAlbum: []; openAlbum: []; leaveAlbum: [album: AlbumRef] }>()
 
 const date = computed(() => formatLongDate(props.photo.takenAt ?? props.photo.createdAt))
 
@@ -100,6 +103,30 @@ const file = computed(() =>
         <div v-if="exposure" class="muted">{{ exposure }}</div>
       </div>
     </div>
+
+    <section v-if="canAddToAlbum" data-testid="viewer-albums">
+      <div class="heading">
+        <h3>{{ t('nav.albums') }}</h3>
+        <v-btn icon="fa-plus" variant="text" size="small" data-testid="viewer-add-album" :aria-label="t('browser.addToAlbum')" :title="t('browser.addToAlbum')" @click="emit('addToAlbum')" />
+      </div>
+      <div class="chips">
+        <!-- Kept shown by model-value: a chip would hide itself on its close button, also when the removal fails. -->
+        <v-chip
+          v-for="album in albums"
+          :key="album.id"
+          size="small"
+          :to="`/albums/${album.id}`"
+          :active="false"
+          :model-value="true"
+          closable
+          :close-label="t('filters.remove', { name: album.name })"
+          @click="emit('openAlbum')"
+          @click:close="emit('leaveAlbum', album)"
+        >
+          {{ album.name }}
+        </v-chip>
+      </div>
+    </section>
 
     <section v-if="canTag">
       <div class="heading">

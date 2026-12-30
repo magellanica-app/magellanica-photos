@@ -256,6 +256,48 @@ func (q *Queries) ListAlbums(ctx context.Context, arg ListAlbumsParams) ([]ListA
 	return items, nil
 }
 
+const listPhotoAlbums = `-- name: ListPhotoAlbums :many
+SELECT a.id, a.name
+FROM album_photos ap
+JOIN albums a ON a.id = ap.album_id
+JOIN photos p ON p.id = ap.photo_id
+WHERE ap.photo_id = $1
+  AND p.owner_id = $2::bigint
+  AND (a.owner_id = $2::bigint OR album_visible_to(a, $2::bigint, false))
+ORDER BY lower(a.name), a.id
+`
+
+type ListPhotoAlbumsParams struct {
+	PhotoID int64
+	UserID  int64
+}
+
+type ListPhotoAlbumsRow struct {
+	ID   int64
+	Name string
+}
+
+// The albums the user sees that hold one of their own photos.
+func (q *Queries) ListPhotoAlbums(ctx context.Context, arg ListPhotoAlbumsParams) ([]ListPhotoAlbumsRow, error) {
+	rows, err := q.db.Query(ctx, listPhotoAlbums, arg.PhotoID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPhotoAlbumsRow
+	for rows.Next() {
+		var i ListPhotoAlbumsRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSharedAlbums = `-- name: ListSharedAlbums :many
 SELECT a.id, a.owner_id, a.name, a.created_at, a.cover_photo_id AS chosen_cover_id,
        (a.visibility = 'all' OR EXISTS (SELECT 1 FROM album_shares s WHERE s.album_id = a.id))::boolean AS shared,

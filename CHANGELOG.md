@@ -11,6 +11,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 - A new command, `magellanica-photos export`, copies the photos into a folder under their own names, by album, with tags and descriptions in XMP files, see "Exporting the library" in the deployment guide.
 - Deleting a photo permanently in the browser can delete its files in a library folder, such as one Lightroom works in. It is off until you mount the folders writable and turn it on for a folder, see "Deleting files" in the deployment guide. The dialog lists every file first.
 - The timeline can be filtered by library folder and subfolder, next to camera and lens.
+- A photo can be added to an album from the viewer, in its "⋮" menu. The dialog marks the albums the photo is in already. The details beside the photo list its albums: open one, add the photo to another or take it out.
 - Fields, menus and outlined buttons have the same light border.
 - A library folder can be removed with its photos still in it: they leave the application and the files stay.
 

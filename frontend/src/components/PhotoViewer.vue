@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useDisplay } from 'vuetify'
 
-import { api, copyUrl, downloadUrl, isVideo, motionUrl, originalUrl, previewUrl, videoUrl, type Photo, type TagRef, type ViewerField } from '../api/client'
+import { api, copyUrl, downloadUrl, isVideo, motionUrl, originalUrl, previewUrl, videoUrl, type AlbumRef, type Photo, type TagRef, type ViewerField } from '../api/client'
 import { formatLongDate, t } from '../i18n'
 import { apiError } from '../i18n/apiErrors'
 import { aperture, exposureTime, placeText, round } from '../lib/photoText'
@@ -21,6 +21,8 @@ const props = defineProps<{
   photos: Photo[]
   photo: Photo
   canTag: boolean
+  // Whether the viewer offers to add the photo to an album: the user's own, in a library list.
+  canAddToAlbum: boolean
   canManage: boolean
   // Whether the viewer offers to find photos that look like this one.
   canFindSimilar: boolean
@@ -37,6 +39,8 @@ const emit = defineEmits<{
   archive: [photo: Photo, value: boolean, done: (ok: boolean) => void]
   cover: [photo: Photo]
   tags: [photo: Photo]
+  album: [photo: Photo]
+  leaveAlbum: [photo: Photo, album: AlbumRef, done: () => void]
   share: [photo: Photo]
   similar: [photo: Photo]
   // The photo came back changed, such as turned, and replaces the one shown.
@@ -231,11 +235,36 @@ watch(
   },
   { immediate: true },
 )
+
+// The albums that hold the photo, read while the details show them.
+const albums = ref<AlbumRef[]>([])
+async function loadAlbums() {
+  const id = props.photo.id
+  if (!props.canAddToAlbum || !infoOpen.value) {
+    return
+  }
+  const { data } = await api.GET('/photos/{id}/albums', { params: { path: { id } } })
+  if (data && id === props.photo.id) {
+    albums.value = data
+  }
+}
+watch(
+  [() => props.photo.id, infoOpen],
+  ([id], [previousId]) => {
+    if (id !== previousId) {
+      albums.value = []
+    }
+    void loadAlbums()
+  },
+  { immediate: true },
+)
+
 watch(
   () => props.paused,
   (paused) => {
     if (!paused) {
       void loadTags()
+      void loadAlbums()
     }
   },
 )
@@ -268,6 +297,7 @@ const menuGroups = computed(() => {
       ]
     : []
   const photo: ViewerAction[] = [
+    ...(props.canAddToAlbum ? [{ key: 'album', icon: 'fa-book-open', text: t('browser.addToAlbum'), click: () => emit('album', props.photo) }] : []),
     ...(props.canFindSimilar ? [{ key: 'similar', icon: 'fa-clone', text: t('viewer.similar'), click: () => emit('similar', props.photo) }] : []),
     ...(props.canSetCover ? [{ key: 'cover', icon: 'fa-image', text: t('album.setCover'), click: () => emit('cover', props.photo) }] : []),
     ...(archived.value !== null && props.canArchive
@@ -1352,6 +1382,8 @@ onBeforeUnmount(() => {
         :can-edit-description="canEditDescription"
         :can-tag="canTag"
         :tags="tags"
+        :can-add-to-album="canAddToAlbum"
+        :albums="albums"
         :place="location"
         :hidden="hidden"
         :owner="owner"
@@ -1359,6 +1391,9 @@ onBeforeUnmount(() => {
         @close="setInfoOpen(false)"
         @edit-description="editDescription"
         @edit-tags="emit('tags', photo)"
+        @add-to-album="emit('album', photo)"
+        @open-album="emit('close')"
+        @leave-album="emit('leaveAlbum', photo, $event, loadAlbums)"
       />
     </div>
   </v-theme-provider>

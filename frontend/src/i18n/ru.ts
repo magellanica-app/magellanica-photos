@@ -377,6 +377,7 @@ const ru: typeof en = {
   addToAlbum: {
     title: 'Добавить в альбом',
     newAlbum: 'Новый альбом',
+    alreadyIn: 'Уже в альбоме',
   },
   changePassword: {
     title: 'Сменить пароль',

@@ -216,6 +216,7 @@ func NewHandler(deps Deps) http.Handler {
 	mux.HandleFunc("PATCH /api/v1/photos/{id}", s.authenticated(s.updatePhoto))
 	mux.HandleFunc("POST /api/v1/photos/{id}/rotate", s.authenticated(s.rotatePhoto))
 	mux.HandleFunc("GET /api/v1/photos/{id}/tags", s.deviceOrSession(s.getPhotoTags))
+	mux.HandleFunc("GET /api/v1/photos/{id}/albums", s.authenticated(s.getPhotoAlbums))
 	mux.HandleFunc("GET /api/v1/photos/{id}/sharing", s.authenticated(s.getPhotoSharing))
 	mux.HandleFunc("GET /api/v1/photos/{id}/previews/{kind}", s.deviceOrSession(s.getPreview))
 	mux.HandleFunc("GET /api/v1/photos/{id}/original", s.deviceOrSession(s.getOriginal))

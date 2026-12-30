@@ -223,6 +223,38 @@ func TestMembersCanAdd(t *testing.T) {
 	wantStatus(t, s.anna.json(http.MethodPost, "/api/v1/photos/sharing", map[string]any{"ids": []int64{a.own}, "membersCanAdd": true}), http.StatusBadRequest)
 }
 
+func TestPhotoAlbums(t *testing.T) {
+	a := setupContributors(t)
+	s := a.s
+	second := s.anna.newAlbum(t, "Best", a.own)
+	s.anna.newAlbum(t, "Empty")
+	albumsOf := func(b *browser, photo int64) []int64 {
+		t.Helper()
+		res := b.get("/api/v1/photos/" + itoa(photo) + "/albums")
+		wantStatus(t, res, http.StatusOK)
+		var found []int64
+		for _, album := range decode[[]albumRefJSON](t, res) {
+			found = append(found, album.ID)
+		}
+		return found
+	}
+
+	wantIDs(t, albumsOf(s.anna, a.own), second, a.album) // By name.
+	wantIDs(t, albumsOf(s.boris, a.added))
+	wantStatus(t, s.boris.json(http.MethodPost, a.path("/photos"), ids(a.added)), http.StatusNoContent)
+	wantIDs(t, albumsOf(s.boris, a.added), a.album)
+
+	// Boris sees anna's photo but not which albums hold it, and vera cannot see a photo outside albums.
+	wantIDs(t, albumsOf(s.boris, a.own))
+	hidden := s.anna.addPhoto("landscape.png")
+	markReady(t, s.e, hidden)
+	wantStatus(t, s.vera.get("/api/v1/photos/"+itoa(hidden)+"/albums"), http.StatusNotFound)
+
+	// An album no longer shared with boris is not told to him.
+	shareAlbum(t, s.anna, a.album, map[string]any{"remove": []int64{s.borisID}})
+	wantIDs(t, albumsOf(s.boris, a.added))
+}
+
 func TestUploadIntoAnothersAlbum(t *testing.T) {
 	a := setupContributors(t)
 	s := a.s

@@ -108,6 +108,17 @@ LEFT JOIN LATERAL (SELECT p.id, p.preview_version
 WHERE a.id = @id
   AND album_visible_to(a, @viewer_id::bigint, @viewer_is_admin::boolean);
 
+-- The albums the user sees that hold one of their own photos.
+-- name: ListPhotoAlbums :many
+SELECT a.id, a.name
+FROM album_photos ap
+JOIN albums a ON a.id = ap.album_id
+JOIN photos p ON p.id = ap.photo_id
+WHERE ap.photo_id = @photo_id
+  AND p.owner_id = @user_id::bigint
+  AND (a.owner_id = @user_id::bigint OR album_visible_to(a, @user_id::bigint, false))
+ORDER BY lower(a.name), a.id;
+
 -- name: CreateAlbum :one
 INSERT INTO albums (owner_id, name) VALUES (@owner_id, @name) RETURNING id;
 

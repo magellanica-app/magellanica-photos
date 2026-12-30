@@ -376,6 +376,7 @@ const ja: typeof en = {
   addToAlbum: {
     title: 'アルバムに追加',
     newAlbum: '新しいアルバム',
+    alreadyIn: '追加済み',
   },
   changePassword: {
     title: 'パスワードを変更',

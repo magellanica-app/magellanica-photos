@@ -376,6 +376,7 @@ const zh: typeof en = {
   addToAlbum: {
     title: '添加到相册',
     newAlbum: '新建相册',
+    alreadyIn: '已在相册中',
   },
   changePassword: {
     title: '更改密码',

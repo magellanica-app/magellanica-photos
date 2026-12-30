@@ -505,7 +505,8 @@
     padding: 8px;
   }
 
-  .v-menu .v-list-item {
+  .v-menu .v-list-item,
+  .v-dialog .v-card-text .v-list-item {
     border-radius: var(--radius-small);
   }
 
@@ -533,6 +534,12 @@
      and what its lists and tables hold. */
   .v-dialog .v-card-text .v-list {
     margin-inline: -16px;
+  }
+
+  /* A dialog is brighter than the page in the dark themes, and lists and tables
+     paint themselves in the page's color unless told not to. */
+  .v-dialog .v-card-text :is(.v-list, .v-table) {
+    background: transparent;
   }
 
   .v-dialog .v-card-text .v-table :is(td, th):first-child {

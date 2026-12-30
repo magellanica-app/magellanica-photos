@@ -376,6 +376,7 @@ const es: typeof en = {
   addToAlbum: {
     title: 'Añadir a un álbum',
     newAlbum: 'Álbum nuevo',
+    alreadyIn: 'Ya está en el álbum',
   },
   changePassword: {
     title: 'Cambiar la contraseña',

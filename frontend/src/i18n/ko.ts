@@ -376,6 +376,7 @@ const ko: typeof en = {
   addToAlbum: {
     title: '앨범에 추가',
     newAlbum: '새 앨범',
+    alreadyIn: '이미 앨범에 있음',
   },
   changePassword: {
     title: '비밀번호 변경',
