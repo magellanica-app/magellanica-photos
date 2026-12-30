@@ -272,7 +272,7 @@ func (q *Queries) GetLinkAbove(ctx context.Context, id int64) (GetLinkAboveRow, 
 }
 
 const getLivePhotoVideo = `-- name: GetLivePhotoVideo :one
-SELECT v.id, v.owner_id, v.sha256, v.mime, v.size, v.width, v.height, v.taken_at, v.exif, v.status, v.error, v.visibility, v.created_at, v.deleted_at, v.original_name, v.preview_format, v.sort_at, v.updated_at, v.purged_at, v.camera, v.lens, v.preview_version, v.duration, v.has_motion, v.content_identifier, v.video_copy, v.imported_latitude, v.imported_longitude, v.description, v.hdr, v.has_raw, v.latitude, v.longitude, v.source_path, v.phash, v.rotation, v.preview_rotation, v.clean_video, v.clean_size, v.clean_used_at, v.damaged_at
+SELECT v.id, v.owner_id, v.sha256, v.mime, v.size, v.width, v.height, v.taken_at, v.exif, v.status, v.error, v.visibility, v.created_at, v.deleted_at, v.original_name, v.preview_format, v.sort_at, v.updated_at, v.purged_at, v.camera, v.lens, v.preview_version, v.duration, v.has_motion, v.content_identifier, v.video_copy, v.imported_latitude, v.imported_longitude, v.description, v.hdr, v.has_raw, v.latitude, v.longitude, v.source_path, v.phash, v.rotation, v.preview_rotation, v.clean_video, v.clean_size, v.clean_used_at, v.damaged_at, v.sent_taken_at
 FROM photo_links l
 JOIN photos v ON v.id = l.hidden_id
 WHERE l.shown_id = $1 AND l.kind = 'live' AND v.purged_at IS NULL
@@ -324,12 +324,13 @@ func (q *Queries) GetLivePhotoVideo(ctx context.Context, photoID int64) (Photo, 
 		&i.CleanSize,
 		&i.CleanUsedAt,
 		&i.DamagedAt,
+		&i.SentTakenAt,
 	)
 	return i, err
 }
 
 const getPhoto = `-- name: GetPhoto :one
-SELECT id, owner_id, sha256, mime, size, width, height, taken_at, exif, status, error, visibility, created_at, deleted_at, original_name, preview_format, sort_at, updated_at, purged_at, camera, lens, preview_version, duration, has_motion, content_identifier, video_copy, imported_latitude, imported_longitude, description, hdr, has_raw, latitude, longitude, source_path, phash, rotation, preview_rotation, clean_video, clean_size, clean_used_at, damaged_at FROM photos WHERE id = $1
+SELECT id, owner_id, sha256, mime, size, width, height, taken_at, exif, status, error, visibility, created_at, deleted_at, original_name, preview_format, sort_at, updated_at, purged_at, camera, lens, preview_version, duration, has_motion, content_identifier, video_copy, imported_latitude, imported_longitude, description, hdr, has_raw, latitude, longitude, source_path, phash, rotation, preview_rotation, clean_video, clean_size, clean_used_at, damaged_at, sent_taken_at FROM photos WHERE id = $1
 `
 
 func (q *Queries) GetPhoto(ctx context.Context, id int64) (Photo, error) {
@@ -377,12 +378,13 @@ func (q *Queries) GetPhoto(ctx context.Context, id int64) (Photo, error) {
 		&i.CleanSize,
 		&i.CleanUsedAt,
 		&i.DamagedAt,
+		&i.SentTakenAt,
 	)
 	return i, err
 }
 
 const getPhotoByHash = `-- name: GetPhotoByHash :one
-SELECT id, owner_id, sha256, mime, size, width, height, taken_at, exif, status, error, visibility, created_at, deleted_at, original_name, preview_format, sort_at, updated_at, purged_at, camera, lens, preview_version, duration, has_motion, content_identifier, video_copy, imported_latitude, imported_longitude, description, hdr, has_raw, latitude, longitude, source_path, phash, rotation, preview_rotation, clean_video, clean_size, clean_used_at, damaged_at FROM photos WHERE owner_id = $1 AND sha256 = $2
+SELECT id, owner_id, sha256, mime, size, width, height, taken_at, exif, status, error, visibility, created_at, deleted_at, original_name, preview_format, sort_at, updated_at, purged_at, camera, lens, preview_version, duration, has_motion, content_identifier, video_copy, imported_latitude, imported_longitude, description, hdr, has_raw, latitude, longitude, source_path, phash, rotation, preview_rotation, clean_video, clean_size, clean_used_at, damaged_at, sent_taken_at FROM photos WHERE owner_id = $1 AND sha256 = $2
 `
 
 type GetPhotoByHashParams struct {
@@ -435,6 +437,7 @@ func (q *Queries) GetPhotoByHash(ctx context.Context, arg GetPhotoByHashParams) 
 		&i.CleanSize,
 		&i.CleanUsedAt,
 		&i.DamagedAt,
+		&i.SentTakenAt,
 	)
 	return i, err
 }
@@ -445,7 +448,7 @@ WITH RECURSIVE up AS (
     UNION ALL
     SELECT l.shown_id, up.depth + 1 FROM photo_links l JOIN up ON l.hidden_id = up.id WHERE up.depth < 16
 )
-SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at, p.exif, p.status, p.error, p.visibility, p.created_at, p.deleted_at, p.original_name, p.preview_format, p.sort_at, p.updated_at, p.purged_at, p.camera, p.lens, p.preview_version, p.duration, p.has_motion, p.content_identifier, p.video_copy, p.imported_latitude, p.imported_longitude, p.description, p.hdr, p.has_raw, p.latitude, p.longitude, p.source_path, p.phash, p.rotation, p.preview_rotation, p.clean_video, p.clean_size, p.clean_used_at, p.damaged_at FROM photos p JOIN up ON up.id = p.id ORDER BY up.depth DESC LIMIT 1
+SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at, p.exif, p.status, p.error, p.visibility, p.created_at, p.deleted_at, p.original_name, p.preview_format, p.sort_at, p.updated_at, p.purged_at, p.camera, p.lens, p.preview_version, p.duration, p.has_motion, p.content_identifier, p.video_copy, p.imported_latitude, p.imported_longitude, p.description, p.hdr, p.has_raw, p.latitude, p.longitude, p.source_path, p.phash, p.rotation, p.preview_rotation, p.clean_video, p.clean_size, p.clean_used_at, p.damaged_at, p.sent_taken_at FROM photos p JOIN up ON up.id = p.id ORDER BY up.depth DESC LIMIT 1
 `
 
 // The photo shown at the top of the chain a photo is hidden in, or the photo
@@ -495,12 +498,13 @@ func (q *Queries) GetShownPhoto(ctx context.Context, id int64) (Photo, error) {
 		&i.CleanSize,
 		&i.CleanUsedAt,
 		&i.DamagedAt,
+		&i.SentTakenAt,
 	)
 	return i, err
 }
 
 const getTrashedPhoto = `-- name: GetTrashedPhoto :one
-SELECT id, owner_id, sha256, mime, size, width, height, taken_at, exif, status, error, visibility, created_at, deleted_at, original_name, preview_format, sort_at, updated_at, purged_at, camera, lens, preview_version, duration, has_motion, content_identifier, video_copy, imported_latitude, imported_longitude, description, hdr, has_raw, latitude, longitude, source_path, phash, rotation, preview_rotation, clean_video, clean_size, clean_used_at, damaged_at FROM photos
+SELECT id, owner_id, sha256, mime, size, width, height, taken_at, exif, status, error, visibility, created_at, deleted_at, original_name, preview_format, sort_at, updated_at, purged_at, camera, lens, preview_version, duration, has_motion, content_identifier, video_copy, imported_latitude, imported_longitude, description, hdr, has_raw, latitude, longitude, source_path, phash, rotation, preview_rotation, clean_video, clean_size, clean_used_at, damaged_at, sent_taken_at FROM photos
 WHERE id = $1 AND owner_id = $2 AND deleted_at IS NOT NULL AND purged_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = photos.id)
 `
@@ -556,12 +560,13 @@ func (q *Queries) GetTrashedPhoto(ctx context.Context, arg GetTrashedPhotoParams
 		&i.CleanSize,
 		&i.CleanUsedAt,
 		&i.DamagedAt,
+		&i.SentTakenAt,
 	)
 	return i, err
 }
 
 const getVisiblePhoto = `-- name: GetVisiblePhoto :one
-SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at, p.exif, p.status, p.error, p.visibility, p.created_at, p.deleted_at, p.original_name, p.preview_format, p.sort_at, p.updated_at, p.purged_at, p.camera, p.lens, p.preview_version, p.duration, p.has_motion, p.content_identifier, p.video_copy, p.imported_latitude, p.imported_longitude, p.description, p.hdr, p.has_raw, p.latitude, p.longitude, p.source_path, p.phash, p.rotation, p.preview_rotation, p.clean_video, p.clean_size, p.clean_used_at, p.damaged_at
+SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at, p.exif, p.status, p.error, p.visibility, p.created_at, p.deleted_at, p.original_name, p.preview_format, p.sort_at, p.updated_at, p.purged_at, p.camera, p.lens, p.preview_version, p.duration, p.has_motion, p.content_identifier, p.video_copy, p.imported_latitude, p.imported_longitude, p.description, p.hdr, p.has_raw, p.latitude, p.longitude, p.source_path, p.phash, p.rotation, p.preview_rotation, p.clean_video, p.clean_size, p.clean_used_at, p.damaged_at, p.sent_taken_at
 FROM photos p
 WHERE p.id = $1
   AND p.purged_at IS NULL
@@ -625,14 +630,15 @@ func (q *Queries) GetVisiblePhoto(ctx context.Context, arg GetVisiblePhotoParams
 		&i.CleanSize,
 		&i.CleanUsedAt,
 		&i.DamagedAt,
+		&i.SentTakenAt,
 	)
 	return i, err
 }
 
 const insertPhoto = `-- name: InsertPhoto :one
-INSERT INTO photos (owner_id, sha256, mime, size, original_name, source_path)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, owner_id, sha256, mime, size, width, height, taken_at, exif, status, error, visibility, created_at, deleted_at, original_name, preview_format, sort_at, updated_at, purged_at, camera, lens, preview_version, duration, has_motion, content_identifier, video_copy, imported_latitude, imported_longitude, description, hdr, has_raw, latitude, longitude, source_path, phash, rotation, preview_rotation, clean_video, clean_size, clean_used_at, damaged_at
+INSERT INTO photos (owner_id, sha256, mime, size, original_name, source_path, sent_taken_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, owner_id, sha256, mime, size, width, height, taken_at, exif, status, error, visibility, created_at, deleted_at, original_name, preview_format, sort_at, updated_at, purged_at, camera, lens, preview_version, duration, has_motion, content_identifier, video_copy, imported_latitude, imported_longitude, description, hdr, has_raw, latitude, longitude, source_path, phash, rotation, preview_rotation, clean_video, clean_size, clean_used_at, damaged_at, sent_taken_at
 `
 
 type InsertPhotoParams struct {
@@ -642,6 +648,7 @@ type InsertPhotoParams struct {
 	Size         int64
 	OriginalName string
 	SourcePath   *string
+	SentTakenAt  *time.Time
 }
 
 func (q *Queries) InsertPhoto(ctx context.Context, arg InsertPhotoParams) (Photo, error) {
@@ -652,6 +659,7 @@ func (q *Queries) InsertPhoto(ctx context.Context, arg InsertPhotoParams) (Photo
 		arg.Size,
 		arg.OriginalName,
 		arg.SourcePath,
+		arg.SentTakenAt,
 	)
 	var i Photo
 	err := row.Scan(
@@ -696,6 +704,7 @@ func (q *Queries) InsertPhoto(ctx context.Context, arg InsertPhotoParams) (Photo
 		&i.CleanSize,
 		&i.CleanUsedAt,
 		&i.DamagedAt,
+		&i.SentTakenAt,
 	)
 	return i, err
 }
@@ -733,7 +742,7 @@ func (q *Queries) IsFavorite(ctx context.Context, arg IsFavoriteParams) (bool, e
 }
 
 const listAdded = `-- name: ListAdded :many
-SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at, p.exif, p.status, p.error, p.visibility, p.created_at, p.deleted_at, p.original_name, p.preview_format, p.sort_at, p.updated_at, p.purged_at, p.camera, p.lens, p.preview_version, p.duration, p.has_motion, p.content_identifier, p.video_copy, p.imported_latitude, p.imported_longitude, p.description, p.hdr, p.has_raw, p.latitude, p.longitude, p.source_path, p.phash, p.rotation, p.preview_rotation, p.clean_video, p.clean_size, p.clean_used_at, p.damaged_at
+SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at, p.exif, p.status, p.error, p.visibility, p.created_at, p.deleted_at, p.original_name, p.preview_format, p.sort_at, p.updated_at, p.purged_at, p.camera, p.lens, p.preview_version, p.duration, p.has_motion, p.content_identifier, p.video_copy, p.imported_latitude, p.imported_longitude, p.description, p.hdr, p.has_raw, p.latitude, p.longitude, p.source_path, p.phash, p.rotation, p.preview_rotation, p.clean_video, p.clean_size, p.clean_used_at, p.damaged_at, p.sent_taken_at
 FROM photos p
 WHERE (p.owner_id = $1
        OR ($2::boolean AND p.status = 'ready'
@@ -890,6 +899,7 @@ func (q *Queries) ListAdded(ctx context.Context, arg ListAddedParams) ([]Photo, 
 			&i.CleanSize,
 			&i.CleanUsedAt,
 			&i.DamagedAt,
+			&i.SentTakenAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1012,7 +1022,7 @@ func (q *Queries) ListCameras(ctx context.Context, arg ListCamerasParams) ([]Lis
 }
 
 const listChangedPhotos = `-- name: ListChangedPhotos :many
-SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at, p.exif, p.status, p.error, p.visibility, p.created_at, p.deleted_at, p.original_name, p.preview_format, p.sort_at, p.updated_at, p.purged_at, p.camera, p.lens, p.preview_version, p.duration, p.has_motion, p.content_identifier, p.video_copy, p.imported_latitude, p.imported_longitude, p.description, p.hdr, p.has_raw, p.latitude, p.longitude, p.source_path, p.phash, p.rotation, p.preview_rotation, p.clean_video, p.clean_size, p.clean_used_at, p.damaged_at, l.kind AS hidden_kind
+SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at, p.exif, p.status, p.error, p.visibility, p.created_at, p.deleted_at, p.original_name, p.preview_format, p.sort_at, p.updated_at, p.purged_at, p.camera, p.lens, p.preview_version, p.duration, p.has_motion, p.content_identifier, p.video_copy, p.imported_latitude, p.imported_longitude, p.description, p.hdr, p.has_raw, p.latitude, p.longitude, p.source_path, p.phash, p.rotation, p.preview_rotation, p.clean_video, p.clean_size, p.clean_used_at, p.damaged_at, p.sent_taken_at, l.kind AS hidden_kind
 FROM photos p
 LEFT JOIN photo_links l ON l.hidden_id = p.id
 WHERE p.owner_id = $1 AND p.updated_at > $2 AND p.purged_at IS NULL
@@ -1084,6 +1094,7 @@ func (q *Queries) ListChangedPhotos(ctx context.Context, arg ListChangedPhotosPa
 			&i.Photo.CleanSize,
 			&i.Photo.CleanUsedAt,
 			&i.Photo.DamagedAt,
+			&i.Photo.SentTakenAt,
 			&i.HiddenKind,
 		); err != nil {
 			return nil, err
@@ -1135,7 +1146,7 @@ WITH RECURSIVE chain AS (
     UNION
     SELECT l.hidden_id FROM photo_links l JOIN chain c ON l.shown_id = c.id
 )
-SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at, p.exif, p.status, p.error, p.visibility, p.created_at, p.deleted_at, p.original_name, p.preview_format, p.sort_at, p.updated_at, p.purged_at, p.camera, p.lens, p.preview_version, p.duration, p.has_motion, p.content_identifier, p.video_copy, p.imported_latitude, p.imported_longitude, p.description, p.hdr, p.has_raw, p.latitude, p.longitude, p.source_path, p.phash, p.rotation, p.preview_rotation, p.clean_video, p.clean_size, p.clean_used_at, p.damaged_at FROM photos p WHERE p.id IN (SELECT id FROM chain) AND p.purged_at IS NULL ORDER BY p.id
+SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at, p.exif, p.status, p.error, p.visibility, p.created_at, p.deleted_at, p.original_name, p.preview_format, p.sort_at, p.updated_at, p.purged_at, p.camera, p.lens, p.preview_version, p.duration, p.has_motion, p.content_identifier, p.video_copy, p.imported_latitude, p.imported_longitude, p.description, p.hdr, p.has_raw, p.latitude, p.longitude, p.source_path, p.phash, p.rotation, p.preview_rotation, p.clean_video, p.clean_size, p.clean_used_at, p.damaged_at, p.sent_taken_at FROM photos p WHERE p.id IN (SELECT id FROM chain) AND p.purged_at IS NULL ORDER BY p.id
 `
 
 // The photos hidden under a photo, the whole chain down, that are not purged.
@@ -1190,6 +1201,7 @@ func (q *Queries) ListHiddenVersions(ctx context.Context, photoID int64) ([]Phot
 			&i.CleanSize,
 			&i.CleanUsedAt,
 			&i.DamagedAt,
+			&i.SentTakenAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1202,7 +1214,7 @@ func (q *Queries) ListHiddenVersions(ctx context.Context, photoID int64) ([]Phot
 }
 
 const listImportedForApply = `-- name: ListImportedForApply :many
-SELECT m.photo_id, p.mime, p.exif, m.taken_at, m.latitude, m.longitude,
+SELECT m.photo_id, p.mime, p.exif, p.sent_taken_at, m.taken_at, m.latitude, m.longitude,
        (m.original_id IS NOT NULL)::boolean AS edited, o.mime AS original_mime, o.exif AS original_exif
 FROM imported_metadata m
 JOIN photos p ON p.id = m.photo_id
@@ -1214,6 +1226,7 @@ type ListImportedForApplyRow struct {
 	PhotoID      int64
 	Mime         string
 	Exif         []byte
+	SentTakenAt  *time.Time
 	TakenAt      *time.Time
 	Latitude     *float64
 	Longitude    *float64
@@ -1238,6 +1251,7 @@ func (q *Queries) ListImportedForApply(ctx context.Context, ids []int64) ([]List
 			&i.PhotoID,
 			&i.Mime,
 			&i.Exif,
+			&i.SentTakenAt,
 			&i.TakenAt,
 			&i.Latitude,
 			&i.Longitude,
@@ -1560,7 +1574,7 @@ func (q *Queries) ListMapClusters(ctx context.Context, arg ListMapClustersParams
 }
 
 const listMemories = `-- name: ListMemories :many
-SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at, p.exif, p.status, p.error, p.visibility, p.created_at, p.deleted_at, p.original_name, p.preview_format, p.sort_at, p.updated_at, p.purged_at, p.camera, p.lens, p.preview_version, p.duration, p.has_motion, p.content_identifier, p.video_copy, p.imported_latitude, p.imported_longitude, p.description, p.hdr, p.has_raw, p.latitude, p.longitude, p.source_path, p.phash, p.rotation, p.preview_rotation, p.clean_video, p.clean_size, p.clean_used_at, p.damaged_at
+SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at, p.exif, p.status, p.error, p.visibility, p.created_at, p.deleted_at, p.original_name, p.preview_format, p.sort_at, p.updated_at, p.purged_at, p.camera, p.lens, p.preview_version, p.duration, p.has_motion, p.content_identifier, p.video_copy, p.imported_latitude, p.imported_longitude, p.description, p.hdr, p.has_raw, p.latitude, p.longitude, p.source_path, p.phash, p.rotation, p.preview_rotation, p.clean_video, p.clean_size, p.clean_used_at, p.damaged_at, p.sent_taken_at
 FROM photos p
 JOIN (SELECT unnest($1::timestamptz[]) AS from_time, unnest($2::timestamptz[]) AS to_time) w
   ON p.sort_at >= w.from_time AND p.sort_at < w.to_time
@@ -1638,6 +1652,7 @@ func (q *Queries) ListMemories(ctx context.Context, arg ListMemoriesParams) ([]P
 			&i.CleanSize,
 			&i.CleanUsedAt,
 			&i.DamagedAt,
+			&i.SentTakenAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1860,7 +1875,7 @@ func (q *Queries) ListReadyPhotoIDs(ctx context.Context) ([]int64, error) {
 }
 
 const listTimeline = `-- name: ListTimeline :many
-SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at, p.exif, p.status, p.error, p.visibility, p.created_at, p.deleted_at, p.original_name, p.preview_format, p.sort_at, p.updated_at, p.purged_at, p.camera, p.lens, p.preview_version, p.duration, p.has_motion, p.content_identifier, p.video_copy, p.imported_latitude, p.imported_longitude, p.description, p.hdr, p.has_raw, p.latitude, p.longitude, p.source_path, p.phash, p.rotation, p.preview_rotation, p.clean_video, p.clean_size, p.clean_used_at, p.damaged_at
+SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.width, p.height, p.taken_at, p.exif, p.status, p.error, p.visibility, p.created_at, p.deleted_at, p.original_name, p.preview_format, p.sort_at, p.updated_at, p.purged_at, p.camera, p.lens, p.preview_version, p.duration, p.has_motion, p.content_identifier, p.video_copy, p.imported_latitude, p.imported_longitude, p.description, p.hdr, p.has_raw, p.latitude, p.longitude, p.source_path, p.phash, p.rotation, p.preview_rotation, p.clean_video, p.clean_size, p.clean_used_at, p.damaged_at, p.sent_taken_at
 FROM photos p
 WHERE (p.owner_id = $1
        OR ($2::boolean AND p.status = 'ready'
@@ -2025,6 +2040,7 @@ func (q *Queries) ListTimeline(ctx context.Context, arg ListTimelineParams) ([]P
 			&i.CleanSize,
 			&i.CleanUsedAt,
 			&i.DamagedAt,
+			&i.SentTakenAt,
 		); err != nil {
 			return nil, err
 		}
@@ -2037,7 +2053,7 @@ func (q *Queries) ListTimeline(ctx context.Context, arg ListTimelineParams) ([]P
 }
 
 const listTrash = `-- name: ListTrash :many
-SELECT id, owner_id, sha256, mime, size, width, height, taken_at, exif, status, error, visibility, created_at, deleted_at, original_name, preview_format, sort_at, updated_at, purged_at, camera, lens, preview_version, duration, has_motion, content_identifier, video_copy, imported_latitude, imported_longitude, description, hdr, has_raw, latitude, longitude, source_path, phash, rotation, preview_rotation, clean_video, clean_size, clean_used_at, damaged_at
+SELECT id, owner_id, sha256, mime, size, width, height, taken_at, exif, status, error, visibility, created_at, deleted_at, original_name, preview_format, sort_at, updated_at, purged_at, camera, lens, preview_version, duration, has_motion, content_identifier, video_copy, imported_latitude, imported_longitude, description, hdr, has_raw, latitude, longitude, source_path, phash, rotation, preview_rotation, clean_video, clean_size, clean_used_at, damaged_at, sent_taken_at
 FROM photos
 WHERE owner_id = $1
   AND deleted_at IS NOT NULL
@@ -2112,6 +2128,7 @@ func (q *Queries) ListTrash(ctx context.Context, arg ListTrashParams) ([]Photo, 
 			&i.CleanSize,
 			&i.CleanUsedAt,
 			&i.DamagedAt,
+			&i.SentTakenAt,
 		); err != nil {
 			return nil, err
 		}
@@ -2262,8 +2279,9 @@ SET status = 'ready',
     error = NULL,
     width = $1,
     height = $2,
-    taken_at = $3,
-    sort_at = COALESCE($3, sort_at),
+    -- The file's own date, else the one a phone sent with it.
+    taken_at = COALESCE($3, sent_taken_at),
+    sort_at = COALESCE($3, sent_taken_at, sort_at),
     exif = $4,
     preview_format = $5,
     duration = $6,
@@ -2424,6 +2442,7 @@ SET purged_at = now(),
     width = NULL,
     height = NULL,
     taken_at = NULL,
+    sent_taken_at = NULL,
     exif = NULL,
     error = NULL,
     preview_format = NULL,
@@ -2433,7 +2452,7 @@ SET purged_at = now(),
     clean_video = NULL
 WHERE id = $1 AND purged_at IS NULL
   AND EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = photos.id)
-RETURNING id, owner_id, sha256, mime, size, width, height, taken_at, exif, status, error, visibility, created_at, deleted_at, original_name, preview_format, sort_at, updated_at, purged_at, camera, lens, preview_version, duration, has_motion, content_identifier, video_copy, imported_latitude, imported_longitude, description, hdr, has_raw, latitude, longitude, source_path, phash, rotation, preview_rotation, clean_video, clean_size, clean_used_at, damaged_at
+RETURNING id, owner_id, sha256, mime, size, width, height, taken_at, exif, status, error, visibility, created_at, deleted_at, original_name, preview_format, sort_at, updated_at, purged_at, camera, lens, preview_version, duration, has_motion, content_identifier, video_copy, imported_latitude, imported_longitude, description, hdr, has_raw, latitude, longitude, source_path, phash, rotation, preview_rotation, clean_video, clean_size, clean_used_at, damaged_at, sent_taken_at
 `
 
 // Purges a photo hidden under another one with the photo above it, like
@@ -2484,6 +2503,7 @@ func (q *Queries) PurgeHiddenPhoto(ctx context.Context, id int64) (Photo, error)
 		&i.CleanSize,
 		&i.CleanUsedAt,
 		&i.DamagedAt,
+		&i.SentTakenAt,
 	)
 	return i, err
 }
@@ -2497,6 +2517,7 @@ SET purged_at = now(),
     width = NULL,
     height = NULL,
     taken_at = NULL,
+    sent_taken_at = NULL,
     exif = NULL,
     error = NULL,
     preview_format = NULL,
@@ -2505,7 +2526,7 @@ SET purged_at = now(),
     video_copy = NULL,
     clean_video = NULL
 WHERE id = $1 AND owner_id = $2 AND deleted_at IS NOT NULL AND purged_at IS NULL
-RETURNING id, owner_id, sha256, mime, size, width, height, taken_at, exif, status, error, visibility, created_at, deleted_at, original_name, preview_format, sort_at, updated_at, purged_at, camera, lens, preview_version, duration, has_motion, content_identifier, video_copy, imported_latitude, imported_longitude, description, hdr, has_raw, latitude, longitude, source_path, phash, rotation, preview_rotation, clean_video, clean_size, clean_used_at, damaged_at
+RETURNING id, owner_id, sha256, mime, size, width, height, taken_at, exif, status, error, visibility, created_at, deleted_at, original_name, preview_format, sort_at, updated_at, purged_at, camera, lens, preview_version, duration, has_motion, content_identifier, video_copy, imported_latitude, imported_longitude, description, hdr, has_raw, latitude, longitude, source_path, phash, rotation, preview_rotation, clean_video, clean_size, clean_used_at, damaged_at, sent_taken_at
 `
 
 type PurgePhotoParams struct {
@@ -2559,6 +2580,7 @@ func (q *Queries) PurgePhoto(ctx context.Context, arg PurgePhotoParams) (Photo, 
 		&i.CleanSize,
 		&i.CleanUsedAt,
 		&i.DamagedAt,
+		&i.SentTakenAt,
 	)
 	return i, err
 }
@@ -2651,7 +2673,7 @@ versions_restored AS (
 UPDATE photos p
 SET deleted_at = NULL, updated_at = now()
 WHERE p.id = $1 AND p.purged_at IS NULL
-RETURNING id, owner_id, sha256, mime, size, width, height, taken_at, exif, status, error, visibility, created_at, deleted_at, original_name, preview_format, sort_at, updated_at, purged_at, camera, lens, preview_version, duration, has_motion, content_identifier, video_copy, imported_latitude, imported_longitude, description, hdr, has_raw, latitude, longitude, source_path, phash, rotation, preview_rotation, clean_video, clean_size, clean_used_at, damaged_at
+RETURNING id, owner_id, sha256, mime, size, width, height, taken_at, exif, status, error, visibility, created_at, deleted_at, original_name, preview_format, sort_at, updated_at, purged_at, camera, lens, preview_version, duration, has_motion, content_identifier, video_copy, imported_latitude, imported_longitude, description, hdr, has_raw, latitude, longitude, source_path, phash, rotation, preview_rotation, clean_video, clean_size, clean_used_at, damaged_at, sent_taken_at
 `
 
 func (q *Queries) RestorePhoto(ctx context.Context, id int64) (Photo, error) {
@@ -2699,6 +2721,7 @@ func (q *Queries) RestorePhoto(ctx context.Context, id int64) (Photo, error) {
 		&i.CleanSize,
 		&i.CleanUsedAt,
 		&i.DamagedAt,
+		&i.SentTakenAt,
 	)
 	return i, err
 }
@@ -2791,7 +2814,7 @@ const setPhotoDescription = `-- name: SetPhotoDescription :one
 UPDATE photos
 SET description = clean_description($1::text), updated_at = now()
 WHERE id = $2 AND owner_id = $3 AND purged_at IS NULL
-RETURNING id, owner_id, sha256, mime, size, width, height, taken_at, exif, status, error, visibility, created_at, deleted_at, original_name, preview_format, sort_at, updated_at, purged_at, camera, lens, preview_version, duration, has_motion, content_identifier, video_copy, imported_latitude, imported_longitude, description, hdr, has_raw, latitude, longitude, source_path, phash, rotation, preview_rotation, clean_video, clean_size, clean_used_at, damaged_at
+RETURNING id, owner_id, sha256, mime, size, width, height, taken_at, exif, status, error, visibility, created_at, deleted_at, original_name, preview_format, sort_at, updated_at, purged_at, camera, lens, preview_version, duration, has_motion, content_identifier, video_copy, imported_latitude, imported_longitude, description, hdr, has_raw, latitude, longitude, source_path, phash, rotation, preview_rotation, clean_video, clean_size, clean_used_at, damaged_at, sent_taken_at
 `
 
 type SetPhotoDescriptionParams struct {
@@ -2847,6 +2870,7 @@ func (q *Queries) SetPhotoDescription(ctx context.Context, arg SetPhotoDescripti
 		&i.CleanSize,
 		&i.CleanUsedAt,
 		&i.DamagedAt,
+		&i.SentTakenAt,
 	)
 	return i, err
 }
@@ -2881,6 +2905,27 @@ type SetPhotoVideoCopyParams struct {
 // Moves updated_at too, so that open pages learn of the copy.
 func (q *Queries) SetPhotoVideoCopy(ctx context.Context, arg SetPhotoVideoCopyParams) error {
 	_, err := q.db.Exec(ctx, setPhotoVideoCopy, arg.VideoCopy, arg.ID)
+	return err
+}
+
+const setSentTakenAt = `-- name: SetSentTakenAt :exec
+UPDATE photos
+SET sent_taken_at = $1::timestamptz,
+    taken_at = COALESCE(taken_at, $1::timestamptz),
+    sort_at = COALESCE(taken_at, $1::timestamptz),
+    updated_at = now()
+WHERE id = $2 AND sent_taken_at IS NULL AND deleted_at IS NULL
+`
+
+type SetSentTakenAtParams struct {
+	SentTakenAt time.Time
+	ID          int64
+}
+
+// Keeps the time a phone sends for a file the library already has, unless one
+// is kept. It dates the photo only when it has no date.
+func (q *Queries) SetSentTakenAt(ctx context.Context, arg SetSentTakenAtParams) error {
+	_, err := q.db.Exec(ctx, setSentTakenAt, arg.SentTakenAt, arg.ID)
 	return err
 }
 

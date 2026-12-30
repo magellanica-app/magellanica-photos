@@ -817,7 +817,7 @@ func TestScanRestoresALostOriginalOfAnUploadedPhoto(t *testing.T) {
 func TestLostFolderFileComesInAgain(t *testing.T) {
 	ways := map[string]func(*ingest.Service, int64, []byte) (ingest.Result, error){
 		"webdav or phone": func(s *ingest.Service, owner int64, data []byte) (ingest.Result, error) {
-			return s.Receive(context.Background(), owner, bytes.NewReader(data), "a.jpg")
+			return s.Receive(context.Background(), owner, bytes.NewReader(data), "a.jpg", nil)
 		},
 		"import folder": func(s *ingest.Service, owner int64, data []byte) (ingest.Result, error) {
 			return s.Import(context.Background(), owner, bytes.NewReader(data), "a.jpg")
@@ -919,7 +919,7 @@ func TestOverwrittenFolderFileIsTakenFromAnUpload(t *testing.T) {
 			e.scan()
 
 			data := e.fixture("landscape.jpg")
-			res, err := e.service.Ingest.Receive(context.Background(), e.owner, bytes.NewReader(data), "a.jpg")
+			res, err := e.service.Ingest.Receive(context.Background(), e.owner, bytes.NewReader(data), "a.jpg", nil)
 			if err != nil || res.Photo.ID != id {
 				t.Fatalf("upload = %+v, %v; want photo %d", res, err, id)
 			}
@@ -943,7 +943,7 @@ func TestReturnedFileLeavesAPhotoTheOwnerTrashedAgain(t *testing.T) {
 	e.scan()
 	e.scan()
 	data := e.fixture("landscape.jpg")
-	if _, err := e.service.Ingest.Receive(ctx, e.owner, bytes.NewReader(data), "a.jpg"); err != nil {
+	if _, err := e.service.Ingest.Receive(ctx, e.owner, bytes.NewReader(data), "a.jpg", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.queries.RestorePhotos(ctx, store.RestorePhotosParams{Ids: []int64{id}, OwnerID: e.owner}); err != nil {

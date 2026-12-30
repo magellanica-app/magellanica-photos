@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
@@ -18,6 +19,7 @@ import (
 //     application reads as UTC, or no date gives way to the time the import
 //     knew, which is the real moment;
 //   - the file's own location stays; the import's fills a file without one;
+//   - without either date, the one a phone sent with the file stays;
 //   - an edited copy takes its original's metadata only when both files have
 //     the same EXIF date, so that a file whose name only looks like a copy's
 //     gets nothing.
@@ -64,8 +66,9 @@ func importedDetails(row store.ListImportedForApplyRow) (*time.Time, *metadata.L
 		}
 		applies = sameTakenAt(row.Exif, row.Mime, row.OriginalExif, originalMime)
 	}
+	// A phone's date is the last resort, after the file's own and the import's.
 	if !applies {
-		return own.At, nil
+		return cmp.Or(own.At, row.SentTakenAt), nil
 	}
 
 	takenAt := own.At
@@ -76,7 +79,7 @@ func importedDetails(row store.ListImportedForApplyRow) (*time.Time, *metadata.L
 	if _, fromFile := metadata.Details(row.Exif); fromFile == nil && row.Latitude != nil && row.Longitude != nil {
 		location = &metadata.Location{Latitude: *row.Latitude, Longitude: *row.Longitude}
 	}
-	return takenAt, location
+	return cmp.Or(takenAt, row.SentTakenAt), location
 }
 
 // sameTakenAt tells whether an edited copy and its original have the same

@@ -403,6 +403,11 @@ func (s *server) receiveFile(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "name is the file name, 1 to 255 characters")
 		return
 	}
+	takenAt, ok := sentDate(r.URL.Query().Get("takenAt"))
+	if !ok {
+		writeError(w, http.StatusBadRequest, badSentDate)
+		return
+	}
 	var albumID int64
 	if value := r.URL.Query().Get("album"); value != "" {
 		id, err := strconv.ParseInt(value, 10, 64)
@@ -416,7 +421,7 @@ func (s *server) receiveFile(w http.ResponseWriter, r *http.Request) {
 		albumID = id
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes)
-	res, err := s.Ingest.Receive(r.Context(), user.ID, r.Body, name)
+	res, err := s.Ingest.Receive(r.Context(), user.ID, r.Body, name, takenAt)
 	if res.MIME != "" {
 		event.MediaType, event.SizeBytes = &res.MIME, &res.Size
 	}
@@ -425,6 +430,25 @@ func (s *server) receiveFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.answerReceived(w, r, res, albumID, &event)
+}
+
+const badSentDate = "takenAt is a date and time, such as 2026-05-01T10:30:00Z"
+
+// sentDate reads the time a phone says a file was taken; nil when it sends none.
+// A time that cannot be right is dropped rather than refused, so that a phone
+// with a wrong clock or a broken file date still gets its photo stored.
+func sentDate(value string) (*time.Time, bool) {
+	if value == "" {
+		return nil, true
+	}
+	at, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		return nil, false
+	}
+	if at.Year() < 1800 || at.After(time.Now().Add(48*time.Hour)) {
+		return nil, true
+	}
+	return &at, true
 }
 
 // answerReceived tells a phone what became of a file it sent, and adds the photo to the album.

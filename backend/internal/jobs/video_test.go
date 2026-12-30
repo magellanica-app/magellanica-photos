@@ -205,7 +205,7 @@ func TestUploadLimits(t *testing.T) {
 	if _, err := service.Ingest(ctx, e.owner, bytes.NewReader(photo), "a.jpg", ingest.PriorityInteractive); err != ingest.ErrTooLarge {
 		t.Errorf("photo over its limit: err = %v, want ErrTooLarge", err)
 	}
-	if _, err := service.Receive(ctx, e.owner, bytes.NewReader(photo), "a.jpg"); err != ingest.ErrTooLarge {
+	if _, err := service.Receive(ctx, e.owner, bytes.NewReader(photo), "a.jpg", nil); err != ingest.ErrTooLarge {
 		t.Errorf("photo over its limit over WebDAV: err = %v, want ErrTooLarge", err)
 	}
 	// A video of exactly its limit fits.

@@ -109,14 +109,16 @@ type Result struct {
 
 // Ingest stores the photo read from r and queues its processing.
 func (s *Service) Ingest(ctx context.Context, ownerID int64, r io.Reader, name string, priority int) (Result, error) {
-	return s.ingest(ctx, ownerID, r, name, priority, false, true)
+	return s.ingest(ctx, ownerID, r, name, priority, false, true, nil)
 }
 
 // Receive adds a photo a sync client sends, such as one over WebDAV. Like a
 // folder scan, it leaves photos the owner has deleted as they are: a phone that
 // sends its camera roll again gives no sign that the owner wants them back.
-func (s *Service) Receive(ctx context.Context, ownerID int64, r io.Reader, name string) (Result, error) {
-	return s.ingest(ctx, ownerID, r, name, PriorityBulk, true, true)
+// takenAt is when the client says the photo was taken, if it does: it dates a
+// file with no date of its own.
+func (s *Service) Receive(ctx context.Context, ownerID int64, r io.Reader, name string, takenAt *time.Time) (Result, error) {
+	return s.ingest(ctx, ownerID, r, name, PriorityBulk, true, true, takenAt)
 }
 
 // ErrChecksum tells that a received file is not the one its sender described.
@@ -125,7 +127,7 @@ var ErrChecksum = errors.New("the file does not match its checksum")
 // ReceiveFile adds a file already written to the library's temporary folder, as Receive adds a
 // stream, once it matches the SHA-256 its sender gave. The file is moved when it is stored and
 // stays otherwise, for the caller to remove.
-func (s *Service) ReceiveFile(ctx context.Context, ownerID int64, path, name string, want []byte) (Result, error) {
+func (s *Service) ReceiveFile(ctx context.Context, ownerID int64, path, name string, want []byte, takenAt *time.Time) (Result, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return Result{}, fmt.Errorf("open upload: %w", err)
@@ -169,6 +171,7 @@ func (s *Service) ReceiveFile(ctx context.Context, ownerID int64, path, name str
 		Mime:         mime,
 		Size:         size,
 		OriginalName: cleanName(name),
+		SentTakenAt:  takenAt,
 	}, PriorityBulk, true)
 	result.MIME, result.Size = mime, size
 	return result, err
@@ -178,10 +181,10 @@ func (s *Service) ReceiveFile(ctx context.Context, ownerID int64, path, name str
 // such as an entry of a .tgz. It works as Import does, but has to store the file
 // before it knows whether the library already has it.
 func (s *Service) ImportStream(ctx context.Context, ownerID int64, r io.Reader, name string) (Result, error) {
-	return s.ingest(ctx, ownerID, r, name, PriorityBulk, true, false)
+	return s.ingest(ctx, ownerID, r, name, PriorityBulk, true, false, nil)
 }
 
-func (s *Service) ingest(ctx context.Context, ownerID int64, r io.Reader, name string, priority int, keepDeleted, limited bool) (Result, error) {
+func (s *Service) ingest(ctx context.Context, ownerID int64, r io.Reader, name string, priority int, keepDeleted, limited bool, takenAt *time.Time) (Result, error) {
 	buffered := bufio.NewReaderSize(r, 4096)
 	head, err := buffered.Peek(sniffBytes)
 	if err != nil && !errors.Is(err, io.EOF) {
@@ -218,6 +221,7 @@ func (s *Service) ingest(ctx context.Context, ownerID int64, r io.Reader, name s
 		Mime:         mime,
 		Size:         size,
 		OriginalName: cleanName(name),
+		SentTakenAt:  takenAt,
 	}, priority, keepDeleted)
 	result.MIME, result.Size = mime, size
 	return result, err
@@ -502,6 +506,12 @@ func (s *Service) store(ctx context.Context, tmp string, params store.InsertPhot
 			}
 			if err := queries.SetPhotoDamaged(ctx, store.SetPhotoDamagedParams{Damaged: false, ID: existing.ID, Sha256: existing.Sha256}); err != nil {
 				return Result{}, fmt.Errorf("record repair: %w", err)
+			}
+		}
+		if params.SentTakenAt != nil {
+			err := queries.SetSentTakenAt(ctx, store.SetSentTakenAtParams{SentTakenAt: *params.SentTakenAt, ID: existing.ID})
+			if err != nil {
+				return Result{}, fmt.Errorf("record the date: %w", err)
 			}
 		}
 		if keepDeleted {

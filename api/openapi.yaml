@@ -675,6 +675,14 @@ paths:
           schema:
             type: integer
             format: int64
+        - name: takenAt
+          in: query
+          description: >-
+            When the phone says the file was taken. It dates a file with no date of its own, a
+            duplicate without a date included
+          schema:
+            type: string
+            format: date-time
       requestBody:
         required: true
         content:
@@ -826,6 +834,10 @@ paths:
                   type: integer
                   format: int64
                   nullable: true
+                takenAt:
+                  type: string
+                  format: date-time
+                  description: As `takenAt` of `PUT /device/files`
       responses:
         "201":
           description: The file was added

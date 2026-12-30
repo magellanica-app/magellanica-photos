@@ -234,7 +234,7 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, fs *fileSystem) {
 	}
 
 	body := http.MaxBytesReader(w, r.Body, maxFileBytes)
-	res, err := h.Ingest.Receive(ctx, fs.userID, body, path.Base(name))
+	res, err := h.Ingest.Receive(ctx, fs.userID, body, path.Base(name), nil)
 	var tooBig *http.MaxBytesError
 	switch {
 	case errors.Is(err, disk.ErrNoSpace):

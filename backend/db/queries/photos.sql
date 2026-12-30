@@ -1,7 +1,17 @@
 -- name: InsertPhoto :one
-INSERT INTO photos (owner_id, sha256, mime, size, original_name, source_path)
-VALUES (@owner_id, @sha256, @mime, @size, @original_name, sqlc.narg(source_path))
+INSERT INTO photos (owner_id, sha256, mime, size, original_name, source_path, sent_taken_at)
+VALUES (@owner_id, @sha256, @mime, @size, @original_name, sqlc.narg(source_path), sqlc.narg(sent_taken_at))
 RETURNING *;
+
+-- Keeps the time a phone sends for a file the library already has, unless one
+-- is kept. It dates the photo only when it has no date.
+-- name: SetSentTakenAt :exec
+UPDATE photos
+SET sent_taken_at = @sent_taken_at::timestamptz,
+    taken_at = COALESCE(taken_at, @sent_taken_at::timestamptz),
+    sort_at = COALESCE(taken_at, @sent_taken_at::timestamptz),
+    updated_at = now()
+WHERE id = @id AND sent_taken_at IS NULL AND deleted_at IS NULL;
 
 -- name: GetPhotoByHash :one
 SELECT * FROM photos WHERE owner_id = @owner_id AND sha256 = @sha256;
@@ -395,8 +405,9 @@ SET status = 'ready',
     error = NULL,
     width = @width,
     height = @height,
-    taken_at = sqlc.narg(taken_at),
-    sort_at = COALESCE(sqlc.narg(taken_at), sort_at),
+    -- The file's own date, else the one a phone sent with it.
+    taken_at = COALESCE(sqlc.narg(taken_at), sent_taken_at),
+    sort_at = COALESCE(sqlc.narg(taken_at), sent_taken_at, sort_at),
     exif = @exif,
     preview_format = @preview_format,
     duration = sqlc.narg(duration),
@@ -509,6 +520,7 @@ SET purged_at = now(),
     width = NULL,
     height = NULL,
     taken_at = NULL,
+    sent_taken_at = NULL,
     exif = NULL,
     error = NULL,
     preview_format = NULL,
@@ -667,6 +679,7 @@ SET purged_at = now(),
     width = NULL,
     height = NULL,
     taken_at = NULL,
+    sent_taken_at = NULL,
     exif = NULL,
     error = NULL,
     preview_format = NULL,
@@ -825,7 +838,7 @@ WHERE id = @id AND clean_video = 'ready';
 -- have metadata from an import, with what the date and location are worked
 -- out from.
 -- name: ListImportedForApply :many
-SELECT m.photo_id, p.mime, p.exif, m.taken_at, m.latitude, m.longitude,
+SELECT m.photo_id, p.mime, p.exif, p.sent_taken_at, m.taken_at, m.latitude, m.longitude,
        (m.original_id IS NOT NULL)::boolean AS edited, o.mime AS original_mime, o.exif AS original_exif
 FROM imported_metadata m
 JOIN photos p ON p.id = m.photo_id

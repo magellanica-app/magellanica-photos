@@ -4,6 +4,10 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 
 ## Unreleased
 
+**Before you update:** dump the database: this version changes it.
+
+- A phone can send with a file when it was taken (`takenAt`), and that date is used when the file has none of its own, such as a screenshot. An older server ignores it.
+
 ## 0.9.0 - 2026-12-29
 
 **Before you update:** dump the database: this version changes it.

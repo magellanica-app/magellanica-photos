@@ -4012,6 +4012,8 @@ export interface operations {
                 name: string;
                 /** @description An album the caller owns or can add to, to add the photo to, a duplicate included. Any other is 404 */
                 album?: number;
+                /** @description When the phone says the file was taken. It dates a file with no date of its own, a duplicate without a date included */
+                takenAt?: string;
             };
             header?: never;
             path?: never;
@@ -4209,6 +4211,11 @@ export interface operations {
                     sha256: string;
                     /** Format: int64 */
                     album?: number | null;
+                    /**
+                     * Format: date-time
+                     * @description As `takenAt` of `PUT /device/files`
+                     */
+                    takenAt?: string;
                 };
             };
         };

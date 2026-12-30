@@ -192,9 +192,10 @@ func (s *server) finishUpload(w http.ResponseWriter, r *http.Request) {
 	w = rec
 	defer s.recordActivity(r, rec, &event)
 	var req struct {
-		Name   string `json:"name"`
-		Sha256 string `json:"sha256"`
-		Album  *int64 `json:"album"`
+		Name    string `json:"name"`
+		Sha256  string `json:"sha256"`
+		Album   *int64 `json:"album"`
+		TakenAt string `json:"takenAt"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -203,6 +204,11 @@ func (s *server) finishUpload(w http.ResponseWriter, r *http.Request) {
 	sum, err := hex.DecodeString(req.Sha256)
 	if !validFileName(name) || err != nil || len(sum) != 32 {
 		writeError(w, http.StatusBadRequest, "name is the file name and sha256 its 64 hexadecimal characters")
+		return
+	}
+	takenAt, ok := sentDate(req.TakenAt)
+	if !ok {
+		writeError(w, http.StatusBadRequest, badSentDate)
 		return
 	}
 	var albumID int64
@@ -244,7 +250,7 @@ func (s *server) finishUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	res, err := s.Ingest.ReceiveFile(r.Context(), user.ID, info.Storage["Path"], name, sum)
+	res, err := s.Ingest.ReceiveFile(r.Context(), user.ID, info.Storage["Path"], name, sum, takenAt)
 	if res.MIME != "" {
 		event.MediaType, event.SizeBytes = &res.MIME, &res.Size
 	}
