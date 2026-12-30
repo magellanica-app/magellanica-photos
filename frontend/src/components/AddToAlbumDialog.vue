@@ -12,7 +12,7 @@ import { t } from '../i18n'
 const open = defineModel<boolean>({ required: true })
 
 const props = defineProps<{ photoIds: number[] }>()
-const emit = defineEmits<{ done: [album: string] }>()
+const emit = defineEmits<{ done: [album: string, id: number] }>()
 
 const albums = shallowRef<Album[]>([])
 // The albums that hold the photo already, known only when there is one photo.
@@ -49,7 +49,7 @@ async function addTo(album: Album) {
       api.POST('/albums/{id}/photos', { params: { path: { id: album.id } }, body: { ids: batch } }),
     )
     open.value = false
-    emit('done', album.name)
+    emit('done', album.name, album.id)
   } catch (failure) {
     error.value = apiError((failure as Error).message)
   } finally {

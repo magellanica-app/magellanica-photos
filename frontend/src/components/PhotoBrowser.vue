@@ -48,7 +48,7 @@ const props = defineProps<{
   // Rows of details instead of the grid of photos.
   view?: TimelineView
 }>()
-const emit = defineEmits<{ tagged: []; leftAlbum: [] }>()
+const emit = defineEmits<{ tagged: []; albumChanged: [] }>()
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -255,7 +255,11 @@ function openViewerAlbums(photo: Photo) {
   albumDialog.value = true
 }
 
-function onAddedToAlbum(album: string) {
+function onAddedToAlbum(album: string, id: number) {
+  // Back in the album on the page, so it stays in the grid.
+  if (left.value?.album === id && left.value.photos.delete(viewerTargets.value[0]!)) {
+    emit('albumChanged')
+  }
   const n = tagTargets.value.length
   if (viewerTargets.value.length === 0) {
     clearSelection()
@@ -277,8 +281,20 @@ async function trashOpened(photo: Photo) {
   }
 }
 
-// Taking the open photo out of the album on the page moves the viewer to a
-// neighbour, as trashing does. done tells the viewer to read the albums again.
+// The photos taken out of the album on the page while the viewer is open. They stay in the list, so
+// that the viewer keeps the photo and its place among the others, and leave the grid as it closes.
+const left = shallowRef<{ album: number; photos: Set<number> } | null>(null)
+
+watch(opened, (photo) => {
+  if (photo === null && left.value) {
+    if (photos.query.album === left.value.album) {
+      photos.remove(left.value.photos)
+    }
+    left.value = null
+  }
+})
+
+// done tells the viewer to read the albums again.
 async function leaveAlbum(photo: Photo, album: AlbumRef, done: () => void) {
   const { error } = await api.POST('/albums/{id}/photos/remove', { params: { path: { id: album.id } }, body: { ids: [photo.id] } })
   if (error) {
@@ -287,13 +303,14 @@ async function leaveAlbum(photo: Photo, album: AlbumRef, done: () => void) {
   }
   say(t('album.removed', 1))
   if (photos.query.album === album.id) {
-    if (opened.value?.id === photo.id) {
-      const ready = viewerPhotos.value.filter((p) => p.status === 'ready')
-      const index = ready.findIndex((p) => p.id === photo.id)
-      opened.value = ready[index + 1] ?? ready[index - 1] ?? null
+    if (opened.value === null) {
+      // The viewer closed before the answer came.
+      photos.remove([photo.id])
+    } else {
+      left.value ??= { album: album.id, photos: new Set() }
+      left.value.photos.add(photo.id)
     }
-    photos.remove([photo.id])
-    emit('leftAlbum')
+    emit('albumChanged')
   }
   done()
 }

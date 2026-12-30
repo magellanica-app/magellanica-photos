@@ -168,7 +168,7 @@ async function resetCover() {
     <LoadFailed @retry="open" />
   </div>
   <UploadDropZone v-else-if="album" :hint="t('album.drop')" :disabled="!canAdd" @files="(chosen) => uploads.add(chosen.files, uploadTarget, chosen.skipped)">
-    <PhotoBrowser ref="browser" :mode="mode" :extra-actions="mode === 'library' ? albumActions : undefined" :set-cover="owned ? setCover : undefined" :selects-others="owned" @tagged="loadAlbum" @left-album="loadAlbum">
+    <PhotoBrowser ref="browser" :mode="mode" :extra-actions="mode === 'library' ? albumActions : undefined" :set-cover="owned ? setCover : undefined" :selects-others="owned" @tagged="loadAlbum" @album-changed="loadAlbum">
       <template #header>
         <AppPageHeader :title="album.name" :description="photoCount" keep-description :breadcrumbs="breadcrumbs">
           <template v-if="canAdd" #actions>

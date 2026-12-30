@@ -371,6 +371,41 @@ const steps = {
     await select(2)
     await expectRequest('/cover', () => selectionAction('Set as cover'))
   },
+  'take the open photo out of the album on the page and stay on it': async () => {
+    const album = Number(page.url().split('/').pop())
+    const held = await (await page.request.get(`${BASE}/api/v1/photos?album=${album}`)).json()
+    const viewer = page.getByTestId('viewer')
+    const panel = page.getByTestId('viewer-albums')
+    const takeOut = () => expectRequest('/photos/remove', () => panel.getByRole('button', { name: 'Remove Trip' }).click())
+    await page.getByTestId('tile-open').first().click()
+    await viewer.waitFor()
+    const name = await viewer.getAttribute('aria-label')
+    await takeOut()
+    await panel.getByText('Trip').waitFor({ state: 'detached' })
+    if ((await viewer.getAttribute('aria-label')) !== name) {
+      throw new Error('the viewer left the photo taken out of the album')
+    }
+    // Put back, it stays in the grid.
+    await page.getByTestId('viewer-add-album').click()
+    await expectRequest('/photos', () => page.locator('.v-dialog .v-list-item', { hasText: 'Trip' }).click())
+    await panel.getByText('Trip').waitFor()
+    await closeWithEscape(viewer)
+    await tiles(3)
+    // Taken out, it still has its neighbour, and leaves the grid as the viewer closes.
+    await page.getByTestId('tile-open').first().click()
+    await takeOut()
+    await panel.getByText('Trip').waitFor({ state: 'detached' })
+    await page.keyboard.press('ArrowRight')
+    await waitFor('the next photo', (before) => document.querySelector('[data-testid=viewer]')?.ariaLabel !== before, name)
+    await closeWithEscape(viewer)
+    await tiles(2)
+    const back = await page.request.post(`${BASE}/api/v1/albums/${album}/photos`, { data: { ids: held.items.map((photo) => photo.id) } })
+    if (!back.ok()) {
+      throw new Error(`putting the photo back answered ${back.status()}`)
+    }
+    await page.reload()
+    await previews(3)
+  },
   'remove a photo from the album': async () => {
     await select(0)
     await expectRequest('/photos/remove', () => selectionAction('Remove from album'))
