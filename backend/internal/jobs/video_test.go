@@ -170,7 +170,7 @@ func TestMotionPhoto(t *testing.T) {
 	if err := e.queries.TrashPhotos(ctx, store.TrashPhotosParams{Ids: []int64{photo.ID}, ActorID: e.owner}); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.ingest.Purge(ctx, e.owner, photo.ID); err != nil {
+	if err := e.ingest.Purge(ctx, e.owner, photo.ID, ingest.PurgeOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(e.layout.Motion(photo.ID)); !errors.Is(err, os.ErrNotExist) {

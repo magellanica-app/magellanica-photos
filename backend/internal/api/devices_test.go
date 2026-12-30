@@ -168,6 +168,7 @@ func TestDevicePairing(t *testing.T) {
 		{http.MethodDelete, "/api/v1/albums/1"},
 		{http.MethodPost, "/api/v1/photos/restore"},
 		{http.MethodPost, "/api/v1/photos/purge"},
+		{http.MethodPost, "/api/v1/photos/purge/files"},
 		{http.MethodPost, "/api/v1/photos/trash/empty"},
 		{http.MethodPatch, "/api/v1/tags/1"},
 		{http.MethodDelete, "/api/v1/tags/1"},

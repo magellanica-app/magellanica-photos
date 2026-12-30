@@ -464,7 +464,7 @@ func TestPurgeAndUploadOfTheSameFile(t *testing.T) {
 		}
 
 		purged := make(chan error, 1)
-		go func() { purged <- e.ingest.Purge(ctx, e.owner, photo.ID) }()
+		go func() { purged <- e.ingest.Purge(ctx, e.owner, photo.ID, ingest.PurgeOptions{}) }()
 		current, err := upload()
 		if err != nil {
 			t.Fatal(err)

@@ -19,7 +19,7 @@ flowchart TB
     pg[("postgres<br/>photos, users, albums, jobs, vectors")]
     backup["backup<br/>nightly database dump"]
     files[("Library and cache folders<br/>originals, previews")]
-    imports[("Import and library folders<br/>mounted read-only")]
+    imports[("Import and library folders<br/>read-only by default")]
     dumps[("Backup folder")]
   end
 

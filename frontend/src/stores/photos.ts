@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 
-import { API_BASE, api, type MediaKind, type MemoryYear, type Photo, type PhotoEvent } from '../api/client'
+import { API_BASE, api, type MediaKind, type MemoryYear, type Photo, type PhotoEvent, type RefusedFile } from '../api/client'
 import { formatDate, t } from '../i18n'
 import { today } from '../lib/today'
 
@@ -625,9 +625,26 @@ export const usePhotosStore = defineStore('photos', () => {
     return leaves
   }
 
-  async function purge(ids: number[]) {
-    await inBatches(ids, (batch) => api.POST('/photos/purge', { body: { ids: batch } }))
-    remove(ids)
+  // files are the library folder files the user agreed to delete with each photo, and the files of
+  // the photos in keepFiles stay. Returns the photos that stayed in the trash, each with a file
+  // that could not be deleted.
+  async function purge(ids: number[], files: Map<number, string[]>, keepFiles: Set<number>) {
+    const refused: RefusedFile[] = []
+    const send = (withFiles: boolean) => async (batch: number[]) => {
+      const { data, error } = await api.POST('/photos/purge', {
+        body: { ids: batch, files: withFiles ? batch.flatMap((id) => files.get(id) ?? []) : undefined },
+      })
+      const left = data?.refused ?? []
+      refused.push(...left)
+      if (!error) {
+        const stayed = new Set(left.map((file) => file.id))
+        remove(batch.filter((id) => !stayed.has(id)))
+      }
+      return { error }
+    }
+    await inBatches(ids.filter((id) => !keepFiles.has(id)), send(true))
+    await inBatches(ids.filter((id) => keepFiles.has(id)), send(false))
+    return refused
   }
 
   function connect() {

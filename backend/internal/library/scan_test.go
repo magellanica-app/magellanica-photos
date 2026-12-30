@@ -424,7 +424,7 @@ func TestScanKeepsAPurgedPhotoPurged(t *testing.T) {
 	if err := e.queries.TrashPhotos(ctx, store.TrashPhotosParams{Ids: []int64{p.ID}, ActorID: e.owner}); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.service.Ingest.Purge(ctx, e.owner, p.ID); err != nil {
+	if err := e.service.Ingest.Purge(ctx, e.owner, p.ID, ingest.PurgeOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(e.layout.Folders, "lightroom", "a.jpg")); err != nil {

@@ -98,23 +98,37 @@ type listed struct {
 	mtime time.Time
 }
 
+// lock keeps other scans of a folder, and its removal, out until unlock is called.
+func (s *Service) lock(ctx context.Context, folderID int64) (unlock func(), err error) {
+	conn, err := s.Ingest.Pool.Acquire(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("acquire connection: %w", err)
+	}
+	var locked bool
+	err = conn.QueryRow(ctx, `SELECT pg_try_advisory_lock($1, $2)`, lockKey, int32(folderID)).Scan(&locked)
+	if err != nil {
+		conn.Release()
+		return nil, fmt.Errorf("lock folder: %w", err)
+	}
+	if !locked {
+		conn.Release()
+		return nil, ErrRunning
+	}
+	return func() {
+		conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock($1, $2)`, lockKey, int32(folderID))
+		conn.Release()
+	}, nil
+}
+
 // Scan reads a folder once: new files are added, known files are compared by
 // size and modification time without being read, and files that stay away are
 // reported missing.
 func (s *Service) Scan(ctx context.Context, folderID int64) (Result, error) {
-	conn, err := s.Ingest.Pool.Acquire(ctx)
+	unlock, err := s.lock(ctx, folderID)
 	if err != nil {
-		return Result{}, fmt.Errorf("acquire connection: %w", err)
+		return Result{}, err
 	}
-	defer conn.Release()
-	var locked bool
-	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock($1, $2)`, lockKey, int32(folderID)).Scan(&locked); err != nil {
-		return Result{}, fmt.Errorf("lock folder: %w", err)
-	}
-	if !locked {
-		return Result{}, ErrRunning
-	}
-	defer conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock($1, $2)`, lockKey, int32(folderID))
+	defer unlock()
 
 	queries := store.New(s.Ingest.Pool)
 	folder, err := queries.GetLibraryFolder(ctx, folderID)
@@ -172,6 +186,8 @@ type scanRun struct {
 	awaited map[int64]bool
 	// sidecars are the XMP files next to the photos, read once the photos are known.
 	sidecars []listed
+	// aside are files whose deletion a crash may have interrupted, relative to the mount.
+	aside []string
 }
 
 func (r *scanRun) scan(ctx context.Context) error {
@@ -189,6 +205,12 @@ func (r *scanRun) scan(ctx context.Context) error {
 	files, complete, err := r.list(ctx)
 	if err != nil {
 		return err
+	}
+
+	for _, file := range r.aside {
+		if err := r.Ingest.ResolveAside(ctx, r.root, file); err != nil {
+			slog.Warn("finish an interrupted deletion", "file", file, "error", err)
+		}
 	}
 
 	rows, err := r.queries.ListPhotoFiles(ctx, r.folder.ID)
@@ -321,6 +343,9 @@ func (r *scanRun) list(ctx context.Context) (files []listed, complete bool, err 
 		if p != r.folder.Path && skipped(entry.Name()) {
 			if entry.IsDir() {
 				return fs.SkipDir
+			}
+			if entry.Type().IsRegular() && strings.HasPrefix(entry.Name(), ingest.AsidePrefix) {
+				r.aside = append(r.aside, p)
 			}
 			return nil
 		}

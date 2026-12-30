@@ -26,6 +26,13 @@ ORDER BY f.id;
 -- name: SetLibraryFolderInterval :one
 UPDATE library_folders SET scan_interval = @scan_interval WHERE id = @id RETURNING *;
 
+-- Turning it on again while it is on keeps the time it was first turned on.
+-- name: SetLibraryFolderDeleteFiles :one
+UPDATE library_folders
+SET delete_files_since = CASE WHEN @delete_files::boolean THEN coalesce(delete_files_since, now()) END
+WHERE id = @id
+RETURNING *;
+
 -- name: DeleteLibraryFolder :exec
 DELETE FROM library_folders WHERE id = @id;
 
@@ -168,3 +175,46 @@ SELECT p.id, p.owner_id, p.sha256, p.mime, p.size, p.damaged_at
 FROM photo_files f
 JOIN photos p ON p.id = f.photo_id
 WHERE f.folder_id = @folder_id AND f.state = 'duplicate' AND p.source_path IS NULL AND p.purged_at IS NULL;
+
+-- The library folder files of photos in the trash: of each photo asked for, its own and those of
+-- the versions hidden under it, and the copies that scans skipped. A photo asked for is skipped if
+-- it is not the owner's, not in the trash or hidden under another.
+-- name: ListFolderFilesOfTrashed :many
+WITH RECURSIVE chain AS (
+    SELECT p.id AS top_id, p.id, p.deleted_at AS trashed_at
+    FROM photos p
+    WHERE p.id = ANY (@ids::bigint[]) AND p.owner_id = @owner_id
+      AND p.deleted_at IS NOT NULL AND p.purged_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
+    UNION
+    SELECT c.top_id, l.hidden_id, c.trashed_at FROM photo_links l JOIN chain c ON l.shown_id = c.id
+)
+SELECT c.top_id::bigint AS top_id, sqlc.embed(f), d.path AS folder_path,
+       (d.delete_files_since IS NOT NULL)::boolean AS delete_files,
+       coalesce(c.trashed_at < d.delete_files_since, false)::boolean AS earlier
+FROM chain c
+JOIN photos p ON p.id = c.id
+JOIN photo_files f ON f.photo_id = c.id
+JOIN library_folders d ON d.id = f.folder_id
+WHERE p.purged_at IS NULL AND (f.state = 'source' OR f.state = 'duplicate' AND NOT f.trashed_by_scan)
+ORDER BY f.state DESC, f.id;
+
+-- Photos read from a folder, for removing it. Those deleted permanently stay known, so that adding
+-- the folder again does not bring them back.
+-- name: ListPhotosOfFolder :many
+SELECT sqlc.embed(f)
+FROM photo_files f
+JOIN photos p ON p.id = f.photo_id
+WHERE f.folder_id = @folder_id AND f.state = 'source' AND p.purged_at IS NULL
+ORDER BY f.id
+LIMIT @max_rows;
+
+-- Prepares a photo to be forgotten alone: nothing goes with it that was hidden under it or that it
+-- was hidden under.
+-- name: SetPhotoApart :exec
+WITH unlinked AS (DELETE FROM photo_links l WHERE l.shown_id = @id OR l.hidden_id = @id)
+UPDATE photos SET deleted_at = coalesce(deleted_at, now()), updated_at = now() WHERE id = @id;
+
+-- Files tied to a photo that is forgotten would be known to the scans and never come in again.
+-- name: ForgetFilesOfPhoto :exec
+DELETE FROM photo_files WHERE photo_id = @photo_id::bigint;

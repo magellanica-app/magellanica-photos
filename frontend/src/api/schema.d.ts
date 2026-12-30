@@ -744,7 +744,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Permanently delete every photo in the current user's trash */
+        /**
+         * Permanently delete every photo in the current user's trash
+         * @description Files in library folders stay. To delete them too, list them with /photos/purge/files and confirm them to /photos/purge.
+         */
         post: operations["emptyTrash"];
         delete?: never;
         options?: never;
@@ -780,9 +783,26 @@ export interface paths {
         put?: never;
         /**
          * Permanently delete photos from the trash, with their files
-         * @description Photos outside the trash and photos of other users are ignored.
+         * @description Photos outside the trash and photos of other users are ignored. A file in a library folder is deleted only if its folder allows that and the file is among files.
          */
         post: operations["purgePhotos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/photos/purge/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** List what deleting photos for good does to files in library folders */
+        post: operations["listPurgeFiles"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1869,12 +1889,12 @@ export interface paths {
         post?: never;
         /**
          * Stop reading a library folder (administrators only)
-         * @description Only a folder with no photos can be removed, as no scan would look at the files of the photos that were left. The folder's files are never touched.
+         * @description The folder's files are never touched. A folder with photos is removed only with photos=forget, and not while it is being scanned.
          */
         delete: operations["deleteLibraryFolder"];
         options?: never;
         head?: never;
-        /** Change the scan interval of a library folder (administrators only) */
+        /** Change the scan interval of a library folder, or whether files are deleted there (administrators only) */
         patch: operations["updateLibraryFolder"];
         trace?: never;
     };
@@ -2530,6 +2550,8 @@ export interface components {
             ownerId: number;
             /** @description Seconds between scans */
             scanInterval: number;
+            /** @description Whether deleting a photo for good may delete its file in the folder */
+            deleteFiles: boolean;
             /** Format: date-time */
             lastScanAt: string | null;
             /** @description Why the last scan stopped, such as an empty folder or an unmounted share. Null when it ended normally */
@@ -2561,6 +2583,26 @@ export interface components {
              * @description Files that could not be read, or that hold the content of another photo and were left as they are
              */
             problems: number;
+        };
+        PurgeFiles: {
+            /** Format: int64 */
+            id: number;
+            /** @description The files that go with the photo, those of its hidden versions and XMP files included */
+            delete: string[];
+            /** @description The photo was trashed before deleting files was turned on for the folder */
+            earlier: boolean;
+            /** @description Identical copies, and files in folders where files are not deleted */
+            stay: string[];
+        };
+        RefusedFile: {
+            /** Format: int64 */
+            id: number;
+            path: string;
+            /**
+             * @description unavailable: the folder is not there; missing: the file is not where the last scan saw it; changed: the file is not what the last scan read; unlisted: the file was not confirmed; denied: the application may not delete it
+             * @enum {string}
+             */
+            reason: "unavailable" | "missing" | "changed" | "unlisted" | "denied";
         };
         LibraryFile: {
             /** @description Relative to the library folder */
@@ -4706,14 +4748,66 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: components["requestBodies"]["PhotoIds"];
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: components["schemas"]["PhotoIds"];
+                    /** @description The library folder files to delete, as listed by /photos/purge/files. A photo with another file to delete stays in the trash. Without this list every file in library folders stays */
+                    files?: string[];
+                };
+            };
+        };
         responses: {
+            /** @description Some photos stayed in the trash, as a file of theirs in a library folder could not be deleted. The others are deleted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        refused: components["schemas"]["RefusedFile"][];
+                    };
+                };
+            };
             /** @description The photos are deleted */
             204: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            400: components["responses"]["Error"];
+        };
+    };
+    listPurgeFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Photos in the trash, in the order they will be deleted. Without it, the whole trash */
+                    ids?: number[];
+                };
+            };
+        };
+        responses: {
+            /** @description The files, relative to the library folders mount */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The photos asked for, or those in the trash */
+                        ids: number[];
+                        /** @description The photos that have files in library folders */
+                        photos: components["schemas"]["PurgeFiles"][];
+                    };
+                };
             };
             400: components["responses"]["Error"];
         };
@@ -6431,7 +6525,10 @@ export interface operations {
     };
     deleteLibraryFolder: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description forget takes the folder's photos out of the application, with their albums and tags */
+                photos?: "forget";
+            };
             header?: never;
             path: {
                 id: components["parameters"]["Id"];
@@ -6465,7 +6562,9 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @description Seconds between scans, from 60 to a week */
-                    scanInterval: number;
+                    scanInterval?: number;
+                    /** @description Whether deleting a photo for good may delete its file in the folder. Refused with 409 if the application cannot write there */
+                    deleteFiles?: boolean;
                 };
             };
         };
@@ -6482,6 +6581,7 @@ export interface operations {
             400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     listLibraryFiles: {

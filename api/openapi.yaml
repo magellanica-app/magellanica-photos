@@ -1284,6 +1284,7 @@ paths:
     post:
       operationId: emptyTrash
       summary: Permanently delete every photo in the current user's trash
+      description: Files in library folders stay. To delete them too, list them with /photos/purge/files and confirm them to /photos/purge.
       responses:
         "204":
           description: The trash is empty
@@ -1302,12 +1303,78 @@ paths:
     post:
       operationId: purgePhotos
       summary: Permanently delete photos from the trash, with their files
-      description: Photos outside the trash and photos of other users are ignored.
+      description: Photos outside the trash and photos of other users are ignored. A file in a library folder is deleted only if its folder allows that and the file is among files.
       requestBody:
-        $ref: "#/components/requestBodies/PhotoIds"
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids:
+                  $ref: "#/components/schemas/PhotoIds"
+                files:
+                  description: The library folder files to delete, as listed by /photos/purge/files. A photo with another file to delete stays in the trash. Without this list every file in library folders stays
+                  type: array
+                  items:
+                    type: string
       responses:
+        "200":
+          description: Some photos stayed in the trash, as a file of theirs in a library folder could not be deleted. The others are deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [refused]
+                properties:
+                  refused:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RefusedFile"
         "204":
           description: The photos are deleted
+        "400":
+          $ref: "#/components/responses/Error"
+  /photos/purge/files:
+    post:
+      operationId: listPurgeFiles
+      summary: List what deleting photos for good does to files in library folders
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ids:
+                  description: Photos in the trash, in the order they will be deleted. Without it, the whole trash
+                  type: array
+                  minItems: 1
+                  maxItems: 100000
+                  items:
+                    type: integer
+                    format: int64
+      responses:
+        "200":
+          description: The files, relative to the library folders mount
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ids, photos]
+                properties:
+                  ids:
+                    description: The photos asked for, or those in the trash
+                    type: array
+                    items:
+                      type: integer
+                      format: int64
+                  photos:
+                    description: The photos that have files in library folders
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PurgeFiles"
         "400":
           $ref: "#/components/responses/Error"
   /photos/tags:
@@ -2928,18 +2995,20 @@ paths:
       - $ref: "#/components/parameters/Id"
     patch:
       operationId: updateLibraryFolder
-      summary: Change the scan interval of a library folder (administrators only)
+      summary: Change the scan interval of a library folder, or whether files are deleted there (administrators only)
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [scanInterval]
               properties:
                 scanInterval:
                   description: Seconds between scans, from 60 to a week
                   type: integer
+                deleteFiles:
+                  description: Whether deleting a photo for good may delete its file in the folder. Refused with 409 if the application cannot write there
+                  type: boolean
       responses:
         "200":
           description: The folder
@@ -2953,10 +3022,19 @@ paths:
           $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
     delete:
       operationId: deleteLibraryFolder
       summary: Stop reading a library folder (administrators only)
-      description: Only a folder with no photos can be removed, as no scan would look at the files of the photos that were left. The folder's files are never touched.
+      description: The folder's files are never touched. A folder with photos is removed only with photos=forget, and not while it is being scanned.
+      parameters:
+        - name: photos
+          in: query
+          description: forget takes the folder's photos out of the application, with their albums and tags
+          schema:
+            type: string
+            enum: [forget]
       responses:
         "204":
           description: The folder is removed
@@ -3920,7 +3998,7 @@ components:
     LibraryFolder:
       description: A folder of the library folders mount whose photos are read where they are
       type: object
-      required: [id, path, ownerId, scanInterval, lastScanAt, lastError, lastResult, photos, missing, duplicates, unsupported, problems]
+      required: [id, path, ownerId, scanInterval, deleteFiles, lastScanAt, lastError, lastResult, photos, missing, duplicates, unsupported, problems]
       properties:
         id:
           type: integer
@@ -3934,6 +4012,9 @@ components:
         scanInterval:
           description: Seconds between scans
           type: integer
+        deleteFiles:
+          description: Whether deleting a photo for good may delete its file in the folder
+          type: boolean
         lastScanAt:
           type: [string, "null"]
           format: date-time
@@ -3965,6 +4046,39 @@ components:
           description: Files that could not be read, or that hold the content of another photo and were left as they are
           type: integer
           format: int64
+    PurgeFiles:
+      type: object
+      required: [id, delete, earlier, stay]
+      properties:
+        id:
+          type: integer
+          format: int64
+        delete:
+          description: The files that go with the photo, those of its hidden versions and XMP files included
+          type: array
+          items:
+            type: string
+        earlier:
+          description: The photo was trashed before deleting files was turned on for the folder
+          type: boolean
+        stay:
+          description: Identical copies, and files in folders where files are not deleted
+          type: array
+          items:
+            type: string
+    RefusedFile:
+      type: object
+      required: [id, path, reason]
+      properties:
+        id:
+          type: integer
+          format: int64
+        path:
+          type: string
+        reason:
+          description: "unavailable: the folder is not there; missing: the file is not where the last scan saw it; changed: the file is not what the last scan read; unlisted: the file was not confirmed; denied: the application may not delete it"
+          type: string
+          enum: [unavailable, missing, changed, unlisted, denied]
     LibraryFile:
       type: object
       required: [path, state, problem, detail, photoId, purged]

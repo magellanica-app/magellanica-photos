@@ -28,7 +28,7 @@ func (q *Queries) CountLibraryFolderPhotos(ctx context.Context, folderID int64) 
 const createLibraryFolder = `-- name: CreateLibraryFolder :one
 INSERT INTO library_folders (path, owner_id, scan_interval)
 VALUES ($1, $2, $3)
-RETURNING id, path, owner_id, scan_interval, last_scan_at, created_at, last_result, last_error
+RETURNING id, path, owner_id, scan_interval, last_scan_at, created_at, last_result, last_error, delete_files_since
 `
 
 type CreateLibraryFolderParams struct {
@@ -49,6 +49,7 @@ func (q *Queries) CreateLibraryFolder(ctx context.Context, arg CreateLibraryFold
 		&i.CreatedAt,
 		&i.LastResult,
 		&i.LastError,
+		&i.DeleteFilesSince,
 	)
 	return i, err
 }
@@ -88,6 +89,16 @@ func (q *Queries) FinishLibraryScan(ctx context.Context, arg FinishLibraryScanPa
 	return err
 }
 
+const forgetFilesOfPhoto = `-- name: ForgetFilesOfPhoto :exec
+DELETE FROM photo_files WHERE photo_id = $1::bigint
+`
+
+// Files tied to a photo that is forgotten would be known to the scans and never come in again.
+func (q *Queries) ForgetFilesOfPhoto(ctx context.Context, photoID int64) error {
+	_, err := q.db.Exec(ctx, forgetFilesOfPhoto, photoID)
+	return err
+}
+
 const forgetPhotoEmbedding = `-- name: ForgetPhotoEmbedding :exec
 WITH embedding_removed AS (DELETE FROM photo_embeddings e WHERE e.photo_id = $1)
 DELETE FROM photo_embedding_failures f WHERE f.photo_id = $1
@@ -115,7 +126,7 @@ func (q *Queries) ForgetSourceOfPhoto(ctx context.Context, photoID int64) error 
 }
 
 const getLibraryFolder = `-- name: GetLibraryFolder :one
-SELECT id, path, owner_id, scan_interval, last_scan_at, created_at, last_result, last_error FROM library_folders WHERE id = $1
+SELECT id, path, owner_id, scan_interval, last_scan_at, created_at, last_result, last_error, delete_files_since FROM library_folders WHERE id = $1
 `
 
 func (q *Queries) GetLibraryFolder(ctx context.Context, id int64) (LibraryFolder, error) {
@@ -130,6 +141,7 @@ func (q *Queries) GetLibraryFolder(ctx context.Context, id int64) (LibraryFolder
 		&i.CreatedAt,
 		&i.LastResult,
 		&i.LastError,
+		&i.DeleteFilesSince,
 	)
 	return i, err
 }
@@ -316,6 +328,82 @@ func (q *Queries) ListDuplicatedOriginals(ctx context.Context, folderID int64) (
 	return items, nil
 }
 
+const listFolderFilesOfTrashed = `-- name: ListFolderFilesOfTrashed :many
+WITH RECURSIVE chain AS (
+    SELECT p.id AS top_id, p.id, p.deleted_at AS trashed_at
+    FROM photos p
+    WHERE p.id = ANY ($1::bigint[]) AND p.owner_id = $2
+      AND p.deleted_at IS NOT NULL AND p.purged_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
+    UNION
+    SELECT c.top_id, l.hidden_id, c.trashed_at FROM photo_links l JOIN chain c ON l.shown_id = c.id
+)
+SELECT c.top_id::bigint AS top_id, f.id, f.folder_id, f.path, f.photo_id, f.state, f.size, f.mtime, f.missed_scans, f.missing_since, f.trashed_by_scan, f.created_at, f.problem, f.detail, f.support_version, d.path AS folder_path,
+       (d.delete_files_since IS NOT NULL)::boolean AS delete_files,
+       coalesce(c.trashed_at < d.delete_files_since, false)::boolean AS earlier
+FROM chain c
+JOIN photos p ON p.id = c.id
+JOIN photo_files f ON f.photo_id = c.id
+JOIN library_folders d ON d.id = f.folder_id
+WHERE p.purged_at IS NULL AND (f.state = 'source' OR f.state = 'duplicate' AND NOT f.trashed_by_scan)
+ORDER BY f.state DESC, f.id
+`
+
+type ListFolderFilesOfTrashedParams struct {
+	Ids     []int64
+	OwnerID int64
+}
+
+type ListFolderFilesOfTrashedRow struct {
+	TopID       int64
+	PhotoFile   PhotoFile
+	FolderPath  string
+	DeleteFiles bool
+	Earlier     bool
+}
+
+// The library folder files of photos in the trash: of each photo asked for, its own and those of
+// the versions hidden under it, and the copies that scans skipped. A photo asked for is skipped if
+// it is not the owner's, not in the trash or hidden under another.
+func (q *Queries) ListFolderFilesOfTrashed(ctx context.Context, arg ListFolderFilesOfTrashedParams) ([]ListFolderFilesOfTrashedRow, error) {
+	rows, err := q.db.Query(ctx, listFolderFilesOfTrashed, arg.Ids, arg.OwnerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFolderFilesOfTrashedRow
+	for rows.Next() {
+		var i ListFolderFilesOfTrashedRow
+		if err := rows.Scan(
+			&i.TopID,
+			&i.PhotoFile.ID,
+			&i.PhotoFile.FolderID,
+			&i.PhotoFile.Path,
+			&i.PhotoFile.PhotoID,
+			&i.PhotoFile.State,
+			&i.PhotoFile.Size,
+			&i.PhotoFile.Mtime,
+			&i.PhotoFile.MissedScans,
+			&i.PhotoFile.MissingSince,
+			&i.PhotoFile.TrashedByScan,
+			&i.PhotoFile.CreatedAt,
+			&i.PhotoFile.Problem,
+			&i.PhotoFile.Detail,
+			&i.PhotoFile.SupportVersion,
+			&i.FolderPath,
+			&i.DeleteFiles,
+			&i.Earlier,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLibraryFiles = `-- name: ListLibraryFiles :many
 SELECT f.path, f.state, f.problem, f.detail, f.photo_id, (p.purged_at IS NOT NULL)::boolean AS purged
 FROM photo_files f
@@ -376,7 +464,7 @@ func (q *Queries) ListLibraryFiles(ctx context.Context, arg ListLibraryFilesPara
 }
 
 const listLibraryFolders = `-- name: ListLibraryFolders :many
-SELECT id, path, owner_id, scan_interval, last_scan_at, created_at, last_result, last_error FROM library_folders ORDER BY path
+SELECT id, path, owner_id, scan_interval, last_scan_at, created_at, last_result, last_error, delete_files_since FROM library_folders ORDER BY path
 `
 
 func (q *Queries) ListLibraryFolders(ctx context.Context) ([]LibraryFolder, error) {
@@ -397,6 +485,7 @@ func (q *Queries) ListLibraryFolders(ctx context.Context) ([]LibraryFolder, erro
 			&i.CreatedAt,
 			&i.LastResult,
 			&i.LastError,
+			&i.DeleteFilesSince,
 		); err != nil {
 			return nil, err
 		}
@@ -409,7 +498,7 @@ func (q *Queries) ListLibraryFolders(ctx context.Context) ([]LibraryFolder, erro
 }
 
 const listLibraryFoldersDue = `-- name: ListLibraryFoldersDue :many
-SELECT f.id, f.path, f.owner_id, f.scan_interval, f.last_scan_at, f.created_at, f.last_result, f.last_error FROM library_folders f
+SELECT f.id, f.path, f.owner_id, f.scan_interval, f.last_scan_at, f.created_at, f.last_result, f.last_error, f.delete_files_since FROM library_folders f
 JOIN users u ON u.id = f.owner_id
 WHERE (f.last_scan_at IS NULL OR f.last_scan_at + make_interval(secs => f.scan_interval) <= now())
   -- A disabled user's folders are not read until the user is enabled again.
@@ -436,6 +525,7 @@ func (q *Queries) ListLibraryFoldersDue(ctx context.Context) ([]LibraryFolder, e
 			&i.CreatedAt,
 			&i.LastResult,
 			&i.LastError,
+			&i.DeleteFilesSince,
 		); err != nil {
 			return nil, err
 		}
@@ -475,6 +565,61 @@ func (q *Queries) ListPhotoFiles(ctx context.Context, folderID int64) ([]PhotoFi
 			&i.Problem,
 			&i.Detail,
 			&i.SupportVersion,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPhotosOfFolder = `-- name: ListPhotosOfFolder :many
+SELECT f.id, f.folder_id, f.path, f.photo_id, f.state, f.size, f.mtime, f.missed_scans, f.missing_since, f.trashed_by_scan, f.created_at, f.problem, f.detail, f.support_version
+FROM photo_files f
+JOIN photos p ON p.id = f.photo_id
+WHERE f.folder_id = $1 AND f.state = 'source' AND p.purged_at IS NULL
+ORDER BY f.id
+LIMIT $2
+`
+
+type ListPhotosOfFolderParams struct {
+	FolderID int64
+	MaxRows  int32
+}
+
+type ListPhotosOfFolderRow struct {
+	PhotoFile PhotoFile
+}
+
+// Photos read from a folder, for removing it. Those deleted permanently stay known, so that adding
+// the folder again does not bring them back.
+func (q *Queries) ListPhotosOfFolder(ctx context.Context, arg ListPhotosOfFolderParams) ([]ListPhotosOfFolderRow, error) {
+	rows, err := q.db.Query(ctx, listPhotosOfFolder, arg.FolderID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPhotosOfFolderRow
+	for rows.Next() {
+		var i ListPhotosOfFolderRow
+		if err := rows.Scan(
+			&i.PhotoFile.ID,
+			&i.PhotoFile.FolderID,
+			&i.PhotoFile.Path,
+			&i.PhotoFile.PhotoID,
+			&i.PhotoFile.State,
+			&i.PhotoFile.Size,
+			&i.PhotoFile.Mtime,
+			&i.PhotoFile.MissedScans,
+			&i.PhotoFile.MissingSince,
+			&i.PhotoFile.TrashedByScan,
+			&i.PhotoFile.CreatedAt,
+			&i.PhotoFile.Problem,
+			&i.PhotoFile.Detail,
+			&i.PhotoFile.SupportVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -674,8 +819,38 @@ func (q *Queries) SeePhotoFile(ctx context.Context, id int64) error {
 	return err
 }
 
+const setLibraryFolderDeleteFiles = `-- name: SetLibraryFolderDeleteFiles :one
+UPDATE library_folders
+SET delete_files_since = CASE WHEN $1::boolean THEN coalesce(delete_files_since, now()) END
+WHERE id = $2
+RETURNING id, path, owner_id, scan_interval, last_scan_at, created_at, last_result, last_error, delete_files_since
+`
+
+type SetLibraryFolderDeleteFilesParams struct {
+	DeleteFiles bool
+	ID          int64
+}
+
+// Turning it on again while it is on keeps the time it was first turned on.
+func (q *Queries) SetLibraryFolderDeleteFiles(ctx context.Context, arg SetLibraryFolderDeleteFilesParams) (LibraryFolder, error) {
+	row := q.db.QueryRow(ctx, setLibraryFolderDeleteFiles, arg.DeleteFiles, arg.ID)
+	var i LibraryFolder
+	err := row.Scan(
+		&i.ID,
+		&i.Path,
+		&i.OwnerID,
+		&i.ScanInterval,
+		&i.LastScanAt,
+		&i.CreatedAt,
+		&i.LastResult,
+		&i.LastError,
+		&i.DeleteFilesSince,
+	)
+	return i, err
+}
+
 const setLibraryFolderInterval = `-- name: SetLibraryFolderInterval :one
-UPDATE library_folders SET scan_interval = $1 WHERE id = $2 RETURNING id, path, owner_id, scan_interval, last_scan_at, created_at, last_result, last_error
+UPDATE library_folders SET scan_interval = $1 WHERE id = $2 RETURNING id, path, owner_id, scan_interval, last_scan_at, created_at, last_result, last_error, delete_files_since
 `
 
 type SetLibraryFolderIntervalParams struct {
@@ -695,8 +870,21 @@ func (q *Queries) SetLibraryFolderInterval(ctx context.Context, arg SetLibraryFo
 		&i.CreatedAt,
 		&i.LastResult,
 		&i.LastError,
+		&i.DeleteFilesSince,
 	)
 	return i, err
+}
+
+const setPhotoApart = `-- name: SetPhotoApart :exec
+WITH unlinked AS (DELETE FROM photo_links l WHERE l.shown_id = $1 OR l.hidden_id = $1)
+UPDATE photos SET deleted_at = coalesce(deleted_at, now()), updated_at = now() WHERE id = $1
+`
+
+// Prepares a photo to be forgotten alone: nothing goes with it that was hidden under it or that it
+// was hidden under.
+func (q *Queries) SetPhotoApart(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, setPhotoApart, id)
+	return err
 }
 
 const setPhotoFileProblem = `-- name: SetPhotoFileProblem :exec

@@ -1,8 +1,10 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"path"
 	"strings"
@@ -21,13 +23,15 @@ const (
 )
 
 type libraryFolderJSON struct {
-	ID           int64           `json:"id"`
-	Path         string          `json:"path"`
-	OwnerID      int64           `json:"ownerId"`
-	ScanInterval int32           `json:"scanInterval"`
-	LastScanAt   *time.Time      `json:"lastScanAt"`
-	LastError    *string         `json:"lastError"`
-	LastResult   json.RawMessage `json:"lastResult"`
+	ID           int64  `json:"id"`
+	Path         string `json:"path"`
+	OwnerID      int64  `json:"ownerId"`
+	ScanInterval int32  `json:"scanInterval"`
+	// Deleting a photo for good deletes its file here too.
+	DeleteFiles bool            `json:"deleteFiles"`
+	LastScanAt  *time.Time      `json:"lastScanAt"`
+	LastError   *string         `json:"lastError"`
+	LastResult  json.RawMessage `json:"lastResult"`
 	// Photos are read from the folder; Missing are those whose file is away;
 	// Duplicates are files skipped because the owner has them already.
 	Photos     int64 `json:"photos"`
@@ -41,7 +45,7 @@ type libraryFolderJSON struct {
 
 func toLibraryFolderJSON(f store.LibraryFolder, sum store.SummarizeLibraryFoldersRow) libraryFolderJSON {
 	return libraryFolderJSON{
-		ID: f.ID, Path: f.Path, OwnerID: f.OwnerID, ScanInterval: f.ScanInterval,
+		ID: f.ID, Path: f.Path, OwnerID: f.OwnerID, ScanInterval: f.ScanInterval, DeleteFiles: f.DeleteFilesSince != nil,
 		LastScanAt: f.LastScanAt, LastError: f.LastError, LastResult: f.LastResult,
 		Photos: sum.Photos, Missing: sum.Missing, Duplicates: sum.Duplicates,
 		Unsupported: sum.Unsupported, Problems: sum.Problems,
@@ -170,16 +174,22 @@ func (s *server) updateLibraryFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		ScanInterval int32 `json:"scanInterval"`
+		ScanInterval *int32 `json:"scanInterval"`
+		DeleteFiles  *bool  `json:"deleteFiles"`
 	}
 	if !readJSON(w, r, &req) {
 		return
 	}
-	if !validLibraryInterval(req.ScanInterval) {
+	if req.ScanInterval == nil && req.DeleteFiles == nil {
+		writeError(w, http.StatusBadRequest, "nothing to change")
+		return
+	}
+	if req.ScanInterval != nil && !validLibraryInterval(*req.ScanInterval) {
 		writeError(w, http.StatusBadRequest, "the scan interval must be between a minute and a week")
 		return
 	}
-	updated, err := s.Queries.SetLibraryFolderInterval(r.Context(), store.SetLibraryFolderIntervalParams{ID: id, ScanInterval: req.ScanInterval})
+	ctx := r.Context()
+	folder, err := s.Queries.GetLibraryFolder(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "not found")
 		return
@@ -188,8 +198,35 @@ func (s *server) updateLibraryFolder(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
-	s.note(r, currentUser(r).ID, "folder_change", id, updated.Path)
-	writeJSON(w, http.StatusOK, toLibraryFolderJSON(updated, store.SummarizeLibraryFoldersRow{}))
+	if req.DeleteFiles != nil && *req.DeleteFiles {
+		if err := s.Library.CheckWritable(folder); err != nil {
+			slog.Warn("library folder", "folder", folder.Path, "error", err)
+			writeError(w, http.StatusConflict, library.ErrNotWritable.Error())
+			return
+		}
+	}
+	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		if req.ScanInterval != nil {
+			if folder, err = q.SetLibraryFolderInterval(ctx, store.SetLibraryFolderIntervalParams{ID: id, ScanInterval: *req.ScanInterval}); err != nil {
+				return err
+			}
+		}
+		if req.DeleteFiles != nil {
+			folder, err = q.SetLibraryFolderDeleteFiles(ctx, store.SetLibraryFolderDeleteFilesParams{ID: id, DeleteFiles: *req.DeleteFiles})
+		}
+		return err
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "not found")
+		return
+	}
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	s.note(r, currentUser(r).ID, "folder_change", id, folder.Path)
+	writeJSON(w, http.StatusOK, toLibraryFolderJSON(folder, store.SummarizeLibraryFoldersRow{}))
 }
 
 func (s *server) scanLibraryFolder(w http.ResponseWriter, r *http.Request) {
@@ -224,7 +261,7 @@ func (s *server) scanLibraryFolder(w http.ResponseWriter, r *http.Request) {
 }
 
 // deleteLibraryFolder stops reading a folder. Its photos would keep pointing into a folder no scan
-// looks at, so a folder that still has photos is not removed.
+// looks at, so they leave the application too, but only when the request says so. The files stay.
 func (s *server) deleteLibraryFolder(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -239,16 +276,24 @@ func (s *server) deleteLibraryFolder(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
-	n, err := s.Queries.CountLibraryFolderPhotos(ctx, id)
+	if r.URL.Query().Get("photos") != "forget" {
+		n, err := s.Queries.CountLibraryFolderPhotos(ctx, id)
+		if err != nil {
+			internalError(w, r, err)
+			return
+		}
+		if n > 0 {
+			writeError(w, http.StatusConflict, "the folder still has photos; delete them first")
+			return
+		}
+	}
+	// A large folder can outlast the page that asked.
+	err = s.Library.Remove(context.WithoutCancel(ctx), folder)
+	if errors.Is(err, library.ErrRunning) {
+		writeError(w, http.StatusConflict, "this folder is being scanned")
+		return
+	}
 	if err != nil {
-		internalError(w, r, err)
-		return
-	}
-	if n > 0 {
-		writeError(w, http.StatusConflict, "the folder still has photos; delete them first")
-		return
-	}
-	if err := s.Queries.DeleteLibraryFolder(ctx, id); err != nil {
 		internalError(w, r, err)
 		return
 	}

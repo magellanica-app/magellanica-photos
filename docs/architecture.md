@@ -23,8 +23,9 @@ How the application is built and the decisions that shape it. The [diagrams](dia
 | Topic | Decision | Why |
 |---|---|---|
 | Originals | Never modified. Uploads and imports are copied into the library, and the source folder is left untouched | The library is the one copy that matters |
-| Library folders | Read in place from a read-only mount, never copied. A file is identified by its path, so an edit keeps the photo with its albums and tags | A share that Lightroom works in would double in size, and Lightroom rewrites files on every rating |
+| Library folders | Read in place and never copied, from a mount that is read-only unless the installation allows deleting. A file is identified by its path, so an edit keeps the photo with its albums and tags | A share that Lightroom works in would double in size, and Lightroom rewrites files on every rating |
 | A library file that disappears | Two scans in a row must miss it before its photo goes to the trash. A folder that is absent, suddenly empty or partly unreadable stops the scan and marks nothing | An unmounted share looks the same as deleted files |
+| Deleting files in library folders | Off unless an administrator turns it on for a folder. Only a permanent delete by the owner in the browser does it, only for the files the dialog listed, and only if they are as the last scan read them | The files are the owner's only originals, and another program works with them |
 | Links in library folders | Symbolic links are never followed. Whoever can write to the share is trusted | A link could point at another user's files |
 | Trash | No automatic expiry. Only the owner restores or permanently deletes | Nothing is lost by waiting |
 | Permanently deleted photos | The hash stays. Scans, WebDAV and phones do not bring the photo back; an upload in the browser does | Scanning a folder again must not undo a deletion |

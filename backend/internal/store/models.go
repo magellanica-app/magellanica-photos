@@ -149,14 +149,15 @@ type ImportedMetadatum struct {
 }
 
 type LibraryFolder struct {
-	ID           int64
-	Path         string
-	OwnerID      int64
-	ScanInterval int32
-	LastScanAt   *time.Time
-	CreatedAt    time.Time
-	LastResult   []byte
-	LastError    *string
+	ID               int64
+	Path             string
+	OwnerID          int64
+	ScanInterval     int32
+	LastScanAt       *time.Time
+	CreatedAt        time.Time
+	LastResult       []byte
+	LastError        *string
+	DeleteFilesSince *time.Time
 }
 
 type MediaSetting struct {

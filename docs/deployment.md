@@ -21,7 +21,8 @@ Edit `deploy/.env`:
 | `CACHE_DIR` | `./data/cache` | Previews. Use an SSD if the NAS has one |
 | `LIBRARY_DIR` | `./data/library` | Original photos |
 | `IMPORT_DIR` | `./data/import` | Folder scanned for imports, mounted read-only |
-| `FOLDERS_DIR` | `./data/folders` | Folders read where they are, mounted read-only. See [Library folders](#library-folders) |
+| `FOLDERS_DIR` | `./data/folders` | Folders read where they are. See [Library folders](#library-folders) |
+| `FOLDERS_MODE` | `ro` | `rw` lets the application delete files there. See [Deleting files](#deleting-files) |
 | `IMPORT_STABLE_SECONDS` | `60` | How long a file must stay unchanged before a folder scan imports it |
 | `WORKERS` | `3` | Photos processed at once. Keep at least one core free for the UI |
 | `MEDIA_TOKEN` | required | At least 16 characters that the media service proves it knows. See [Media service](#media-service) |
@@ -54,7 +55,7 @@ sudo chown 1000:1000 /path/to/library /path/to/cache /path/to/tls
 sudo chmod -R a+rX /path/to/import /path/to/folders
 ```
 
-The application only reads the import and library folders, so UID 1000 needs no more than read access there.
+The application only reads the import and library folders, so UID 1000 needs no more than read access there, unless you turn on [deleting files](#deleting-files).
 
 Then start everything and create the first administrator. Other users are managed in the web interface.
 
@@ -251,7 +252,7 @@ Several exports may sit in the folder together, such as an export of the whole l
 
 An import copies the photos into the library. A library folder is read where it is: the files stay in their folder, nothing is copied, and the application follows the folder as files are added, edited, moved and deleted there. This suits a share that another program works in, such as the folder of a Lightroom Classic catalog's originals and exports, where copying would double the space the files take.
 
-Put the folders under `FOLDERS_DIR`, which is mounted read-only at `/data/folders`, and as an administrator open **Library folders** in the account menu. Choose the owner, a folder and how often to scan it, which is every 10 minutes by default and at least a minute. The first scan reads every file once and can take a long time for a large share; later scans read only the folders and the files that changed, by size and modification time. **Scan now** starts one at once. The photos belong to the owner like any other: the library folder only says where their files are, and other users see them through albums and shares.
+Put the folders under `FOLDERS_DIR`, which is mounted at `/data/folders`, read-only by default, and as an administrator open **Library folders** in the account menu. Choose the owner, a folder and how often to scan it, which is every 10 minutes by default and at least a minute. The first scan reads every file once and can take a long time for a large share; later scans read only the folders and the files that changed, by size and modification time. **Scan now** starts one at once. The photos belong to the owner like any other: the library folder only says where their files are, and other users see them through albums and shares.
 
 Use library folders when you want to keep your own file names and folder structure: copy or sync the photos to the share with a tool of your choice, rather than upload them to the application, and the files stay readable without it. Photos uploaded in the browser or over WebDAV, and imported ones, are stored under names made from their content. Albums, tags, favorites and descriptions set in the application are kept in the database only, for library folder photos too; [export](#exporting-the-library) writes them out.
 
@@ -259,11 +260,28 @@ Use library folders when you want to keep your own file names and folder structu
 - **Moves.** A file that appears at a new path when the old one is gone, in this folder or in another of the owner's, is the same photo moved. Nothing is processed again.
 - **XMP files.** What Lightroom, digiKam or Immich wrote in an `.xmp` file next to a photo is read too, see [XMP files](#xmp-files).
 - **Missing files.** A file that two scans in a row do not find sends its photo to the trash, where it shows "the file is not available" and keeps its previews. When the file comes back, the photo comes out of the trash, unless its owner put it there. If an identical copy of the file lies elsewhere in a library folder, the photo is read from the copy and goes nowhere. A folder that cannot be read or lists no files, as an unmounted share does, stops the scan without marking anything.
-- **Deleting.** The folder is mounted read-only. Moving a photo to the trash and deleting it permanently never touch its file, and a photo deleted permanently stays deleted even if its file is edited later. A copy of a file the owner already has is skipped, and **Files** lists these and the files that are not photos or videos, such as PSD and TIFF, which are read again only when they change.
+- **Deleting.** Moving a photo to the trash never touches its file, and neither does deleting it permanently, unless you turn on [deleting files](#deleting-files). A photo deleted permanently whose file stayed stays deleted even if its file is edited later. A copy of a file the owner already has is skipped, and **Files** lists these and the files that are not photos or videos, such as PSD and TIFF, which are read again only when they change.
 - **Links.** Symbolic links are not followed: a link left in the share is skipped when scanning, and a file swapped for a link stops being readable. This is not a defense against somebody who can write to the share and means harm, who could still race the programs that read a file. A library folder's share may be written only by its owner and by administrators.
-- **Removing a folder.** A folder with photos cannot be removed. Delete the photos first; their files are not touched.
+- **Removing a folder.** **Remove** takes the folder's photos out of the application, with their albums, tags and descriptions, and touches no file. Added again, the folder brings the photos back as new ones, except those you deleted permanently. A folder that is only taken out of the volumes keeps its photos in the application, with previews but no originals, until it is mounted at the same path again.
 
 On Linux, the application reads the folder as the user it runs as, UID 1000 or `apps` (568), so it needs read access there. On TrueNAS, files that a Mac writes to the share over SMB get their permissions from the dataset's ACL: give `apps` an inheritable entry that can read and traverse, or every new file shows up under **Problems** as unreadable. The originals in a library folder are not in the nightly dump or in the library's snapshots: back them up with the share. The dump holds only which file is which photo.
+
+### Deleting files
+
+By default the application never changes a library folder. It can delete files there when you delete a photo permanently, so that you can clean up a Lightroom folder from any browser:
+
+1. Make sure you can get a file back: take snapshots of the share, as nothing else keeps a copy.
+2. Give the user the application runs as, UID 1000 or `apps` (568), the right to change the folder: on TrueNAS, an inheritable **Modify** entry in the dataset's ACL.
+3. Set `FOLDERS_MODE=rw` in `.env`, or on TrueNAS remove `:ro` from the `/data/folders` volume of `app`, and recreate the containers. `/data/ro/folders`, `media` and the transcoder keep reading only. A share mounted by itself, such as at `/data/folders/lightroom`, needs a second volume too, `:ro` at `/data/ro/folders/lightroom`. An older Compose file or YAML also needs `FOLDERS_RO_DIR` and its volume, as in the current one: without them the application does not start.
+4. In **Library folders**, turn on **Delete files** for the folder.
+
+Moving a photo to the trash still touches nothing. **Delete** and **Empty trash** on the trash page list every file that will go: the photo's own, the RAW or video hidden under it, and their `.xmp` files unless another file of that name stays. Identical copies elsewhere stay, and are listed. Files of photos that were in the trash before you turned this on go only if you tick a box. A paired phone cannot delete permanently.
+
+A photo stays in the trash, and the dialog says why, when its folder is not available, or its file has changed or moved since the last scan or cannot be deleted. Scan the folder and try again.
+
+A deleted file that you bring back from a snapshot stays out of the application, as a scan does not undo a permanent deletion; upload it in the browser to have it there again.
+
+**In Lightroom Classic**, a deleted photo shows as missing. Choose **Library > Find All Missing Photos**, look through the list and remove the photos from the catalog, which also drops their edits kept there. Do this only while the share is connected, or every photo on it is missing.
 
 ## XMP files
 
@@ -539,7 +557,7 @@ Below the reserve:
 | `BACKUP_DIR` | The nightly dump is made once there is room, counting a dump as large as the last one |
 | `POSTGRES_DIR` | Uploads, imports and background work |
 
-Deleting permanently and emptying the trash work all the time. The import and library folders are only read, so they are shown and never stop anything.
+Deleting permanently and emptying the trash work all the time. Nothing new is written to the import and library folders, so they are shown and never stop anything.
 
 The `backup` service measures `BACKUP_DIR`, and the database's disk through an empty directory, `space-probe`, inside `POSTGRES_DIR`, which gives it no access to the database files. It reports every minute; without a recent report a volume shows no data and stops nothing.
 
@@ -657,7 +675,7 @@ Then edit the app's YAML: in `DATABASE_URL`, put `magellanica` and the new passw
 
 The pictures and videos people give the application are read by libraries and tools with a long history of faults: libvips, libheif, LibRaw, ExifTool and FFmpeg. In the compose files and the TrueNAS YAML they run in a service of its own, `media`, from the same image. It has no network, no database, none of the application's settings and none of its folders. The application opens a file on a read-only mount, hands the open file over a Unix socket, and writes what comes back itself. A replica reads one file at a time in a process that ends with it.
 
-The application needs `MEDIA_SOCKET`, `MEDIA_TOKEN`, and the library and the cache mounted a second time, read-only, at `LIBRARY_RO_DIR` and `CACHE_RO_DIR`; it does not start if those can be written. The service needs the same `MEDIA_SOCKET` and `MEDIA_TOKEN`, the volume of the socket read-only, a volume of its own at `/var/tmp` in each replica, and the user of the application. It runs without `init`. A dataset mounted inside the library or the cache is read-only on the second mount too with Docker 25 and Linux 5.12 or later.
+The application needs `MEDIA_SOCKET`, `MEDIA_TOKEN`, and the library and the cache mounted a second time, read-only, at `LIBRARY_RO_DIR` and `CACHE_RO_DIR`, and the library folders at `FOLDERS_RO_DIR` if their own mount can be written; it does not start if those can be written. The service needs the same `MEDIA_SOCKET` and `MEDIA_TOKEN`, the volume of the socket read-only, a volume of its own at `/var/tmp` in each replica, and the user of the application. It runs without `init`. A dataset mounted inside the library or the cache is read-only on the second mount too with Docker 25 and Linux 5.12 or later.
 
 While no replica is connected, uploads are kept and wait, the log of the application says so, and the people page, turning a photo and downloading a video without its metadata answer that the service is busy.
 
@@ -684,7 +702,7 @@ Each replica holds memory while it waits, about 30 MiB (arm64) without [warm pro
 The media service can also be turned off. **This removes the protection it gives.** A file made to exploit a fault in libvips, libheif, LibRaw, ExifTool or FFmpeg then runs with everything the application has: the database and its password, the originals, which it can change or delete, and the network. Such a file need not come from you: other users upload files, so do those who add to a shared album, and imports and library folders hold whatever was put there. Turn it off only if you accept that for all of them.
 
 - With a compose file, set `MEDIA_SOCKET=` (nothing after the sign) and `MEDIA_REPLICAS=0` in `.env`, and run `docker compose up -d`. Keep `MEDIA_TOKEN` there: the compose file asks for it either way.
-- On TrueNAS, remove `MEDIA_SOCKET`, `MEDIA_TOKEN`, `LIBRARY_RO_DIR` and `CACHE_RO_DIR` from `app`, its two volumes under `/data/ro` and the `media_socket` volume, and the `media` service with the top-level `media_socket`.
+- On TrueNAS, remove `MEDIA_SOCKET`, `MEDIA_TOKEN`, `LIBRARY_RO_DIR`, `CACHE_RO_DIR` and `FOLDERS_RO_DIR` from `app`, its three volumes under `/data/ro` and the `media_socket` volume, and the `media` service with the top-level `media_socket`.
 
 The application then does the decoding under its own limit, `MEMORY_LIMIT`. Allow 4 GB for large sensors (see [RAW photos](#raw-photos)); with less, lower `MAX_MEGAPIXELS` too. To turn the service on again, undo the change; the library needs no conversion.
 
@@ -832,7 +850,7 @@ The transcoder's settings:
 
 On TrueNAS, the setup from [Running from an image](#running-from-an-image) runs as a custom app, with one difference: TrueNAS does not read a `.env` file, so the values go into the YAML itself.
 
-Both containers run as the TrueNAS `apps` user and group, UID and GID 568. For H.264 copies of videos, add the transcoder as described [below](#video-copies-on-truenas). Create a dataset for the application, and inside it a dataset or folder for each of `library`, `cache`, `import`, `postgres`, `backups` and `tls`, and, to read a share where it is, [library folders](#library-folders) under `folders` or a dataset you mount there. Separate datasets for `library` and `backups` can be snapshotted on their own, as described in [Backups](#backups). In **Datasets**, select the parent dataset and choose **Edit** on the **Permissions** card. Set the owner and the owning group to `apps`, give `owner@` full control and `group@` modify, and apply the permissions to the child datasets. The application only reads `import` and `folders`, so files copied there by other users need to be readable by `apps`.
+Both containers run as the TrueNAS `apps` user and group, UID and GID 568. For H.264 copies of videos, add the transcoder as described [below](#video-copies-on-truenas). Create a dataset for the application, and inside it a dataset or folder for each of `library`, `cache`, `import`, `postgres`, `backups` and `tls`, and, to read a share where it is, [library folders](#library-folders) under `folders` or a dataset you mount there. Separate datasets for `library` and `backups` can be snapshotted on their own, as described in [Backups](#backups). In **Datasets**, select the parent dataset and choose **Edit** on the **Permissions** card. Set the owner and the owning group to `apps`, give `owner@` full control and `group@` modify, and apply the permissions to the child datasets. The application only reads `import` and, by default, `folders`, so files copied there by other users need to be readable by `apps`.
 
 In **Apps**, choose **Discover Apps**, then **Install via YAML** from the menu, and paste this, with your paths and password:
 
@@ -892,6 +910,7 @@ services:
       MEDIA_TOKEN: <change-me-media-token>
       LIBRARY_RO_DIR: /data/ro/library
       CACHE_RO_DIR: /data/ro/cache
+      FOLDERS_RO_DIR: /data/ro/folders
       HTTPS_ADDR: ':8443'
       TLS_DIR: /data/tls
     ports:
@@ -910,6 +929,7 @@ services:
       - /mnt/pool/magellanica/folders:/data/folders:ro
       - /mnt/pool/magellanica/library:/data/ro/library:ro
       - /mnt/pool/magellanica/cache:/data/ro/cache:ro
+      - /mnt/pool/magellanica/folders:/data/ro/folders:ro
       - media_socket:/run/media
       # The certificate and its private key. Keep it: phones remember the certificate.
       - /mnt/pool/magellanica/tls:/data/tls

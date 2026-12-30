@@ -72,13 +72,14 @@ The server reads its settings from environment variables:
 | `LIBRARY_DIR` | `/data/library` | Original photos |
 | `CACHE_DIR` | `/data/cache` | Previews |
 | `IMPORT_DIR` | `/data/import` | The folder that scans read from. Only read, never changed |
-| `FOLDERS_DIR` | `/data/folders` | The mount of library folders, read where they are. Only read, never changed |
+| `FOLDERS_DIR` | `/data/folders` | The mount of library folders, read where they are. Written only to delete files, in folders that allow it |
 | `IMPORT_STABLE_SECONDS` | `60` | How long a file must stay unchanged before a scan imports it |
 | `WORKERS` | `3` | Photos processed at once |
 | `MAX_MEGAPIXELS` | `250` | The largest picture that is decoded; a larger one fails processing |
 | `MEDIA_SOCKET` | empty | Socket on which replicas of `magellanica-photos media` connect to read the pictures and videos. Empty: the application reads them itself, as `make dev-backend` does |
 | `MEDIA_TOKEN` | empty | At least 16 characters, shared with the media service |
 | `LIBRARY_RO_DIR`, `CACHE_RO_DIR` | empty | Read-only mounts of the library and the cache, required with `MEDIA_SOCKET` |
+| `FOLDERS_RO_DIR` | `FOLDERS_DIR` | A read-only mount of the library folders, required with `MEDIA_SOCKET` if `FOLDERS_DIR` can be written |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. `debug` logs every request |
 | `LOG_FORMAT` | `text` | `text` or `json` |
 | `COOKIE_INSECURE` | unset | Set to `true` to allow the session cookie over plain HTTP. For local development and the e2e stack |

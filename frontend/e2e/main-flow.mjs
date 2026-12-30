@@ -1,5 +1,6 @@
 // The main path through the application in a real browser. It runs against the
 // stack that `make e2e` starts. Steps build on each other, so the first failure ends the run.
+import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -689,7 +690,7 @@ const steps = {
     await page.goto(`${BASE}/trash`)
     await tiles(1)
     await button('Empty trash').click()
-    await expectRequest('/photos/trash/empty', () => dialog().getByRole('button', { name: 'Empty trash' }).click())
+    await expectRequest('/photos/purge', () => dialog().getByRole('button', { name: 'Empty trash' }).click())
     await page.getByText('The trash is empty').first().waitFor()
   },
   'an administrator sees the job queue and changes the preview settings': async () => {
@@ -1137,6 +1138,47 @@ const steps = {
     await page.getByRole('link', { name: 'See all' }).click()
     await page.getByTestId('month').getByText(/^2 years ago/).waitFor()
     await page.getByTestId('tile-video').waitFor()
+  },
+  'deleting for good deletes the listed files of a library folder, and removing the folder leaves the rest': async () => {
+    const inApp = (script, user = '1000') =>
+      execFileSync('docker', ['compose', '-f', join(here, '../../deploy/compose.e2e.yaml'), 'exec', '-T', '-u', user, 'app', 'sh', '-c', script], { encoding: 'utf8' })
+    inApp('chmod 777 /data/folders', 'root') // A new volume belongs to root.
+    inApp(`mkdir -p /data/folders/lightroom && cd /data/folders/lightroom &&
+      cp /data/import/huawei.jpg IMG_1.jpg && cp IMG_1.jpg copy.jpg && cp /data/import/microvideo.jpg IMG_2.jpg && echo '<x/>' > IMG_1.xmp && sleep 2`)
+    await page.goto(`${BASE}/library-folders`)
+    await page.getByRole('combobox', { name: 'Owner' }).click()
+    await page.getByRole('option', { name: 'admin', exact: true }).click()
+    await page.getByRole('combobox', { name: 'Folder' }).click()
+    await page.getByRole('option', { name: 'lightroom', exact: true }).click()
+    await button('Add folder').click()
+    const row = page.getByTestId('library-folder')
+    await row.getByText('added: 2').waitFor({ timeout: 30_000 })
+    await row.getByLabel('Delete files').click()
+    await expectRequest('/library-folders/1', () => dialog().getByRole('button', { name: 'Delete files' }).click())
+
+    await page.evaluate(async () => {
+      const { items } = await (await fetch('/api/v1/photos?limit=100')).json()
+      const ids = items.filter((p) => p.name === 'IMG_1.jpg').map((p) => p.id)
+      await fetch('/api/v1/photos/trash', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) })
+    })
+    await page.goto(`${BASE}/trash`)
+    await button('Empty trash').click()
+    await page.getByTestId('purge-files').getByText('lightroom/IMG_1.jpg').waitFor()
+    await page.getByTestId('purge-files').getByText('lightroom/IMG_1.xmp').waitFor()
+    await page.getByTestId('purge-stay').getByText('lightroom/copy.jpg').waitFor()
+    await new Promise((done) => setTimeout(done, 700)) // The dialog has opened.
+    await page.screenshot({ path: join(RESULTS, 'purge-files.png') })
+    await expectRequest('/photos/purge', () => dialog().getByRole('button', { name: 'Empty trash' }).click())
+    await page.getByText('The trash is empty').first().waitFor()
+
+    await page.goto(`${BASE}/library-folders`)
+    await row.getByRole('button', { name: 'Remove' }).click()
+    await expectRequest('/library-folders/1', () => dialog().getByRole('button', { name: 'Remove' }).click())
+    await row.waitFor({ state: 'detached' })
+    const left = inApp('ls -A /data/folders/lightroom').trim().split('\n').sort().join(' ')
+    if (left !== 'IMG_2.jpg copy.jpg') {
+      throw new Error(`the folder holds ${left}, want IMG_2.jpg and copy.jpg`)
+    }
   },
   'the server agrees with the screen': async () => {
     const [library, trash] = [await apiTotal('photos'), await apiTotal('photos/trash')]

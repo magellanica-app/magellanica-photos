@@ -34,6 +34,8 @@ const fileKind = ref<FileKind>('problems')
 const files = shallowRef<LibraryFile[]>([])
 const removing = ref<LibraryFolder | null>(null)
 const removeOpen = ref(false)
+const deletingIn = ref<LibraryFolder | null>(null)
+const deleteFilesOpen = ref(false)
 
 const intervalItems = (current?: number) => {
   const values = current !== undefined && !INTERVALS.includes(current) ? [...INTERVALS, current].sort((a, b) => a - b) : INTERVALS
@@ -89,11 +91,18 @@ async function add() {
   await Promise.all([load(), loadAvailable()])
 }
 
-async function setInterval_(folder: LibraryFolder, seconds: number) {
-  const { error: failure } = await api.PATCH('/library-folders/{id}', {
-    params: { path: { id: folder.id } },
-    body: { scanInterval: seconds },
-  })
+// Turning it on asks first, turning it off does not.
+function askDeleteFiles(folder: LibraryFolder, value: boolean | null) {
+  if (!value) {
+    void change(folder, { deleteFiles: false })
+    return
+  }
+  deletingIn.value = folder
+  deleteFilesOpen.value = true
+}
+
+async function change(folder: LibraryFolder, body: { scanInterval?: number; deleteFiles?: boolean }) {
+  const { error: failure } = await api.PATCH('/library-folders/{id}', { params: { path: { id: folder.id } }, body })
   error.value = failure ? apiError(failure) : ''
   await load()
 }
@@ -133,7 +142,9 @@ function askRemove(folder: LibraryFolder) {
 }
 
 async function remove() {
-  const { error: failure } = await api.DELETE('/library-folders/{id}', { params: { path: { id: removing.value!.id } } })
+  const { error: failure } = await api.DELETE('/library-folders/{id}', {
+    params: { path: { id: removing.value!.id }, query: { photos: 'forget' } },
+  })
   error.value = failure ? apiError(failure) : ''
   await Promise.all([load(), loadAvailable()])
 }
@@ -190,6 +201,7 @@ function summary(folder: LibraryFolder) {
             <th class="text-right">{{ t('library.unsupported') }}</th>
             <th class="text-right">{{ t('library.problems') }}</th>
             <th>{{ t('library.scanEvery') }}</th>
+            <th>{{ t('library.deleteFiles') }}</th>
             <th>{{ t('library.lastScan') }}</th>
             <th :aria-label="t('users.actions')" />
           </tr>
@@ -211,7 +223,16 @@ function summary(folder: LibraryFolder) {
                 hide-details
                 :items="intervalItems(folder.scanInterval)"
                 :aria-label="t('library.scanEvery')"
-                @update:model-value="setInterval_(folder, $event)"
+                @update:model-value="change(folder, { scanInterval: $event })"
+              />
+            </td>
+            <td>
+              <v-switch
+                :model-value="folder.deleteFiles"
+                hide-details
+                :aria-label="t('library.deleteFiles')"
+                data-testid="library-delete-files"
+                @update:model-value="askDeleteFiles(folder, $event)"
               />
             </td>
             <td>
@@ -259,6 +280,13 @@ function summary(folder: LibraryFolder) {
       </AppDialog>
 
       <ConfirmDialog
+        v-model="deleteFilesOpen"
+        :title="t('library.deleteFilesTitle', { path: deletingIn?.path })"
+        :text="t('library.deleteFilesText')"
+        :action="t('library.deleteFiles')"
+        @confirm="change(deletingIn!, { deleteFiles: true })"
+      />
+      <ConfirmDialog
         v-model="removeOpen"
         :title="t('library.removeTitle', { path: removing?.path })"
         :text="t('library.removeText')"
@@ -280,6 +308,7 @@ function summary(folder: LibraryFolder) {
 }
 
 .path {
+  min-width: 120px;
   word-break: break-all;
 }
 

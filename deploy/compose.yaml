@@ -60,6 +60,7 @@ services:
       MEDIA_TOKEN: ${MEDIA_TOKEN:?set MEDIA_TOKEN in deploy/.env, for example from openssl rand -hex 32}
       LIBRARY_RO_DIR: /data/ro/library
       CACHE_RO_DIR: /data/ro/cache
+      FOLDERS_RO_DIR: /data/ro/folders
       # The header in which a trusted proxy gives the client's address. See "Wrong passwords" in
       # docs/deployment.md.
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
@@ -112,11 +113,13 @@ services:
       - ${LIBRARY_DIR:-./data/library}:/data/library
       - ${CACHE_DIR:-./data/cache}:/data/cache
       - ${IMPORT_DIR:-./data/import}:/data/import:ro
-      # Library folders are read where they are, never changed.
-      - ${FOLDERS_DIR:-./data/folders}:/data/folders:ro
-      # The library and the cache again, read-only: files are opened here for the media service.
+      # Library folders are read where they are. With FOLDERS_MODE=rw, files can be deleted in the
+      # folders an administrator allows it for.
+      - ${FOLDERS_DIR:-./data/folders}:/data/folders:${FOLDERS_MODE:-ro}
+      # The library, the cache and the library folders again, read-only: files are opened here for the media service.
       - ${LIBRARY_DIR:-./data/library}:/data/ro/library:ro
       - ${CACHE_DIR:-./data/cache}:/data/ro/cache:ro
+      - ${FOLDERS_DIR:-./data/folders}:/data/ro/folders:ro
       - media_socket:/run/media
       # Holds the private key of the certificate.
       - ${TLS_DIR:-./data/tls}:/data/tls

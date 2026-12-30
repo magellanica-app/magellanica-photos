@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/magellanica-app/magellanica-photos/backend/internal/auth"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/ingest"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 )
 
@@ -251,7 +252,7 @@ func (s *server) purgeUserPhotos(w http.ResponseWriter, r *http.Request) {
 		if len(ids) == 0 {
 			break
 		}
-		if err := s.purge(r, id, ids); err != nil {
+		if _, err := s.purge(r, id, ids, ingest.PurgeOptions{}); err != nil {
 			internalError(w, r, err)
 			return
 		}

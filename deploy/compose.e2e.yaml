@@ -43,6 +43,7 @@ services:
       MEDIA_TOKEN: e2e-media-token-of-the-test
       LIBRARY_RO_DIR: /data/ro/library
       CACHE_RO_DIR: /data/ro/cache
+      FOLDERS_RO_DIR: /data/ro/folders
     tmpfs:
       - /tmp:size=256m
       - /data:uid=1000,gid=1000
@@ -50,9 +51,11 @@ services:
       - ../backend/internal/media/testdata:/data/import:ro
       - library:/data/library
       - cache:/data/cache
+      - folders:/data/folders
       # The same files again, from which those given to the media service are opened.
       - library:/data/ro/library:ro
       - cache:/data/ro/cache:ro
+      - folders:/data/ro/folders:ro
       - media-socket:/run/media
     ports:
       - "127.0.0.1:18080:8080"
@@ -84,4 +87,5 @@ services:
 volumes:
   library:
   cache:
+  folders:
   media-socket:

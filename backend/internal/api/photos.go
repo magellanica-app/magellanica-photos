@@ -642,13 +642,92 @@ func (s *server) restorePhotos(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *server) purgePhotos(w http.ResponseWriter, r *http.Request) {
-	ids, ok := readIDs(w, r)
-	if !ok {
+// maxPurgeListed bounds the photos whose files are listed before a permanent delete. They are asked
+// for at once, not in batches, as photos may share an XMP file.
+const maxPurgeListed = 100_000
+
+// maxPurgeBody bounds a request that names many photos or the paths of many files.
+const maxPurgeBody = 8 << 20
+
+// listPurgeFiles tells what deleting photos for good, or the whole trash, does in library folders.
+func (s *server) listPurgeFiles(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		IDs *[]int64 `json:"ids"`
+	}
+	if !readJSONUpTo(w, r, &req, maxPurgeBody) {
 		return
 	}
-	if err := s.purge(r, currentUser(r).ID, ids); err != nil {
+	ctx := r.Context()
+	owner := currentUser(r).ID
+	var ids []int64
+	if req.IDs != nil {
+		ids = *req.IDs
+		if len(ids) == 0 || len(ids) > maxPurgeListed {
+			writeError(w, http.StatusBadRequest, fmt.Sprintf("a bulk action takes 1 to %d photos", maxPurgeListed))
+			return
+		}
+	} else {
+		var err error
+		if ids, err = s.Queries.ListTrashedPhotoIDs(ctx, store.ListTrashedPhotoIDsParams{OwnerID: owner, MaxRows: maxPurgeListed}); err != nil {
+			internalError(w, r, err)
+			return
+		}
+	}
+	files, err := s.Ingest.FolderFilesOf(ctx, owner, ids)
+	if err != nil {
 		internalError(w, r, err)
+		return
+	}
+	type photoFiles struct {
+		ID      int64    `json:"id"`
+		Delete  []string `json:"delete"`
+		Earlier bool     `json:"earlier"`
+		Stay    []string `json:"stay"`
+	}
+	out := struct {
+		IDs    []int64      `json:"ids"`
+		Photos []photoFiles `json:"photos"`
+	}{IDs: ids, Photos: []photoFiles{}}
+	if out.IDs == nil {
+		out.IDs = []int64{}
+	}
+	for _, f := range files {
+		// Never null in JSON.
+		out.Photos = append(out.Photos, photoFiles{f.PhotoID, append([]string{}, f.Delete...), f.Earlier, append([]string{}, f.Stay...)})
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+type refusedFileJSON struct {
+	ID     int64  `json:"id"`
+	Path   string `json:"path"`
+	Reason string `json:"reason"`
+}
+
+func (s *server) purgePhotos(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		IDs []int64 `json:"ids"`
+		// The library folder files the user agreed to delete. Without it they all stay.
+		Files *[]string `json:"files"`
+	}
+	if !readJSONUpTo(w, r, &req, maxPurgeBody) || !validBulkIDs(w, req.IDs) {
+		return
+	}
+	options := ingest.PurgeOptions{}
+	if req.Files != nil {
+		options.DeleteFiles = true
+		options.Confirmed = make(map[string]bool, len(*req.Files))
+		for _, p := range *req.Files {
+			options.Confirmed[p] = true
+		}
+	}
+	refused, err := s.purge(r, currentUser(r).ID, req.IDs, options)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	if len(refused) > 0 {
+		writeJSON(w, http.StatusOK, map[string]any{"refused": refused})
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -666,7 +745,8 @@ func (s *server) emptyTrash(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		if err := s.purge(r, owner, ids); err != nil {
+		// The files in library folders stay: the page lists them first and deletes with purgePhotos.
+		if _, err := s.purge(r, owner, ids, ingest.PurgeOptions{}); err != nil {
 			internalError(w, r, err)
 			return
 		}
@@ -674,17 +754,24 @@ func (s *server) emptyTrash(w http.ResponseWriter, r *http.Request) {
 }
 
 // purge stops between photos when the client goes away. What it has not reached
-// stays in the trash.
-func (s *server) purge(r *http.Request, owner int64, ids []int64) error {
+// stays in the trash, and so do the photos whose library folder files could not go.
+func (s *server) purge(r *http.Request, owner int64, ids []int64, options ingest.PurgeOptions) ([]refusedFileJSON, error) {
+	var refused []refusedFileJSON
 	for _, id := range ids {
 		if err := r.Context().Err(); err != nil {
-			return err
+			return refused, err
 		}
-		if err := s.Ingest.Purge(r.Context(), owner, id); err != nil {
-			return err
+		err := s.Ingest.Purge(r.Context(), owner, id, options)
+		if file, ok := errors.AsType[*ingest.FileRefusedError](err); ok {
+			slog.Warn("library folder file not deleted", "photo", id, "path", file.Path, "reason", file.Reason, "error", file.Cause)
+			refused = append(refused, refusedFileJSON{ID: id, Path: file.Path, Reason: file.Reason})
+			continue
+		}
+		if err != nil {
+			return refused, err
 		}
 	}
-	return nil
+	return refused, nil
 }
 
 func parseCursor(cursor string) (time.Time, int64, error) {

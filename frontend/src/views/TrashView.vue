@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { onMounted, ref, useTemplateRef } from 'vue'
 
-import { api } from '../api/client'
 import AppPageHeader from '../components/AppPageHeader.vue'
-import ConfirmDialog from '../components/ConfirmDialog.vue'
 import EmptyState from '../components/EmptyState.vue'
 import PhotoBrowser from '../components/PhotoBrowser.vue'
+import PurgeDialog from '../components/PurgeDialog.vue'
 import { usePhotosStore } from '../stores/photos'
 import { t } from '../i18n'
 
@@ -13,17 +12,14 @@ const photos = usePhotosStore()
 const browser = useTemplateRef('browser')
 
 const confirmOpen = ref(false)
-const emptying = ref(false)
 
 onMounted(() => void photos.open({ trash: true }))
 
-async function empty() {
-  emptying.value = true
-  const { response } = await api.POST('/photos/trash/empty')
-  emptying.value = false
-  browser.value?.clearSelection()
-  browser.value?.say(response.ok ? t('trash.emptied') : t('trash.emptyFailed'), response.ok ? 'success' : 'error')
+async function emptied() {
   await photos.reload()
+  browser.value?.clearSelection()
+  const empty = photos.photos.length === 0
+  browser.value?.say(empty ? t('trash.emptied') : t('trash.emptyFailed'), empty ? 'success' : 'error')
 }
 </script>
 
@@ -38,7 +34,6 @@ async function empty() {
             color="error"
             variant="outlined"
             :disabled="photos.photos.length === 0"
-            :loading="emptying"
             @click="confirmOpen = true"
           />
         </template>
@@ -48,11 +43,11 @@ async function empty() {
       <EmptyState icon="fa-trash-can" :title="t('trash.emptied')" />
     </template>
   </PhotoBrowser>
-  <ConfirmDialog
+  <PurgeDialog
     v-model="confirmOpen"
     :title="t('trash.confirmTitle')"
     :text="t('trash.confirmText')"
     :action="t('trash.empty')"
-    @confirm="empty"
+    @done="emptied"
   />
 </template>

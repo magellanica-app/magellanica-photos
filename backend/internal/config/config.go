@@ -63,10 +63,12 @@ type Config struct {
 	// and videos. Without it the application reads them itself.
 	MediaSocket string
 	MediaToken  string
-	// LibraryReadOnlyDir and CacheReadOnlyDir are read-only mounts of the library and the cache,
-	// from which the files given to the media service are opened.
+	// LibraryReadOnlyDir, CacheReadOnlyDir and FoldersReadOnlyDir are read-only mounts of the library,
+	// the cache and the library folders, from which the files given to the media service are opened.
+	// The last may be the folders mount itself while that is read-only.
 	LibraryReadOnlyDir string
 	CacheReadOnlyDir   string
+	FoldersReadOnlyDir string
 	// CleanCacheMax bounds the space the versions of videos without metadata take in the cache, and
 	// CleanMinFree is the free space they leave on its disk. Zero means the defaults.
 	CleanCacheMax, CleanMinFree int64
@@ -123,6 +125,7 @@ func Load() (Config, error) {
 		MediaToken:               os.Getenv("MEDIA_TOKEN"),
 		LibraryReadOnlyDir:       os.Getenv("LIBRARY_RO_DIR"),
 		CacheReadOnlyDir:         os.Getenv("CACHE_RO_DIR"),
+		FoldersReadOnlyDir:       getenv("FOLDERS_RO_DIR", getenv("FOLDERS_DIR", "/data/folders")),
 	}
 	if cfg.MediaSocket != "" && (len(cfg.MediaToken) < 16 || cfg.LibraryReadOnlyDir == "" || cfg.CacheReadOnlyDir == "") {
 		return Config{}, errors.New("MEDIA_SOCKET needs MEDIA_TOKEN of at least 16 characters, LIBRARY_RO_DIR and CACHE_RO_DIR")

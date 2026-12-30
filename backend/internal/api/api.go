@@ -207,6 +207,7 @@ func NewHandler(deps Deps) http.Handler {
 	mux.HandleFunc("POST /api/v1/photos/trash", s.deviceOrSession(s.trashPhotos))
 	mux.HandleFunc("POST /api/v1/photos/trash/empty", s.authenticated(s.noted("trash_empty", "", s.emptyTrash)))
 	mux.HandleFunc("POST /api/v1/photos/restore", s.authenticated(s.restorePhotos))
+	mux.HandleFunc("POST /api/v1/photos/purge/files", s.authenticated(s.listPurgeFiles))
 	mux.HandleFunc("POST /api/v1/photos/purge", s.authenticated(s.noted("photo_purge", "", s.purgePhotos)))
 	mux.HandleFunc("POST /api/v1/photos/tags", s.deviceOrSession(s.changePhotoTags))
 	mux.HandleFunc("POST /api/v1/photos/favorites", s.deviceOrSession(s.changeFavorites))
@@ -362,11 +363,15 @@ func internalErrorLogged(r *http.Request, err error) {
 // readJSON reads a request body that says it is JSON. An HTML form cannot say so, which keeps
 // another site's form from passing as a request of the application.
 func readJSON(w http.ResponseWriter, r *http.Request, into any) bool {
+	return readJSONUpTo(w, r, into, 1<<20)
+}
+
+func readJSONUpTo(w http.ResponseWriter, r *http.Request, into any, limit int64) bool {
 	if kind, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || kind != "application/json" {
 		writeError(w, http.StatusUnsupportedMediaType, "send the request body as application/json")
 		return false
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	if err := json.NewDecoder(r.Body).Decode(into); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return false

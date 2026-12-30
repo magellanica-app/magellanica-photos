@@ -488,7 +488,7 @@ func newParser(cfg config.Config, layout storage.Layout, warm bool) (parse.Parse
 		Mounts: []parse.Mount{
 			{Dir: layout.Library, ReadOnly: cfg.LibraryReadOnlyDir},
 			{Dir: layout.Cache, ReadOnly: cfg.CacheReadOnlyDir},
-			{Dir: layout.Folders, ReadOnly: layout.Folders},
+			{Dir: layout.Folders, ReadOnly: cfg.FoldersReadOnlyDir},
 		},
 		MaxMegapixels:   cfg.MaxMegapixels,
 		RequireReadOnly: true,

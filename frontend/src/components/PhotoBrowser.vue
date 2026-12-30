@@ -10,7 +10,7 @@ import { usePhotosStore } from '../stores/photos'
 import { useUsersStore } from '../stores/users'
 import { apiError } from '../i18n/apiErrors'
 import AddToAlbumDialog from './AddToAlbumDialog.vue'
-import ConfirmDialog from './ConfirmDialog.vue'
+import PurgeDialog from './PurgeDialog.vue'
 import EmptyState from './EmptyState.vue'
 import PhotoCompare from './PhotoCompare.vue'
 import PhotoGrid from './PhotoGrid.vue'
@@ -203,9 +203,11 @@ async function archiveOpened(photo: Photo, value: boolean, done: (ok: boolean) =
   }
 }
 
-function purgeSelected() {
-  const ids = selectedIds.value
-  void run(() => photos.purge(ids), t('browser.deleted', ids.length))
+function onPurged(deleted: number) {
+  clearSelection()
+  if (deleted > 0) {
+    say(t('browser.deleted', deleted))
+  }
 }
 
 function openSelectionTags() {
@@ -485,12 +487,13 @@ defineExpose({ clearSelection, say })
     <TagDialog v-model="tagDialog" :photo-ids="tagTargets" @done="onTagged" />
     <ShareDialog v-model="shareDialog" :photo-ids="tagTargets" @done="onShared" />
     <AddToAlbumDialog v-model="albumDialog" :photo-ids="selectedIds" @done="onAddedToAlbum" />
-    <ConfirmDialog
+    <PurgeDialog
       v-model="purgeDialog"
+      :ids="selectedIds"
       :title="t('browser.purgeTitle')"
       :text="t('browser.purgeText', selected.size)"
       :action="t('common.delete')"
-      @confirm="purgeSelected"
+      @done="onPurged"
     />
   </div>
 </template>

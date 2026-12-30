@@ -253,7 +253,7 @@ func TestScanKeepsDeletedPhotosDeleted(t *testing.T) {
 	if err := e.queries.TrashPhotos(ctx, store.TrashPhotosParams{Ids: []int64{trashed.ID, purged.ID}, ActorID: e.owner}); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.service.Ingest.Purge(ctx, e.owner, purged.ID); err != nil {
+	if err := e.service.Ingest.Purge(ctx, e.owner, purged.ID, ingest.PurgeOptions{}); err != nil {
 		t.Fatal(err)
 	}
 

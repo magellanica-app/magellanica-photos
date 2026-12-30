@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -303,11 +304,23 @@ func importedDuplicate(photo store.Photo) Result {
 	}
 }
 
+// PurgeOptions says what a permanent delete does beyond the library itself.
+type PurgeOptions struct {
+	// DeleteFiles deletes the photo's files in the library folders that allow it, as long as all
+	// of them are among Confirmed, which are paths relative to the library folders mount.
+	DeleteFiles bool
+	Confirmed   map[string]bool
+	// Forget leaves no trace of the photo, so that its file, which stays, can come in again. The
+	// photo need not be in the trash, and nothing hidden under it goes with it.
+	Forget bool
+}
+
 // Purge permanently deletes a photo from the owner's trash, with its files and
 // the video of a Live Photo. It does nothing if the photo is not in the trash.
 // Once started, it ignores cancellation, so that a closed page cannot separate
-// a record from its files.
-func (s *Service) Purge(ctx context.Context, ownerID, photoID int64) error {
+// a record from its files. The files of library folders stay unless options say
+// otherwise; a *FileRefusedError means one could not go and nothing was deleted.
+func (s *Service) Purge(ctx context.Context, ownerID, photoID int64, options PurgeOptions) error {
 	ctx = context.WithoutCancel(ctx)
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
@@ -316,6 +329,14 @@ func (s *Service) Purge(ctx context.Context, ownerID, photoID int64) error {
 	defer tx.Rollback(ctx)
 
 	queries := store.New(tx)
+	if options.Forget {
+		if err := queries.LockPhotoLinks(ctx); err != nil {
+			return fmt.Errorf("lock links: %w", err)
+		}
+		if err := queries.SetPhotoApart(ctx, photoID); err != nil {
+			return fmt.Errorf("set photo apart: %w", err)
+		}
+	}
 	trashed := store.GetTrashedPhotoParams{ID: photoID, OwnerID: ownerID}
 	photo, err := queries.GetTrashedPhoto(ctx, trashed)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -333,6 +354,13 @@ func (s *Service) Purge(ctx context.Context, ownerID, photoID int64) error {
 	}
 	if err != nil {
 		return fmt.Errorf("look up photo: %w", err)
+	}
+	// Looked up while the photo and its versions are still there.
+	var folderFiles []FolderFiles
+	if options.DeleteFiles {
+		if folderFiles, err = s.folderFiles(ctx, queries, ownerID, []int64{photoID}); err != nil {
+			return err
+		}
 	}
 	if _, err := queries.PurgePhoto(ctx, store.PurgePhotoParams{ID: photoID, OwnerID: ownerID}); err != nil {
 		return fmt.Errorf("delete photo: %w", err)
@@ -365,9 +393,19 @@ func (s *Service) Purge(ctx context.Context, ownerID, photoID int64) error {
 		purged = append(purged, version)
 	}
 
+	folderFiles = slices.DeleteFunc(folderFiles, func(f FolderFiles) bool { return len(f.rows) == 0 })
+	var root *os.Root
+	if len(folderFiles) > 0 {
+		root, err = os.OpenRoot(s.Layout.Folders)
+		if err != nil {
+			return &FileRefusedError{folderFiles[0].from[0], RefusedUnavailable, err}
+		}
+		defer root.Close()
+	}
+
 	// The records go only if the files do, all of them: each original is first moved aside, and
 	// moved back if another cannot be or the records stay.
-	var aside [][2]string // Where an original was and where it is now.
+	var aside []asideFile
 	committed := false
 	defer func() {
 		// Runs before the rollback, while the files are still locked.
@@ -375,15 +413,14 @@ func (s *Service) Purge(ctx context.Context, ownerID, photoID int64) error {
 			return
 		}
 		for _, moved := range aside {
-			if err := os.Rename(moved[1], moved[0]); err != nil {
-				slog.Error("put back an original", "file", moved[1], "to", moved[0], "error", err)
+			if err := moved.putBack(); err != nil {
+				slog.Error("put back an original", "file", moved.to, "to", moved.from, "error", err)
 			}
 		}
 	}()
 	for _, p := range purged {
 		if p.SourcePath != nil {
-			// A file in a library folder belongs to its owner; the folder is mounted read-only.
-			continue
+			continue // A file in a library folder: it stays, or goes below.
 		}
 		original := s.Layout.Original(p.OwnerID, p.Sha256, p.Mime)
 		// On the originals' disk, and removed by the daily cleanup if this process dies here.
@@ -395,11 +432,34 @@ func (s *Service) Purge(ctx context.Context, ownerID, photoID int64) error {
 		if err != nil {
 			return fmt.Errorf("remove original: %w", err)
 		}
-		aside = append(aside, [2]string{original, moved})
+		aside = append(aside, asideFile{nil, original, moved})
 		// The cleanup goes by age, and the file must not look old while it may come back.
 		now := time.Now()
 		if err := os.Chtimes(moved, now, now); err != nil {
 			slog.Warn("touch an original being removed", "file", moved, "error", err)
+		}
+	}
+	for _, files := range folderFiles {
+		moved, err := s.setAside(root, files, options.Confirmed)
+		aside = append(aside, moved...)
+		if err != nil {
+			return err
+		}
+		// Without its row, a new file of the same name is a new photo.
+		rows := make([]int64, len(files.rows))
+		for i, row := range files.rows {
+			rows[i] = row.ID
+		}
+		if err := queries.DeletePhotoFiles(ctx, rows); err != nil {
+			return fmt.Errorf("forget files: %w", err)
+		}
+	}
+	if options.Forget {
+		if err := queries.ForgetFilesOfPhoto(ctx, photoID); err != nil {
+			return fmt.Errorf("forget files: %w", err)
+		}
+		if err := queries.DeletePurgedPhoto(ctx, photoID); err != nil {
+			return fmt.Errorf("forget photo: %w", err)
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -407,8 +467,8 @@ func (s *Service) Purge(ctx context.Context, ownerID, photoID int64) error {
 	}
 	committed = true
 	for _, moved := range aside {
-		if err := os.Remove(moved[1]); err != nil {
-			slog.Warn("remove original", "file", moved[1], "error", err)
+		if err := moved.remove(); err != nil && !errors.Is(err, os.ErrNotExist) {
+			slog.Warn("remove original", "file", moved.to, "error", err)
 		}
 	}
 
