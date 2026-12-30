@@ -84,6 +84,10 @@ WHERE (p.owner_id = @owner_id
   AND (sqlc.narg(person_id)::bigint IS NULL
        OR EXISTS (SELECT 1 FROM visible_photo_faces f
                   WHERE f.photo_id = p.id AND f.person_id = sqlc.narg(person_id)::bigint AND f.owner_id = @owner_id))
+  -- The user's own photos in any of these library folders or below them.
+  AND (sqlc.narg(folders)::text[] IS NULL
+       OR (p.owner_id = @owner_id
+           AND p.id IN (SELECT pf.photo_id FROM photo_folders pf WHERE pf.owner_id = @owner_id AND pf.folder = ANY (sqlc.narg(folders)::text[]))))
   AND (sqlc.narg(tag_ids)::bigint[] IS NULL
        OR (p.owner_id = @owner_id
            AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY (sqlc.narg(tag_ids)::bigint[]))))
@@ -144,6 +148,10 @@ WHERE (p.owner_id = @owner_id
   AND (sqlc.narg(person_id)::bigint IS NULL
        OR EXISTS (SELECT 1 FROM visible_photo_faces f
                   WHERE f.photo_id = p.id AND f.person_id = sqlc.narg(person_id)::bigint AND f.owner_id = @owner_id))
+  -- The user's own photos in any of these library folders or below them.
+  AND (sqlc.narg(folders)::text[] IS NULL
+       OR (p.owner_id = @owner_id
+           AND p.id IN (SELECT pf.photo_id FROM photo_folders pf WHERE pf.owner_id = @owner_id AND pf.folder = ANY (sqlc.narg(folders)::text[]))))
   AND (sqlc.narg(tag_ids)::bigint[] IS NULL
        OR (p.owner_id = @owner_id
            AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY (sqlc.narg(tag_ids)::bigint[]))))
@@ -203,6 +211,10 @@ WHERE (p.owner_id = @owner_id
   AND (sqlc.narg(person_id)::bigint IS NULL
        OR EXISTS (SELECT 1 FROM visible_photo_faces f
                   WHERE f.photo_id = p.id AND f.person_id = sqlc.narg(person_id)::bigint AND f.owner_id = @owner_id))
+  -- The user's own photos in any of these library folders or below them.
+  AND (sqlc.narg(folders)::text[] IS NULL
+       OR (p.owner_id = @owner_id
+           AND p.id IN (SELECT pf.photo_id FROM photo_folders pf WHERE pf.owner_id = @owner_id AND pf.folder = ANY (sqlc.narg(folders)::text[]))))
   AND (sqlc.narg(tag_ids)::bigint[] IS NULL
        OR (p.owner_id = @owner_id
            AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY (sqlc.narg(tag_ids)::bigint[]))))
@@ -219,7 +231,7 @@ WHERE (p.owner_id = @owner_id
 GROUP BY 1
 ORDER BY 1 DESC;
 
--- The cameras, lenses and media kinds of the photos ListTimeline filters, with
+-- The cameras, lenses, media kinds and folders of the photos ListTimeline filters, with
 -- how many photos each has, for the filters of the timeline. Each list takes
 -- every filter but its own: the filter keeps any of its names, so a name not
 -- chosen yet counts the photos it would add. A kind is one of photo_kinds'
@@ -265,6 +277,10 @@ WHERE (p.owner_id = @owner_id
   AND (sqlc.narg(person_id)::bigint IS NULL
        OR EXISTS (SELECT 1 FROM visible_photo_faces f
                   WHERE f.photo_id = p.id AND f.person_id = sqlc.narg(person_id)::bigint AND f.owner_id = @owner_id))
+  -- The user's own photos in any of these library folders or below them.
+  AND (sqlc.narg(folders)::text[] IS NULL
+       OR (p.owner_id = @owner_id
+           AND p.id IN (SELECT pf.photo_id FROM photo_folders pf WHERE pf.owner_id = @owner_id AND pf.folder = ANY (sqlc.narg(folders)::text[]))))
   AND (sqlc.narg(tag_ids)::bigint[] IS NULL
        OR (p.owner_id = @owner_id
            AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY (sqlc.narg(tag_ids)::bigint[]))))
@@ -314,6 +330,10 @@ WHERE (p.owner_id = @owner_id
   AND (sqlc.narg(person_id)::bigint IS NULL
        OR EXISTS (SELECT 1 FROM visible_photo_faces f
                   WHERE f.photo_id = p.id AND f.person_id = sqlc.narg(person_id)::bigint AND f.owner_id = @owner_id))
+  -- The user's own photos in any of these library folders or below them.
+  AND (sqlc.narg(folders)::text[] IS NULL
+       OR (p.owner_id = @owner_id
+           AND p.id IN (SELECT pf.photo_id FROM photo_folders pf WHERE pf.owner_id = @owner_id AND pf.folder = ANY (sqlc.narg(folders)::text[]))))
   AND (sqlc.narg(tag_ids)::bigint[] IS NULL
        OR (p.owner_id = @owner_id
            AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY (sqlc.narg(tag_ids)::bigint[]))))
@@ -363,6 +383,10 @@ WHERE (p.owner_id = @owner_id
   AND (sqlc.narg(person_id)::bigint IS NULL
        OR EXISTS (SELECT 1 FROM visible_photo_faces f
                   WHERE f.photo_id = p.id AND f.person_id = sqlc.narg(person_id)::bigint AND f.owner_id = @owner_id))
+  -- The user's own photos in any of these library folders or below them.
+  AND (sqlc.narg(folders)::text[] IS NULL
+       OR (p.owner_id = @owner_id
+           AND p.id IN (SELECT pf.photo_id FROM photo_folders pf WHERE pf.owner_id = @owner_id AND pf.folder = ANY (sqlc.narg(folders)::text[]))))
   AND (sqlc.narg(tag_ids)::bigint[] IS NULL
        OR (p.owner_id = @owner_id
            AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY (sqlc.narg(tag_ids)::bigint[]))))
@@ -370,6 +394,58 @@ WHERE (p.owner_id = @owner_id
   AND (sqlc.narg(lenses)::text[] IS NULL OR p.lens = ANY (sqlc.narg(lenses)::text[]))
 GROUP BY 1
 ORDER BY 1;
+
+-- Only the user's own photos have folders. A folder counts the photos of its subfolders too.
+-- name: ListFolders :many
+SELECT pf.folder::text AS name, count(*) AS count
+FROM photos p
+JOIN photo_folders pf ON pf.photo_id = p.id AND pf.owner_id = @owner_id
+WHERE (p.owner_id = @owner_id
+       OR (@with_shared::boolean AND p.status = 'ready'
+           AND (p.owner_id NOT IN (SELECT id FROM users WHERE disabled) AND (photo_shared_directly(p, @owner_id::bigint) OR photo_in_visible_album(p, @owner_id::bigint))))
+       -- An album is listed by its photos, whoever they belong to.
+       OR sqlc.narg(album_id)::bigint IS NOT NULL)
+  AND (NOT @own_only::boolean OR p.owner_id = @owner_id)
+  AND p.deleted_at IS NULL
+  -- A photo not processed yet has no date or size to place it by.
+  AND p.status <> 'pending'
+  AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
+  AND (NOT @favorites::boolean
+       OR EXISTS (SELECT 1 FROM photo_favorites f WHERE f.photo_id = p.id AND f.user_id = @owner_id))
+  -- The user's archived photos leave the timeline and stay in albums, people
+  -- and favorites; the archived filter lists only them.
+  AND (CASE WHEN @archived::boolean
+            THEN EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = @owner_id)
+            WHEN sqlc.narg(album_id)::bigint IS NULL AND sqlc.narg(person_id)::bigint IS NULL AND NOT @favorites::boolean
+            THEN NOT EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = @owner_id)
+            ELSE true END)
+  AND p.owner_id = @owner_id
+  AND (sqlc.narg(from_time)::timestamptz IS NULL OR p.sort_at >= sqlc.narg(from_time)::timestamptz)
+  AND (sqlc.narg(to_time)::timestamptz IS NULL OR p.sort_at < sqlc.narg(to_time)::timestamptz)
+  -- A part of a file name. The hidden file of a pair, such as the RAW under
+  -- its JPEG, finds the photo it is under.
+  AND (sqlc.narg(name_pattern)::text IS NULL
+       OR p.id IN (SELECT CASE WHEN EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = n.id)
+                               THEN photo_top(n.id) ELSE n.id END
+                   FROM photos n
+                   WHERE n.deleted_at IS NULL AND n.original_name ILIKE sqlc.narg(name_pattern)::text))
+  AND (sqlc.narg(album_id)::bigint IS NULL
+       OR EXISTS (SELECT 1 FROM album_photos ap JOIN albums a ON a.id = ap.album_id
+                  WHERE ap.photo_id = p.id AND ap.album_id = sqlc.narg(album_id)::bigint
+                    AND (a.owner_id = p.owner_id OR album_visible_to(a, p.owner_id, false))))
+  -- The photos with a face of one of the owner's people. Face groups are
+  -- private: another user's person matches nothing.
+  AND (sqlc.narg(person_id)::bigint IS NULL
+       OR EXISTS (SELECT 1 FROM visible_photo_faces f
+                  WHERE f.photo_id = p.id AND f.person_id = sqlc.narg(person_id)::bigint AND f.owner_id = @owner_id))
+  AND (sqlc.narg(tag_ids)::bigint[] IS NULL
+       OR (p.owner_id = @owner_id
+           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY (sqlc.narg(tag_ids)::bigint[]))))
+  AND (sqlc.narg(cameras)::text[] IS NULL OR p.camera = ANY (sqlc.narg(cameras)::text[]))
+  AND (sqlc.narg(lenses)::text[] IS NULL OR p.lens = ANY (sqlc.narg(lenses)::text[]))
+  AND (sqlc.narg(kinds)::text[] IS NULL OR photo_kinds(p.mime, p.has_motion, p.has_raw) && sqlc.narg(kinds)::text[])
+GROUP BY pf.folder
+ORDER BY string_to_array(pf.folder, '/');
 
 -- name: ListTrash :many
 SELECT *

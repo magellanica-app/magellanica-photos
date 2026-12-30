@@ -131,19 +131,23 @@ WHERE (p.owner_id = $2
   AND ($8::bigint IS NULL
        OR EXISTS (SELECT 1 FROM visible_photo_faces f
                   WHERE f.photo_id = p.id AND f.person_id = $8::bigint AND f.owner_id = $2))
-  AND ($12::bigint[] IS NULL
+  -- The user's own photos in any of these library folders or below them.
+  AND ($12::text[] IS NULL
        OR (p.owner_id = $2
-           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($12::bigint[]))))
-  AND ($13::text[] IS NULL OR p.camera = ANY ($13::text[]))
-  AND ($14::text[] IS NULL OR p.lens = ANY ($14::text[]))
-  AND ($15::text[] IS NULL OR photo_kinds(p.mime, p.has_motion, p.has_raw) && $15::text[])
+           AND p.id IN (SELECT pf.photo_id FROM photo_folders pf WHERE pf.owner_id = $2 AND pf.folder = ANY ($12::text[]))))
+  AND ($13::bigint[] IS NULL
+       OR (p.owner_id = $2
+           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($13::bigint[]))))
+  AND ($14::text[] IS NULL OR p.camera = ANY ($14::text[]))
+  AND ($15::text[] IS NULL OR p.lens = ANY ($15::text[]))
+  AND ($16::text[] IS NULL OR photo_kinds(p.mime, p.has_motion, p.has_raw) && $16::text[])
   -- The photos taken inside a box of coordinates, which may cross the date
   -- line (west east of east). The API allows it only where it shows locations.
-  AND ($16::double precision IS NULL
-       OR (p.latitude BETWEEN $16::double precision AND $17::double precision
-           AND (CASE WHEN $18::double precision <= $19::double precision
-                     THEN p.longitude BETWEEN $18::double precision AND $19::double precision
-                     ELSE p.longitude >= $18::double precision OR p.longitude <= $19::double precision END)))
+  AND ($17::double precision IS NULL
+       OR (p.latitude BETWEEN $17::double precision AND $18::double precision
+           AND (CASE WHEN $19::double precision <= $20::double precision
+                     THEN p.longitude BETWEEN $19::double precision AND $20::double precision
+                     ELSE p.longitude >= $19::double precision OR p.longitude <= $20::double precision END)))
 GROUP BY 1
 ORDER BY 1 DESC
 `
@@ -160,6 +164,7 @@ type CountTimelineMonthsParams struct {
 	FromTime    *time.Time
 	ToTime      *time.Time
 	NamePattern *string
+	Folders     []string
 	TagIds      []int64
 	Cameras     []string
 	Lenses      []string
@@ -190,6 +195,7 @@ func (q *Queries) CountTimelineMonths(ctx context.Context, arg CountTimelineMont
 		arg.FromTime,
 		arg.ToTime,
 		arg.NamePattern,
+		arg.Folders,
 		arg.TagIds,
 		arg.Cameras,
 		arg.Lenses,
@@ -784,21 +790,25 @@ WHERE (p.owner_id = $1
   AND ($7::bigint IS NULL
        OR EXISTS (SELECT 1 FROM visible_photo_faces f
                   WHERE f.photo_id = p.id AND f.person_id = $7::bigint AND f.owner_id = $1))
-  AND ($13::bigint[] IS NULL
+  -- The user's own photos in any of these library folders or below them.
+  AND ($13::text[] IS NULL
        OR (p.owner_id = $1
-           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($13::bigint[]))))
-  AND ($14::text[] IS NULL OR p.camera = ANY ($14::text[]))
-  AND ($15::text[] IS NULL OR p.lens = ANY ($15::text[]))
-  AND ($16::text[] IS NULL OR photo_kinds(p.mime, p.has_motion, p.has_raw) && $16::text[])
+           AND p.id IN (SELECT pf.photo_id FROM photo_folders pf WHERE pf.owner_id = $1 AND pf.folder = ANY ($13::text[]))))
+  AND ($14::bigint[] IS NULL
+       OR (p.owner_id = $1
+           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($14::bigint[]))))
+  AND ($15::text[] IS NULL OR p.camera = ANY ($15::text[]))
+  AND ($16::text[] IS NULL OR p.lens = ANY ($16::text[]))
+  AND ($17::text[] IS NULL OR photo_kinds(p.mime, p.has_motion, p.has_raw) && $17::text[])
   -- The photos taken inside a box of coordinates, which may cross the date
   -- line (west east of east). The API allows it only where it shows locations.
-  AND ($17::double precision IS NULL
-       OR (p.latitude BETWEEN $17::double precision AND $18::double precision
-           AND (CASE WHEN $19::double precision <= $20::double precision
-                     THEN p.longitude BETWEEN $19::double precision AND $20::double precision
-                     ELSE p.longitude >= $19::double precision OR p.longitude <= $20::double precision END)))
+  AND ($18::double precision IS NULL
+       OR (p.latitude BETWEEN $18::double precision AND $19::double precision
+           AND (CASE WHEN $20::double precision <= $21::double precision
+                     THEN p.longitude BETWEEN $20::double precision AND $21::double precision
+                     ELSE p.longitude >= $20::double precision OR p.longitude <= $21::double precision END)))
 ORDER BY p.created_at DESC, p.id DESC
-LIMIT $21
+LIMIT $22
 `
 
 type ListAddedParams struct {
@@ -814,6 +824,7 @@ type ListAddedParams struct {
 	FromTime    *time.Time
 	ToTime      *time.Time
 	NamePattern *string
+	Folders     []string
 	TagIds      []int64
 	Cameras     []string
 	Lenses      []string
@@ -841,6 +852,7 @@ func (q *Queries) ListAdded(ctx context.Context, arg ListAddedParams) ([]Photo, 
 		arg.FromTime,
 		arg.ToTime,
 		arg.NamePattern,
+		arg.Folders,
 		arg.TagIds,
 		arg.Cameras,
 		arg.Lenses,
@@ -953,11 +965,15 @@ WHERE (p.owner_id = $1
   AND ($7::bigint IS NULL
        OR EXISTS (SELECT 1 FROM visible_photo_faces f
                   WHERE f.photo_id = p.id AND f.person_id = $7::bigint AND f.owner_id = $1))
-  AND ($11::bigint[] IS NULL
+  -- The user's own photos in any of these library folders or below them.
+  AND ($11::text[] IS NULL
        OR (p.owner_id = $1
-           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($11::bigint[]))))
-  AND ($12::text[] IS NULL OR p.lens = ANY ($12::text[]))
-  AND ($13::text[] IS NULL OR photo_kinds(p.mime, p.has_motion, p.has_raw) && $13::text[])
+           AND p.id IN (SELECT pf.photo_id FROM photo_folders pf WHERE pf.owner_id = $1 AND pf.folder = ANY ($11::text[]))))
+  AND ($12::bigint[] IS NULL
+       OR (p.owner_id = $1
+           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($12::bigint[]))))
+  AND ($13::text[] IS NULL OR p.lens = ANY ($13::text[]))
+  AND ($14::text[] IS NULL OR photo_kinds(p.mime, p.has_motion, p.has_raw) && $14::text[])
 GROUP BY p.camera
 ORDER BY p.camera
 `
@@ -973,6 +989,7 @@ type ListCamerasParams struct {
 	FromTime    *time.Time
 	ToTime      *time.Time
 	NamePattern *string
+	Folders     []string
 	TagIds      []int64
 	Lenses      []string
 	Kinds       []string
@@ -983,7 +1000,7 @@ type ListCamerasRow struct {
 	Count int64
 }
 
-// The cameras, lenses and media kinds of the photos ListTimeline filters, with
+// The cameras, lenses, media kinds and folders of the photos ListTimeline filters, with
 // how many photos each has, for the filters of the timeline. Each list takes
 // every filter but its own: the filter keeps any of its names, so a name not
 // chosen yet counts the photos it would add. A kind is one of photo_kinds'
@@ -1000,6 +1017,7 @@ func (q *Queries) ListCameras(ctx context.Context, arg ListCamerasParams) ([]Lis
 		arg.FromTime,
 		arg.ToTime,
 		arg.NamePattern,
+		arg.Folders,
 		arg.TagIds,
 		arg.Lenses,
 		arg.Kinds,
@@ -1131,6 +1149,116 @@ func (q *Queries) ListCleanVideosByUse(ctx context.Context, maxRows int32) ([]Li
 	for rows.Next() {
 		var i ListCleanVideosByUseRow
 		if err := rows.Scan(&i.ID, &i.Size); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFolders = `-- name: ListFolders :many
+SELECT pf.folder::text AS name, count(*) AS count
+FROM photos p
+JOIN photo_folders pf ON pf.photo_id = p.id AND pf.owner_id = $1
+WHERE (p.owner_id = $1
+       OR ($2::boolean AND p.status = 'ready'
+           AND (p.owner_id NOT IN (SELECT id FROM users WHERE disabled) AND (photo_shared_directly(p, $1::bigint) OR photo_in_visible_album(p, $1::bigint))))
+       -- An album is listed by its photos, whoever they belong to.
+       OR $3::bigint IS NOT NULL)
+  AND (NOT $4::boolean OR p.owner_id = $1)
+  AND p.deleted_at IS NULL
+  -- A photo not processed yet has no date or size to place it by.
+  AND p.status <> 'pending'
+  AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = p.id)
+  AND (NOT $5::boolean
+       OR EXISTS (SELECT 1 FROM photo_favorites f WHERE f.photo_id = p.id AND f.user_id = $1))
+  -- The user's archived photos leave the timeline and stay in albums, people
+  -- and favorites; the archived filter lists only them.
+  AND (CASE WHEN $6::boolean
+            THEN EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = $1)
+            WHEN $3::bigint IS NULL AND $7::bigint IS NULL AND NOT $5::boolean
+            THEN NOT EXISTS (SELECT 1 FROM photo_archive a WHERE a.photo_id = p.id AND a.user_id = $1)
+            ELSE true END)
+  AND p.owner_id = $1
+  AND ($8::timestamptz IS NULL OR p.sort_at >= $8::timestamptz)
+  AND ($9::timestamptz IS NULL OR p.sort_at < $9::timestamptz)
+  -- A part of a file name. The hidden file of a pair, such as the RAW under
+  -- its JPEG, finds the photo it is under.
+  AND ($10::text IS NULL
+       OR p.id IN (SELECT CASE WHEN EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = n.id)
+                               THEN photo_top(n.id) ELSE n.id END
+                   FROM photos n
+                   WHERE n.deleted_at IS NULL AND n.original_name ILIKE $10::text))
+  AND ($3::bigint IS NULL
+       OR EXISTS (SELECT 1 FROM album_photos ap JOIN albums a ON a.id = ap.album_id
+                  WHERE ap.photo_id = p.id AND ap.album_id = $3::bigint
+                    AND (a.owner_id = p.owner_id OR album_visible_to(a, p.owner_id, false))))
+  -- The photos with a face of one of the owner's people. Face groups are
+  -- private: another user's person matches nothing.
+  AND ($7::bigint IS NULL
+       OR EXISTS (SELECT 1 FROM visible_photo_faces f
+                  WHERE f.photo_id = p.id AND f.person_id = $7::bigint AND f.owner_id = $1))
+  AND ($11::bigint[] IS NULL
+       OR (p.owner_id = $1
+           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($11::bigint[]))))
+  AND ($12::text[] IS NULL OR p.camera = ANY ($12::text[]))
+  AND ($13::text[] IS NULL OR p.lens = ANY ($13::text[]))
+  AND ($14::text[] IS NULL OR photo_kinds(p.mime, p.has_motion, p.has_raw) && $14::text[])
+GROUP BY pf.folder
+ORDER BY string_to_array(pf.folder, '/')
+`
+
+type ListFoldersParams struct {
+	OwnerID     int64
+	WithShared  bool
+	AlbumID     *int64
+	OwnOnly     bool
+	Favorites   bool
+	Archived    bool
+	PersonID    *int64
+	FromTime    *time.Time
+	ToTime      *time.Time
+	NamePattern *string
+	TagIds      []int64
+	Cameras     []string
+	Lenses      []string
+	Kinds       []string
+}
+
+type ListFoldersRow struct {
+	Name  string
+	Count int64
+}
+
+// Only the user's own photos have folders. A folder counts the photos of its subfolders too.
+func (q *Queries) ListFolders(ctx context.Context, arg ListFoldersParams) ([]ListFoldersRow, error) {
+	rows, err := q.db.Query(ctx, listFolders,
+		arg.OwnerID,
+		arg.WithShared,
+		arg.AlbumID,
+		arg.OwnOnly,
+		arg.Favorites,
+		arg.Archived,
+		arg.PersonID,
+		arg.FromTime,
+		arg.ToTime,
+		arg.NamePattern,
+		arg.TagIds,
+		arg.Cameras,
+		arg.Lenses,
+		arg.Kinds,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFoldersRow
+	for rows.Next() {
+		var i ListFoldersRow
+		if err := rows.Scan(&i.Name, &i.Count); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1322,11 +1450,15 @@ WHERE (p.owner_id = $1
   AND ($7::bigint IS NULL
        OR EXISTS (SELECT 1 FROM visible_photo_faces f
                   WHERE f.photo_id = p.id AND f.person_id = $7::bigint AND f.owner_id = $1))
-  AND ($11::bigint[] IS NULL
+  -- The user's own photos in any of these library folders or below them.
+  AND ($11::text[] IS NULL
        OR (p.owner_id = $1
-           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($11::bigint[]))))
-  AND ($12::text[] IS NULL OR p.camera = ANY ($12::text[]))
-  AND ($13::text[] IS NULL OR p.lens = ANY ($13::text[]))
+           AND p.id IN (SELECT pf.photo_id FROM photo_folders pf WHERE pf.owner_id = $1 AND pf.folder = ANY ($11::text[]))))
+  AND ($12::bigint[] IS NULL
+       OR (p.owner_id = $1
+           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($12::bigint[]))))
+  AND ($13::text[] IS NULL OR p.camera = ANY ($13::text[]))
+  AND ($14::text[] IS NULL OR p.lens = ANY ($14::text[]))
 GROUP BY 1
 ORDER BY 1
 `
@@ -1342,6 +1474,7 @@ type ListKindsParams struct {
 	FromTime    *time.Time
 	ToTime      *time.Time
 	NamePattern *string
+	Folders     []string
 	TagIds      []int64
 	Cameras     []string
 	Lenses      []string
@@ -1364,6 +1497,7 @@ func (q *Queries) ListKinds(ctx context.Context, arg ListKindsParams) ([]ListKin
 		arg.FromTime,
 		arg.ToTime,
 		arg.NamePattern,
+		arg.Folders,
 		arg.TagIds,
 		arg.Cameras,
 		arg.Lenses,
@@ -1427,11 +1561,15 @@ WHERE (p.owner_id = $1
   AND ($7::bigint IS NULL
        OR EXISTS (SELECT 1 FROM visible_photo_faces f
                   WHERE f.photo_id = p.id AND f.person_id = $7::bigint AND f.owner_id = $1))
-  AND ($11::bigint[] IS NULL
+  -- The user's own photos in any of these library folders or below them.
+  AND ($11::text[] IS NULL
        OR (p.owner_id = $1
-           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($11::bigint[]))))
-  AND ($12::text[] IS NULL OR p.camera = ANY ($12::text[]))
-  AND ($13::text[] IS NULL OR photo_kinds(p.mime, p.has_motion, p.has_raw) && $13::text[])
+           AND p.id IN (SELECT pf.photo_id FROM photo_folders pf WHERE pf.owner_id = $1 AND pf.folder = ANY ($11::text[]))))
+  AND ($12::bigint[] IS NULL
+       OR (p.owner_id = $1
+           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($12::bigint[]))))
+  AND ($13::text[] IS NULL OR p.camera = ANY ($13::text[]))
+  AND ($14::text[] IS NULL OR photo_kinds(p.mime, p.has_motion, p.has_raw) && $14::text[])
 GROUP BY p.lens
 ORDER BY p.lens
 `
@@ -1447,6 +1585,7 @@ type ListLensesParams struct {
 	FromTime    *time.Time
 	ToTime      *time.Time
 	NamePattern *string
+	Folders     []string
 	TagIds      []int64
 	Cameras     []string
 	Kinds       []string
@@ -1469,6 +1608,7 @@ func (q *Queries) ListLenses(ctx context.Context, arg ListLensesParams) ([]ListL
 		arg.FromTime,
 		arg.ToTime,
 		arg.NamePattern,
+		arg.Folders,
 		arg.TagIds,
 		arg.Cameras,
 		arg.Kinds,
@@ -1928,21 +2068,25 @@ WHERE (p.owner_id = $1
   AND ($7::bigint IS NULL
        OR EXISTS (SELECT 1 FROM visible_photo_faces f
                   WHERE f.photo_id = p.id AND f.person_id = $7::bigint AND f.owner_id = $1))
-  AND ($13::bigint[] IS NULL
+  -- The user's own photos in any of these library folders or below them.
+  AND ($13::text[] IS NULL
        OR (p.owner_id = $1
-           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($13::bigint[]))))
-  AND ($14::text[] IS NULL OR p.camera = ANY ($14::text[]))
-  AND ($15::text[] IS NULL OR p.lens = ANY ($15::text[]))
-  AND ($16::text[] IS NULL OR photo_kinds(p.mime, p.has_motion, p.has_raw) && $16::text[])
+           AND p.id IN (SELECT pf.photo_id FROM photo_folders pf WHERE pf.owner_id = $1 AND pf.folder = ANY ($13::text[]))))
+  AND ($14::bigint[] IS NULL
+       OR (p.owner_id = $1
+           AND EXISTS (SELECT 1 FROM photo_tags pt WHERE pt.photo_id = p.id AND pt.tag_id = ANY ($14::bigint[]))))
+  AND ($15::text[] IS NULL OR p.camera = ANY ($15::text[]))
+  AND ($16::text[] IS NULL OR p.lens = ANY ($16::text[]))
+  AND ($17::text[] IS NULL OR photo_kinds(p.mime, p.has_motion, p.has_raw) && $17::text[])
   -- The photos taken inside a box of coordinates, which may cross the date
   -- line (west east of east). The API allows it only where it shows locations.
-  AND ($17::double precision IS NULL
-       OR (p.latitude BETWEEN $17::double precision AND $18::double precision
-           AND (CASE WHEN $19::double precision <= $20::double precision
-                     THEN p.longitude BETWEEN $19::double precision AND $20::double precision
-                     ELSE p.longitude >= $19::double precision OR p.longitude <= $20::double precision END)))
+  AND ($18::double precision IS NULL
+       OR (p.latitude BETWEEN $18::double precision AND $19::double precision
+           AND (CASE WHEN $20::double precision <= $21::double precision
+                     THEN p.longitude BETWEEN $20::double precision AND $21::double precision
+                     ELSE p.longitude >= $20::double precision OR p.longitude <= $21::double precision END)))
 ORDER BY p.sort_at DESC, p.id DESC
-LIMIT $21
+LIMIT $22
 `
 
 type ListTimelineParams struct {
@@ -1958,6 +2102,7 @@ type ListTimelineParams struct {
 	FromTime    *time.Time
 	ToTime      *time.Time
 	NamePattern *string
+	Folders     []string
 	TagIds      []int64
 	Cameras     []string
 	Lenses      []string
@@ -1993,6 +2138,7 @@ func (q *Queries) ListTimeline(ctx context.Context, arg ListTimelineParams) ([]P
 		arg.FromTime,
 		arg.ToTime,
 		arg.NamePattern,
+		arg.Folders,
 		arg.TagIds,
 		arg.Cameras,
 		arg.Lenses,

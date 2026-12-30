@@ -1089,8 +1089,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the cameras, lenses and media kinds of the photos listPhotos gives
-         * @description For the camera, lens and kind filters of listPhotos, and takes its filters. Each list leaves out its own filter, so that its counts are the photos each name would add. Photos in the trash are left out
+         * List the cameras, lenses, media kinds and library folders of the photos listPhotos gives
+         * @description For the camera, lens, kind and folder filters of listPhotos, and takes its filters. Each list leaves out its own filter, so that its counts are the photos each name would add. Photos in the trash are left out
          */
         get: operations["listCameras"];
         put?: never;
@@ -2954,6 +2954,8 @@ export interface components {
             lenses: components["schemas"]["NameCount"][];
             /** @description The media kinds that have photos, by the names of MediaKind */
             kinds: components["schemas"]["NameCount"][];
+            /** @description The library folders of the user's own photos and their subfolders, relative to the folders mount. A folder counts the photos below it */
+            folders: components["schemas"]["NameCount"][];
         };
         /** @enum {string} */
         MediaKind: "photo" | "motion" | "video" | "raw";
@@ -4567,6 +4569,8 @@ export interface operations {
                 camera?: string[];
                 /** @description Only photos taken with one of these lenses, named as listCameras gives them */
                 lens?: string[];
+                /** @description Only the current user's own photos in one of these library folders or below it, named as listCameras gives them. The hidden file of a pair counts too */
+                folder?: string[];
                 /** @description `taken`, the default, lists by capture date, and `added` by when photos were added, the newest first in both. A cursor holds only for the order it came from */
                 sort?: "taken" | "added";
                 /** @description Only items with this text in a file name, without regard to case. The name of a file hidden under an item, such as the RAW under its JPEG, counts too */
@@ -4906,6 +4910,8 @@ export interface operations {
                 camera?: string[];
                 /** @description Only photos taken with one of these lenses, named as listCameras gives them */
                 lens?: string[];
+                /** @description Only the current user's own photos in one of these library folders or below it, named as listCameras gives them. The hidden file of a pair counts too */
+                folder?: string[];
                 /** @description Only items with this text in a file name, without regard to case. The name of a file hidden under an item, such as the RAW under its JPEG, counts too */
                 name?: string;
                 /** @description Only items of any of these kinds. A still photo is `photo`, a photo that plays motion (an Android motion photo or a Live Photo) is `motion`, and a video is `video`; each item is exactly one of them. A camera RAW, or a photo with a RAW hidden under it, is also `raw` */
@@ -5230,6 +5236,8 @@ export interface operations {
                 camera?: string[];
                 /** @description Only photos taken with one of these lenses, named as listCameras gives them */
                 lens?: string[];
+                /** @description Only the current user's own photos in one of these library folders or below it, named as listCameras gives them. The hidden file of a pair counts too */
+                folder?: string[];
                 /** @description Only items with this text in a file name, without regard to case. The name of a file hidden under an item, such as the RAW under its JPEG, counts too */
                 name?: string;
                 /** @description Only items of any of these kinds. A still photo is `photo`, a photo that plays motion (an Android motion photo or a Live Photo) is `motion`, and a video is `video`; each item is exactly one of them. A camera RAW, or a photo with a RAW hidden under it, is also `raw` */
@@ -5251,7 +5259,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Cameras, lenses and media kinds by name, with the number of photos of each */
+            /** @description Cameras, lenses, media kinds and library folders by name, with the number of photos of each */
             200: {
                 headers: {
                     [name: string]: unknown;

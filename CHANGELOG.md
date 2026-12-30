@@ -10,6 +10,8 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 - Tags and descriptions are read from the `.xmp` files next to photos in library folders and folder imports, and the date and the place when the photo's file has none, see "XMP files" in the deployment guide. The first scan of each library folder after the update adds them to the photos already there.
 - A new command, `magellanica-photos export`, copies the photos into a folder under their own names, by album, with tags and descriptions in XMP files, see "Exporting the library" in the deployment guide.
 - Deleting a photo permanently in the browser can delete its files in a library folder, such as one Lightroom works in. It is off until you mount the folders writable and turn it on for a folder, see "Deleting files" in the deployment guide. The dialog lists every file first.
+- The timeline can be filtered by library folder and subfolder, next to camera and lens.
+- Fields, menus and outlined buttons have the same light border.
 - A library folder can be removed with its photos still in it: they leave the application and the files stay.
 
 ## 0.9.0 - 2026-12-29

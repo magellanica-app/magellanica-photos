@@ -402,17 +402,34 @@
 
   /* Form controls */
 
+  /* The border shared by fields and neutral outlined buttons. Menus and dialogs lie outside
+     .v-application, so it is set for the whole page and by the theme of each part. */
+  :root {
+    --control-border-opacity: 0.38;
+  }
+
+  .v-theme--light-hc,
+  .v-theme--dark-hc {
+    --control-border-opacity: 1;
+  }
+
   .v-field {
-    --v-field-border-opacity: 1;
     border-radius: var(--radius-small);
   }
 
   .v-field--variant-outlined:not(.v-field--focused, .v-field--error) .v-field__outline {
+    --v-field-border-opacity: var(--control-border-opacity);
     color: rgb(var(--v-theme-border-control));
   }
 
   .v-field--variant-outlined:not(.v-field--focused, .v-field--error):hover .v-field__outline {
     color: rgb(var(--v-theme-primary));
+  }
+
+  /* A neutral outlined button, such as one that opens a menu, has the border of the fields beside
+     it rather than one in the color of its text. A button given a color keeps that. */
+  .v-btn--variant-outlined:not([class*=' text-'], [class^='text-']) {
+    border-color: rgba(var(--v-theme-border-control), var(--control-border-opacity));
   }
 
   /* Tables as PatternFly draws them: a line under every row, the last one

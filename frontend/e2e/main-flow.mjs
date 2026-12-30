@@ -1156,6 +1156,14 @@ const steps = {
     await row.getByLabel('Delete files').click()
     await expectRequest('/library-folders/1', () => dialog().getByRole('button', { name: 'Delete files' }).click())
 
+    await page.goto(`${BASE}/`)
+    await button('Filters').click()
+    await page.getByRole('combobox', { name: 'Any of these folders' }).click()
+    await page.getByRole('option', { name: 'lightroom' }).click()
+    await tiles(2)
+    await new Promise((done) => setTimeout(done, 700))
+    await page.screenshot({ path: join(RESULTS, 'folder-filter.png') })
+
     await page.evaluate(async () => {
       const { items } = await (await fetch('/api/v1/photos?limit=100')).json()
       const ids = items.filter((p) => p.name === 'IMG_1.jpg').map((p) => p.id)

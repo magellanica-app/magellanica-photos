@@ -26,6 +26,8 @@ export interface PhotoQuery {
   tags?: number[]
   cameras?: string[]
   lenses?: string[]
+  // Library folders, each with its subfolders.
+  folders?: string[]
   // Still photos, photos with motion, videos, or RAW photos (any of them).
   kinds?: MediaKind[]
   // A part of a file name.
@@ -216,7 +218,7 @@ function fetchMonths(query: PhotoQuery) {
 }
 
 // The filters of the user's own list, other than the album and the dates. An empty one is left out.
-export function listFilters({ withShared, favorites, archived, tags, cameras, lenses, kinds, name, bbox }: PhotoQuery) {
+export function listFilters({ withShared, favorites, archived, tags, cameras, lenses, folders, kinds, name, bbox }: PhotoQuery) {
   return {
     bbox: bbox || undefined,
     withShared: withShared || undefined,
@@ -225,6 +227,7 @@ export function listFilters({ withShared, favorites, archived, tags, cameras, le
     tag: tags?.length ? tags : undefined,
     camera: cameras?.length ? cameras : undefined,
     lens: lenses?.length ? lenses : undefined,
+    folder: folders?.length ? folders : undefined,
     kind: kinds?.length ? kinds : undefined,
     name: name || undefined,
   }
@@ -261,7 +264,7 @@ export const usePhotosStore = defineStore('photos', () => {
   const uploadedInto = new Map<number, number>()
 
   function withoutFilters(inAlbum?: number) {
-    const { everyone, album, person, favorites, archived, tags, cameras, lenses, kinds, name, bbox, from, to } = query.value
+    const { everyone, album, person, favorites, archived, tags, cameras, lenses, folders, kinds, name, bbox, from, to } = query.value
     return (
       !ranked(query.value) &&
       !query.value.memories &&
@@ -273,6 +276,7 @@ export const usePhotosStore = defineStore('photos', () => {
       !tags?.length &&
       !cameras?.length &&
       !lenses?.length &&
+      !folders?.length &&
       !kinds?.length &&
       !name &&
       !bbox &&

@@ -277,6 +277,12 @@ type PhotoFile struct {
 	SupportVersion int32
 }
 
+type PhotoFolder struct {
+	OwnerID int64
+	PhotoID int64
+	Folder  string
+}
+
 type PhotoLink struct {
 	HiddenID  int64
 	ShownID   int64

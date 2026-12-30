@@ -53,10 +53,11 @@ async function setWithShared(value: boolean) {
 // keeps the order there too.
 const { xs } = useDisplay()
 
-// The types, cameras and lenses of the photos the other filters keep, with how many photos each would add.
+// The types, cameras, lenses and library folders of the photos the other filters keep, with how many photos each would add.
 const kindList = shallowRef<NameCount[]>([])
 const cameraList = shallowRef<NameCount[]>([])
 const lensList = shallowRef<NameCount[]>([])
+const folderList = shallowRef<NameCount[]>([])
 
 // The order the types are offered in, rather than the server's alphabetical one.
 const kindOrder: MediaKind[] = ['photo', 'motion', 'video', 'raw']
@@ -73,6 +74,7 @@ function queryList(key: string) {
 const tagIds = computed(() => queryList('tag').map(Number).filter((id) => Number.isInteger(id)))
 const cameras = computed(() => queryList('camera'))
 const lenses = computed(() => queryList('lens'))
+const folders = computed(() => queryList('folder'))
 const kinds = computed(() => queryList('kind').filter(isKind))
 const nameFilter = computed(() => (typeof route.query.name === 'string' ? route.query.name : ''))
 const added = computed(() => route.query.sort === 'added')
@@ -106,7 +108,7 @@ const dateFields = computed(() => [
 ])
 // How many choices the panel holds, for its button. A range of dates is one.
 const panelCount = computed(
-  () => tagIds.value.length + kinds.value.length + cameras.value.length + lenses.value.length + (fromDate.value || toDate.value ? 1 : 0),
+  () => tagIds.value.length + kinds.value.length + cameras.value.length + lenses.value.length + folders.value.length + (fromDate.value || toDate.value ? 1 : 0),
 )
 const filtered = computed(() => panelCount.value > 0 || Boolean(nameFilter.value))
 
@@ -131,6 +133,7 @@ interface FilterChange {
   tag?: number[]
   camera?: string[]
   lens?: string[]
+  folder?: string[]
   kind?: string[]
   from?: string | null
   to?: string | null
@@ -139,13 +142,14 @@ interface FilterChange {
 }
 
 function setFilter(change: FilterChange) {
-  const next = { tag: tagIds.value, kind: kinds.value as string[], camera: cameras.value, lens: lenses.value, from: fromDate.value, to: toDate.value, name: nameFilter.value, sort: added.value ? 'added' : 'taken', ...change }
+  const next = { tag: tagIds.value, kind: kinds.value as string[], camera: cameras.value, lens: lenses.value, folder: folders.value, from: fromDate.value, to: toDate.value, name: nameFilter.value, sort: added.value ? 'added' : 'taken', ...change }
   void router.replace({
     query: {
       ...(next.tag.length > 0 ? { tag: next.tag.map(String) } : {}),
       ...(next.kind.length > 0 ? { kind: next.kind } : {}),
       ...(next.camera.length > 0 ? { camera: next.camera } : {}),
       ...(next.lens.length > 0 ? { lens: next.lens } : {}),
+      ...(next.folder.length > 0 ? { folder: next.folder } : {}),
       ...(next.from ? { from: next.from } : {}),
       ...(next.to ? { to: next.to } : {}),
       ...(next.name ? { name: next.name } : {}),
@@ -167,7 +171,7 @@ function kindTitle(name: string) {
   return isKind(name) ? t(`timeline.kind.${name}`) : name
 }
 
-// The filters with a count for each choice. A camera or a lens is its own title; a type is translated.
+// The filters with a count for each choice. A camera, a lens or a folder is its own title; a type is translated.
 const cameraFields = computed(() => [
   {
     key: 'kind',
@@ -192,6 +196,18 @@ const cameraFields = computed(() => [
     items: withChosen(lensList.value, lenses.value).map((item) => ({ ...item, title: item.name })),
     value: lenses.value,
   },
+  // Most users have no library folders.
+  ...(folderList.value.length > 0 || folders.value.length > 0
+    ? [
+        {
+          key: 'folder',
+          label: t('timeline.anyFolder'),
+          counted: t('timeline.folders'),
+          items: withChosen(folderList.value, folders.value).map((item) => ({ ...item, title: item.name })),
+          value: folders.value,
+        },
+      ]
+    : []),
 ])
 
 // The address keeps a day as YYYY-MM-DD; the date fields work with Date.
@@ -241,6 +257,7 @@ const filterGroups = computed<FilterGroup[]>(() => [
   { key: 'kind', label: t('timeline.kinds'), chips: kinds.value.map((name) => ({ value: name, title: kindTitle(name) })) },
   { key: 'camera', label: t('timeline.cameras'), chips: cameras.value.map((name) => ({ value: name, title: name })) },
   { key: 'lens', label: t('timeline.lenses'), chips: lenses.value.map((name) => ({ value: name, title: name })) },
+  { key: 'folder', label: t('timeline.folders'), chips: folders.value.map((name) => ({ value: name, title: name })) },
   {
     key: 'date',
     label: t('timeline.date'),
@@ -259,6 +276,8 @@ function removeChip(key: string, value: string) {
     setFilter({ camera: cameras.value.filter((name) => name !== value) })
   } else if (key === 'lens') {
     setFilter({ lens: lenses.value.filter((name) => name !== value) })
+  } else if (key === 'folder') {
+    setFilter({ folder: folders.value.filter((name) => name !== value) })
   } else {
     setFilter({ from: null, to: null })
   }
@@ -282,6 +301,7 @@ async function loadCameras(query: PhotoQuery) {
     kindList.value = data.kinds
     cameraList.value = data.cameras
     lensList.value = data.lenses
+    folderList.value = data.folders
   }
 }
 
@@ -308,6 +328,7 @@ function currentQuery(): PhotoQuery {
     tags: tagIds.value,
     cameras: cameras.value,
     lenses: lenses.value,
+    folders: folders.value,
     kinds: kinds.value,
     name: nameFilter.value,
     added: added.value,

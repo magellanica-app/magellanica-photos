@@ -218,6 +218,7 @@ func (s *server) countPhotoMonths(w http.ResponseWriter, r *http.Request) {
 		AlbumID:     filter.AlbumID,
 		PersonID:    filter.PersonID,
 		TagIds:      filter.TagIds,
+		Folders:     filter.Folders,
 		Cameras:     filter.Cameras,
 		Lenses:      filter.Lenses,
 		Kinds:       filter.Kinds,
@@ -271,6 +272,7 @@ func (s *server) timelineFilter(w http.ResponseWriter, r *http.Request) (store.L
 	// Names as listCameras gives them. A name no photo has matches nothing.
 	params.Cameras = query["camera"]
 	params.Lenses = query["lens"]
+	params.Folders = query["folder"]
 	for _, kind := range query["kind"] {
 		switch kind {
 		case "photo", "motion", "video", "raw":
@@ -394,6 +396,7 @@ func (s *server) listCameras(w http.ResponseWriter, r *http.Request) {
 		AlbumID:     filter.AlbumID,
 		PersonID:    filter.PersonID,
 		TagIds:      filter.TagIds,
+		Folders:     filter.Folders,
 		Lenses:      filter.Lenses,
 		Kinds:       filter.Kinds,
 	})
@@ -412,6 +415,7 @@ func (s *server) listCameras(w http.ResponseWriter, r *http.Request) {
 		AlbumID:     filter.AlbumID,
 		PersonID:    filter.PersonID,
 		TagIds:      filter.TagIds,
+		Folders:     filter.Folders,
 		Cameras:     filter.Cameras,
 		Kinds:       filter.Kinds,
 	})
@@ -430,8 +434,28 @@ func (s *server) listCameras(w http.ResponseWriter, r *http.Request) {
 		AlbumID:     filter.AlbumID,
 		PersonID:    filter.PersonID,
 		TagIds:      filter.TagIds,
+		Folders:     filter.Folders,
 		Cameras:     filter.Cameras,
 		Lenses:      filter.Lenses,
+	})
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	folders, err := s.Queries.ListFolders(r.Context(), store.ListFoldersParams{
+		OwnerID:     filter.OwnerID,
+		WithShared:  filter.WithShared,
+		Favorites:   filter.Favorites,
+		Archived:    filter.Archived,
+		FromTime:    filter.FromTime,
+		NamePattern: filter.NamePattern,
+		ToTime:      filter.ToTime,
+		AlbumID:     filter.AlbumID,
+		PersonID:    filter.PersonID,
+		TagIds:      filter.TagIds,
+		Cameras:     filter.Cameras,
+		Lenses:      filter.Lenses,
+		Kinds:       filter.Kinds,
 	})
 	if err != nil {
 		internalError(w, r, err)
@@ -441,7 +465,11 @@ func (s *server) listCameras(w http.ResponseWriter, r *http.Request) {
 		Cameras []nameCountJSON `json:"cameras"`
 		Lenses  []nameCountJSON `json:"lenses"`
 		Kinds   []nameCountJSON `json:"kinds"`
-	}{make([]nameCountJSON, len(cameras)), make([]nameCountJSON, len(lenses)), make([]nameCountJSON, len(kinds))}
+		Folders []nameCountJSON `json:"folders"`
+	}{make([]nameCountJSON, len(cameras)), make([]nameCountJSON, len(lenses)), make([]nameCountJSON, len(kinds)), make([]nameCountJSON, len(folders))}
+	for i, row := range folders {
+		out.Folders[i] = nameCountJSON(row)
+	}
 	for i, row := range cameras {
 		out.Cameras[i] = nameCountJSON(row)
 	}
