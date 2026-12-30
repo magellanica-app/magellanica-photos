@@ -570,6 +570,7 @@ const pt: typeof en = {
     yearsAgo: 'há {n} ano | há {n} anos',
   },
   purge: {
+    text: 'As fotos serão excluídas do aplicativo, com os originais enviados a ele. Os arquivos nas pastas de biblioteca estão listados abaixo. Isso não pode ser desfeito.',
     files: 'Arquivos que serão excluídos das pastas de biblioteca: {n}',
     earlier: 'Excluir também os arquivos das fotos enviadas à lixeira antes de ativar a exclusão: {n}',
     earlierHint: 'Sem marcar, estas fotos são excluídas e os arquivos delas ficam. Depois não será possível excluí-los por aqui.',

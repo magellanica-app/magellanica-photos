@@ -570,6 +570,7 @@ const it: typeof en = {
     yearsAgo: '{n} anno fa | {n} anni fa',
   },
   purge: {
+    text: 'Le foto verranno eliminate dall’applicazione, insieme agli originali caricati. I file nelle cartelle di libreria sono elencati sotto. L’operazione non si può annullare.',
     files: 'File che verranno eliminati dalle cartelle di libreria: {n}',
     earlier: 'Elimina anche i file delle foto finite nel cestino prima di attivare l’eliminazione: {n}',
     earlierHint: 'Senza la spunta, queste foto vengono eliminate e i loro file restano. In seguito non si potranno eliminare da qui.',

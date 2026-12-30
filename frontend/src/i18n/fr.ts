@@ -570,6 +570,7 @@ const fr: typeof en = {
     yearsAgo: 'il y a {n} an | il y a {n} ans',
   },
   purge: {
+    text: 'Les photos seront supprimées de l’application, avec les originaux qui y ont été envoyés. Les fichiers des dossiers de bibliothèque sont indiqués ci-dessous. Cette action est irréversible.',
     files: 'Fichiers qui seront supprimés des dossiers de bibliothèque : {n}',
     earlier: 'Supprimer aussi les fichiers des photos mises à la corbeille avant l’activation de la suppression : {n}',
     earlierHint: 'Si la case n’est pas cochée, ces photos sont supprimées et leurs fichiers restent. Ils ne pourront plus être supprimés d’ici.',

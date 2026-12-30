@@ -569,6 +569,7 @@ export default {
     yearsAgo: '{n} year ago | {n} years ago',
   },
   purge: {
+    text: 'The photos will be deleted from the application, with the originals that were uploaded to it. Files in library folders are listed below. This cannot be undone.',
     files: 'Files that will be deleted from library folders: {n}',
     earlier: 'Also delete the files of photos trashed before deleting files was turned on: {n}',
     earlierHint: 'If not ticked, these photos are deleted and their files stay. The files cannot be deleted from here later.',

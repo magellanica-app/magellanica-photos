@@ -569,6 +569,7 @@ const de: typeof en = {
     yearsAgo: 'vor {n} Jahr | vor {n} Jahren',
   },
   purge: {
+    text: 'Die Fotos werden aus der Anwendung gelöscht, samt den Originalen, die in sie hochgeladen wurden. Dateien in Bibliotheksordnern sind unten aufgeführt. Das kann nicht rückgängig gemacht werden.',
     files: 'Dateien, die aus Bibliotheksordnern gelöscht werden: {n}',
     earlier: 'Auch die Dateien von Fotos löschen, die vor dem Einschalten des Löschens in den Papierkorb kamen: {n}',
     earlierHint: 'Ohne Häkchen werden diese Fotos gelöscht und ihre Dateien bleiben. Die Dateien lassen sich später nicht mehr von hier löschen.',

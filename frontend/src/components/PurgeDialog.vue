@@ -85,7 +85,8 @@ async function confirm() {
       </ul>
     </template>
     <template v-else>
-      <p>{{ text }}</p>
+      <!-- The usual text says that every original goes, which files in library folders may not. -->
+      <p>{{ wide ? t('purge.text') : text }}</p>
       <template v-if="files.length > 0">
         <p class="mt-4 mb-2 font-weight-bold">{{ t('purge.files', { n: files.length }) }}</p>
         <ul class="files" tabindex="0" data-testid="purge-files">

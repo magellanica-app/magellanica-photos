@@ -569,6 +569,7 @@ const es: typeof en = {
     yearsAgo: 'hace {n} año | hace {n} años',
   },
   purge: {
+    text: 'Las fotos se eliminarán de la aplicación, junto con los originales que se subieron a ella. Los archivos de las carpetas de biblioteca se indican abajo. No se puede deshacer.',
     files: 'Archivos que se eliminarán de las carpetas de biblioteca: {n}',
     earlier: 'Eliminar también los archivos de las fotos enviadas a la papelera antes de activar la eliminación: {n}',
     earlierHint: 'Si no se marca, estas fotos se eliminan y sus archivos se quedan. Después no se podrán eliminar desde aquí.',
