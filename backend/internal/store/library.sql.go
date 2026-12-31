@@ -651,11 +651,14 @@ const missPhotoFiles = `-- name: MissPhotoFiles :many
 UPDATE photo_files
 SET missed_scans = missed_scans + 1
 WHERE id = ANY ($1::bigint[])
+  AND NOT (missing_since IS NOT NULL
+           AND EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = photo_files.photo_id AND l.kind = 'raw'))
 RETURNING id, folder_id, path, photo_id, state, size, mtime, missed_scans, missing_since, trashed_by_scan, created_at, problem, detail, support_version
 `
 
 // Counts a scan that did not find the files. The row of a file that is back, and
-// one already marked missing, are left to SeePhotoFile and to MarkPhotoFilesMissing.
+// one already marked missing, are left to SeePhotoFile and to MarkPhotoFilesMissing. A RAW
+// known to be gone from under its JPEG is not reported again.
 func (q *Queries) MissPhotoFiles(ctx context.Context, ids []int64) ([]PhotoFile, error) {
 	rows, err := q.db.Query(ctx, missPhotoFiles, ids)
 	if err != nil {
@@ -919,12 +922,16 @@ func (q *Queries) SetPhotoSourcePath(ctx context.Context, arg SetPhotoSourcePath
 
 const summarizeLibraryFolders = `-- name: SummarizeLibraryFolders :many
 SELECT f.folder_id,
-       count(*) FILTER (WHERE f.state = 'source')::bigint AS photos,
-       count(*) FILTER (WHERE f.state = 'source' AND f.missing_since IS NOT NULL)::bigint AS missing,
+       count(*) FILTER (WHERE f.state = 'source' AND NOT f.gone)::bigint AS photos,
+       count(*) FILTER (WHERE f.state = 'source' AND f.missing_since IS NOT NULL AND NOT f.gone)::bigint AS missing,
        count(*) FILTER (WHERE f.state = 'duplicate' AND NOT f.trashed_by_scan)::bigint AS duplicates,
        count(*) FILTER (WHERE f.state = 'unsupported')::bigint AS unsupported,
        count(*) FILTER (WHERE f.state = 'failed' OR f.problem IS NOT NULL)::bigint AS problems
-FROM photo_files f
+FROM (
+    SELECT pf.id, pf.folder_id, pf.path, pf.photo_id, pf.state, pf.size, pf.mtime, pf.missed_scans, pf.missing_since, pf.trashed_by_scan, pf.created_at, pf.problem, pf.detail, pf.support_version, pf.missing_since IS NOT NULL
+                 AND EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = pf.photo_id AND l.kind = 'raw') AS gone
+    FROM photo_files pf
+) f
 GROUP BY f.folder_id
 `
 
@@ -938,7 +945,7 @@ type SummarizeLibraryFoldersRow struct {
 }
 
 // What each folder holds, for the administration page: photos read from it, files
-// that are away, and files skipped as duplicates.
+// that are away, and files skipped as duplicates. A RAW deleted from under its JPEG is neither.
 func (q *Queries) SummarizeLibraryFolders(ctx context.Context) ([]SummarizeLibraryFoldersRow, error) {
 	rows, err := q.db.Query(ctx, summarizeLibraryFolders)
 	if err != nil {

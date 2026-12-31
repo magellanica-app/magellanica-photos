@@ -253,6 +253,10 @@ func (r *scanRun) scan(ctx context.Context) error {
 	} else if err := r.missing(ctx, rows); err != nil {
 		return err
 	}
+	// After the files that went and those that are back.
+	if err := r.queries.SyncHasRAW(ctx, r.folder.OwnerID); err != nil {
+		return fmt.Errorf("note the RAW files that are there: %w", err)
+	}
 	return r.readSidecars(ctx)
 }
 
@@ -553,6 +557,10 @@ func (r *scanRun) restore(ctx context.Context, photoID int64) error {
 	if err := r.queries.RestorePhotos(ctx, store.RestorePhotosParams{Ids: []int64{photoID}, OwnerID: photo.OwnerID}); err != nil {
 		return fmt.Errorf("restore photo: %w", err)
 	}
+	// Its RAW may have been a photo of its own meanwhile.
+	if _, err := jobs.LinkVersions(ctx, r.Ingest.Pool, &photo.OwnerID, []int64{photoID}); err != nil {
+		return fmt.Errorf("link the photo again: %w", err)
+	}
 	return nil
 }
 
@@ -791,7 +799,9 @@ func (r *scanRun) missing(ctx context.Context, rows []store.PhotoFile) error {
 }
 
 // trash moves the photo of a missing file to the trash and tells whether the scan did it:
-// a photo already in the trash, or one hidden under another, stays as it is.
+// a photo already in the trash, or one hidden under another, stays as it is. The JPEG over a
+// RAW that went is shown without it, see SyncHasRAW. The RAW under a JPEG that went takes its
+// place if its own file is there, see DetachRAW.
 func (r *scanRun) trash(ctx context.Context, row store.PhotoFile) (bool, error) {
 	if row.PhotoID == nil {
 		return false, nil
@@ -803,7 +813,16 @@ func (r *scanRun) trash(ctx context.Context, row store.PhotoFile) (bool, error) 
 	if photo.DeletedAt != nil || photo.PurgedAt != nil {
 		return false, nil
 	}
-	err = r.queries.TrashPhotos(ctx, store.TrashPhotosParams{Ids: []int64{photo.ID}, ActorID: photo.OwnerID})
+	err = pgx.BeginFunc(ctx, r.Ingest.Pool, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		if err := q.LockPhotoLinks(ctx); err != nil {
+			return fmt.Errorf("lock links: %w", err)
+		}
+		if _, err := q.DetachRAW(ctx, photo.ID); err != nil {
+			return fmt.Errorf("keep the RAW: %w", err)
+		}
+		return q.TrashPhotos(ctx, store.TrashPhotosParams{Ids: []int64{photo.ID}, ActorID: photo.OwnerID})
+	})
 	if err != nil {
 		return false, fmt.Errorf("trash photo: %w", err)
 	}

@@ -735,12 +735,14 @@ SELECT p.* FROM photos p JOIN up ON up.id = p.id ORDER BY up.depth DESC LIMIT 1;
 -- name: GetLinkAbove :one
 SELECT shown_id, kind FROM photo_links WHERE hidden_id = @id;
 
--- The versions right under a photo, for its owner's viewer.
+-- The versions right under a photo, for its owner's viewer, without a RAW whose file is gone.
 -- name: ListPhotoVersions :many
 SELECT l.hidden_id AS id, l.kind
 FROM photo_links l
 JOIN photos v ON v.id = l.hidden_id
 WHERE l.shown_id = @photo_id AND v.purged_at IS NULL
+  AND NOT (l.kind = 'raw' AND EXISTS (SELECT 1 FROM photo_files f
+                                     WHERE f.photo_id = l.hidden_id AND f.state = 'source' AND f.missing_since IS NOT NULL))
 ORDER BY l.kind, l.hidden_id;
 
 -- Purges a photo hidden under another one with the photo above it, like

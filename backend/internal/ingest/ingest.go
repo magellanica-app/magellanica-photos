@@ -688,6 +688,10 @@ func (s *Service) adopt(ctx context.Context, queries *store.Queries, tmp string,
 	if err := queries.ForgetSourceOfPhoto(ctx, photo.ID); err != nil {
 		return store.Photo{}, fmt.Errorf("forget source: %w", err)
 	}
+	// It may be a RAW that was gone from under its JPEG.
+	if err := queries.SyncHasRAW(ctx, photo.OwnerID); err != nil {
+		return store.Photo{}, fmt.Errorf("note the RAW files that are there: %w", err)
+	}
 	photo.SourcePath = nil
 	return photo, nil
 }

@@ -1,5 +1,6 @@
 -- What an export reads: one user's own photos outside the trash, with what only the database
 -- knows about them. Photos that failed to process are included, as their originals are there.
+-- A RAW whose file is gone is left out: its JPEG is what the user kept.
 -- name: ExportPhotos :many
 SELECT p.id, p.sha256, p.mime, p.size, p.original_name, p.source_path, p.taken_at, p.exif,
        p.latitude, p.longitude, p.description, p.rotation,
@@ -11,6 +12,8 @@ SELECT p.id, p.sha256, p.mime, p.size, p.original_name, p.source_path, p.taken_a
 FROM photos p
 LEFT JOIN photo_links l ON l.hidden_id = p.id
 WHERE p.owner_id = @owner_id AND p.id > @after AND p.deleted_at IS NULL AND p.purged_at IS NULL
+  AND (l.kind IS DISTINCT FROM 'raw' OR NOT EXISTS (SELECT 1 FROM photo_files f
+                                     WHERE f.photo_id = l.hidden_id AND f.state = 'source' AND f.missing_since IS NOT NULL))
 ORDER BY p.id LIMIT 500;
 
 -- name: ExportAlbums :many

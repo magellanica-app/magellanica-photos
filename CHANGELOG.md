@@ -12,6 +12,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 - Deleting a photo permanently in the browser can delete its files in a library folder, such as one Lightroom works in. It is off until you mount the folders writable and turn it on for a folder, see "Deleting files" in the deployment guide. The dialog lists every file first.
 - The timeline can be filtered by library folder and subfolder, next to camera and lens.
 - A photo can be added to an album from the viewer, in its "⋮" menu. The dialog marks the albums the photo is in already. The details beside the photo list its albums: open one, add the photo to another or take it out.
+- When the RAW of a RAW + JPEG pair is deleted from a library folder and the JPEG is kept, the photo no longer shows a RAW that cannot be opened, and the folder does not count it as missing. When the JPEG is deleted and the RAW is kept, only the JPEG goes to the trash, and the RAW takes its place with its albums, tags and description.
 - Fields, menus and outlined buttons have the same light border.
 - A library folder can be removed with its photos still in it: they leave the application and the files stay.
 

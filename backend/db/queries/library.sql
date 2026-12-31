@@ -44,15 +44,19 @@ JOIN photos p ON p.id = f.photo_id
 WHERE f.folder_id = @folder_id AND f.state = 'source' AND p.purged_at IS NULL;
 
 -- What each folder holds, for the administration page: photos read from it, files
--- that are away, and files skipped as duplicates.
+-- that are away, and files skipped as duplicates. A RAW deleted from under its JPEG is neither.
 -- name: SummarizeLibraryFolders :many
 SELECT f.folder_id,
-       count(*) FILTER (WHERE f.state = 'source')::bigint AS photos,
-       count(*) FILTER (WHERE f.state = 'source' AND f.missing_since IS NOT NULL)::bigint AS missing,
+       count(*) FILTER (WHERE f.state = 'source' AND NOT f.gone)::bigint AS photos,
+       count(*) FILTER (WHERE f.state = 'source' AND f.missing_since IS NOT NULL AND NOT f.gone)::bigint AS missing,
        count(*) FILTER (WHERE f.state = 'duplicate' AND NOT f.trashed_by_scan)::bigint AS duplicates,
        count(*) FILTER (WHERE f.state = 'unsupported')::bigint AS unsupported,
        count(*) FILTER (WHERE f.state = 'failed' OR f.problem IS NOT NULL)::bigint AS problems
-FROM photo_files f
+FROM (
+    SELECT pf.*, pf.missing_since IS NOT NULL
+                 AND EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = pf.photo_id AND l.kind = 'raw') AS gone
+    FROM photo_files pf
+) f
 GROUP BY f.folder_id;
 
 -- name: ListPhotoFiles :many
@@ -80,11 +84,14 @@ SET path = @path, size = @size, mtime = @mtime,
 WHERE id = @id;
 
 -- Counts a scan that did not find the files. The row of a file that is back, and
--- one already marked missing, are left to SeePhotoFile and to MarkPhotoFilesMissing.
+-- one already marked missing, are left to SeePhotoFile and to MarkPhotoFilesMissing. A RAW
+-- known to be gone from under its JPEG is not reported again.
 -- name: MissPhotoFiles :many
 UPDATE photo_files
 SET missed_scans = missed_scans + 1
 WHERE id = ANY (@ids::bigint[])
+  AND NOT (missing_since IS NOT NULL
+           AND EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = photo_files.photo_id AND l.kind = 'raw'))
 RETURNING *;
 
 -- name: MarkPhotoFilesMissing :exec

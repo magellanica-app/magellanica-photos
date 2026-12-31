@@ -59,6 +59,109 @@ WHERE jpeg_matches = 1 AND raw_matches = 1
        OR raw_id = ANY (sqlc.narg(ids)::bigint[]) OR jpeg_id = ANY (sqlc.narg(ids)::bigint[]))
 ORDER BY raw_id;
 
+-- Makes has_raw of an owner's photos say whether a RAW under them still has its file. One whose
+-- file a library folder no longer has stays linked, so that it is back when the file is.
+-- name: SyncHasRAW :exec
+WITH RECURSIVE up AS (
+    SELECT l.shown_id AS id,
+           NOT EXISTS (SELECT 1 FROM photo_files f
+                       WHERE f.photo_id = r.id AND f.state = 'source' AND f.missing_since IS NOT NULL) AS there
+    FROM photo_links l
+    JOIN photos r ON r.id = l.hidden_id
+    WHERE l.kind = 'raw' AND r.owner_id = @owner_id
+    UNION
+    SELECT l.shown_id, up.there FROM up JOIN photo_links l ON l.hidden_id = up.id
+),
+tops AS (
+    SELECT up.id, bool_or(up.there) AS has_raw
+    FROM up
+    WHERE NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = up.id)
+    GROUP BY up.id
+)
+UPDATE photos p
+SET has_raw = tops.has_raw, updated_at = now()
+FROM tops
+WHERE p.id = tops.id AND p.has_raw <> tops.has_raw;
+
+-- Makes the RAW under a photo a photo of its own, when the file of the one above is gone and the
+-- RAW's is there. It is shown in its place, so it gets the albums, the covers, the shares,
+-- the visibility, the tags, the marks and the description as they are there, and nothing it had
+-- itself before. The photo above keeps its own for when its file is back. Run under LockPhotoLinks.
+-- name: DetachRAW :execrows
+WITH pair AS (
+    SELECT l.hidden_id AS raw_id, l.shown_id AS top_id
+    FROM photo_links l
+    JOIN photos r ON r.id = l.hidden_id
+    WHERE l.shown_id = @photo_id AND l.kind = 'raw'
+      AND r.deleted_at IS NULL AND r.purged_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM photo_links a WHERE a.hidden_id = l.shown_id)
+      AND NOT EXISTS (SELECT 1 FROM photo_files f
+                      WHERE f.photo_id = r.id AND f.state = 'source' AND f.missed_scans > 0)
+),
+unlinked AS (
+    DELETE FROM photo_links l USING pair WHERE l.hidden_id = pair.raw_id
+),
+albums_removed AS (
+    DELETE FROM album_photos o USING pair
+    WHERE o.photo_id = pair.raw_id
+      AND NOT EXISTS (SELECT 1 FROM album_photos t WHERE t.photo_id = pair.top_id AND t.album_id = o.album_id)
+),
+albums_added AS (
+    INSERT INTO album_photos (album_id, photo_id, added_at)
+    SELECT t.album_id, pair.raw_id, t.added_at FROM album_photos t JOIN pair ON t.photo_id = pair.top_id
+    ON CONFLICT DO NOTHING
+),
+covers_moved AS (
+    UPDATE albums a SET cover_photo_id = pair.raw_id FROM pair WHERE a.cover_photo_id = pair.top_id
+),
+shares_removed AS (
+    DELETE FROM photo_shares o USING pair
+    WHERE o.photo_id = pair.raw_id
+      AND NOT EXISTS (SELECT 1 FROM photo_shares t WHERE t.photo_id = pair.top_id AND t.user_id = o.user_id)
+),
+shares_added AS (
+    INSERT INTO photo_shares (photo_id, user_id)
+    SELECT pair.raw_id, t.user_id FROM photo_shares t JOIN pair ON t.photo_id = pair.top_id
+    ON CONFLICT DO NOTHING
+),
+favorites_removed AS (
+    DELETE FROM photo_favorites o USING pair
+    WHERE o.photo_id = pair.raw_id
+      AND NOT EXISTS (SELECT 1 FROM photo_favorites t WHERE t.photo_id = pair.top_id AND t.user_id = o.user_id)
+),
+favorites_added AS (
+    INSERT INTO photo_favorites (user_id, photo_id)
+    SELECT t.user_id, pair.raw_id FROM photo_favorites t JOIN pair ON t.photo_id = pair.top_id
+    ON CONFLICT DO NOTHING
+),
+archive_removed AS (
+    DELETE FROM photo_archive o USING pair
+    WHERE o.photo_id = pair.raw_id
+      AND NOT EXISTS (SELECT 1 FROM photo_archive t WHERE t.photo_id = pair.top_id AND t.user_id = o.user_id)
+),
+archive_added AS (
+    INSERT INTO photo_archive (user_id, photo_id)
+    SELECT t.user_id, pair.raw_id FROM photo_archive t JOIN pair ON t.photo_id = pair.top_id
+    ON CONFLICT DO NOTHING
+),
+tags_removed AS (
+    DELETE FROM photo_tags o USING pair
+    WHERE o.photo_id = pair.raw_id
+      AND NOT EXISTS (SELECT 1 FROM photo_tags t WHERE t.photo_id = pair.top_id AND t.tag_id = o.tag_id)
+),
+tags_added AS (
+    INSERT INTO photo_tags (tag_id, photo_id, sidecar_of)
+    SELECT t.tag_id, pair.raw_id, t.sidecar_of FROM photo_tags t JOIN pair ON t.photo_id = pair.top_id
+    ON CONFLICT DO NOTHING
+),
+top_marked AS (
+    UPDATE photos p SET has_raw = false, updated_at = now() FROM pair WHERE p.id = pair.top_id
+)
+UPDATE photos r
+SET visibility = p.visibility, description = p.description, updated_at = now()
+FROM pair JOIN photos p ON p.id = pair.top_id
+WHERE r.id = pair.raw_id;
+
 -- Hides an original under its edited copy or a RAW under its JPEG.
 -- The photo shown at the top takes over what the original
 -- had, so that nobody loses the photo: its albums, the album covers it was,
