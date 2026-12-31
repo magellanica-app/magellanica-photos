@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/magellanica-app/magellanica-photos/backend/internal/disk"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/edits"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ingest"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/jobs"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/metadata"
@@ -1152,10 +1153,18 @@ func (s *server) updatePhoto(w http.ResponseWriter, r *http.Request) {
 	// PostgreSQL text holds no NUL; clean_description makes the other
 	// control characters spaces.
 	description := strings.ReplaceAll(*req.Description, "\x00", " ")
-	photo, err := s.Queries.SetPhotoDescription(r.Context(), store.SetPhotoDescriptionParams{
-		ID:          id,
-		OwnerID:     currentUser(r).ID,
-		Description: description,
+	owner := currentUser(r).ID
+	var photo store.Photo
+	err := pgx.BeginFunc(r.Context(), s.Ingest.Pool, func(tx pgx.Tx) error {
+		queries := store.New(tx)
+		return edits.Record(r.Context(), queries, owner, []int64{id}, func() (err error) {
+			photo, err = queries.SetPhotoDescription(r.Context(), store.SetPhotoDescriptionParams{
+				ID:          id,
+				OwnerID:     owner,
+				Description: description,
+			})
+			return err
+		})
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "not found")

@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/magellanica-app/magellanica-photos/backend/internal/edits"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/similar"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 )
@@ -195,7 +196,11 @@ func (s *server) resolveSimilar(w http.ResponseWriter, r *http.Request) {
 		if err := queries.LockPhotoLinks(ctx); err != nil {
 			return err
 		}
-		if err := queries.MovePhotoMemberships(ctx, store.MovePhotoMembershipsParams{KeepID: req.KeepID, RemoveIds: req.RemoveIDs}); err != nil {
+		// The kept photo takes over tags and maybe a description, which is an edit of it.
+		err := edits.Record(ctx, queries, user.ID, []int64{req.KeepID}, func() error {
+			return queries.MovePhotoMemberships(ctx, store.MovePhotoMembershipsParams{KeepID: req.KeepID, RemoveIds: req.RemoveIDs})
+		})
+		if err != nil {
 			return err
 		}
 		return queries.TrashPhotos(ctx, store.TrashPhotosParams{Ids: req.RemoveIDs, ActorID: user.ID, ActorIsAdmin: false})

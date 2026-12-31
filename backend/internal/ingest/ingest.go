@@ -462,6 +462,18 @@ func (s *Service) Purge(ctx context.Context, ownerID, photoID int64, options Pur
 			return fmt.Errorf("forget photo: %w", err)
 		}
 	}
+	if !options.Forget && slices.ContainsFunc(purged, func(p store.Photo) bool { return p.SourcePath != nil }) {
+		ids := make([]int64, len(purged))
+		for i, p := range purged {
+			ids[i] = p.ID
+		}
+		if err := queries.LockFolderEdits(ctx, ownerID); err != nil {
+			return fmt.Errorf("lock edits: %w", err)
+		}
+		if err := queries.AddFolderDeletions(ctx, ids); err != nil {
+			return fmt.Errorf("record the deletion: %w", err)
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}

@@ -230,6 +230,7 @@ WITH albums_removed AS (DELETE FROM album_photos ap WHERE ap.photo_id = $1),
      tags_removed AS (DELETE FROM photo_tags pt WHERE pt.photo_id = $1),
      sidecar_removed AS (DELETE FROM photo_sidecars c WHERE c.photo_id = $1),
      embedded_removed AS (DELETE FROM photo_embedded m WHERE m.photo_id = $1),
+     edits_removed AS (DELETE FROM folder_edits d WHERE d.photo_id = $1),
      covers_cleared AS (UPDATE albums a SET cover_photo_id = NULL WHERE a.cover_photo_id = $1),
      embeddings_removed AS (DELETE FROM photo_embeddings e WHERE e.photo_id = $1),
      failures_removed AS (DELETE FROM photo_embedding_failures f WHERE f.photo_id = $1)

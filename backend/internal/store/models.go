@@ -97,6 +97,16 @@ type FaceSetting struct {
 	RegroupPending bool
 }
 
+type FolderEdit struct {
+	ID        int64
+	OwnerID   int64
+	PhotoID   int64
+	Kind      string
+	Value     *string
+	Previous  *string
+	CreatedAt time.Time
+}
+
 type ImportFile struct {
 	RunID int64
 	Path  string

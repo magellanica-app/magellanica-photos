@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/magellanica-app/magellanica-photos/backend/internal/edits"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 )
 
@@ -69,7 +70,9 @@ func (s *server) renameTag(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	rows, err := s.Queries.RenameTag(r.Context(), store.RenameTagParams{ID: id, OwnerID: currentUser(r).ID, Name: name})
+	rows, err := s.changeTag(r, id, func(queries *store.Queries) (int64, error) {
+		return queries.RenameTag(r.Context(), store.RenameTagParams{ID: id, OwnerID: currentUser(r).ID, Name: name})
+	})
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == pgUniqueViolation {
 		writeError(w, http.StatusConflict, "you already have a tag with this name")
@@ -85,10 +88,26 @@ func (s *server) deleteTag(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	rows, err := s.Queries.DeleteTag(r.Context(), store.DeleteTagParams{ID: id, OwnerID: currentUser(r).ID})
+	rows, err := s.changeTag(r, id, func(queries *store.Queries) (int64, error) {
+		return queries.DeleteTag(r.Context(), store.DeleteTagParams{ID: id, OwnerID: currentUser(r).ID})
+	})
 	if changed(w, r, rows, err) {
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// changeTag changes or deletes one of the current user's tags, and records it as an edit of the
+// photos that have it.
+func (s *server) changeTag(r *http.Request, id int64, change func(*store.Queries) (int64, error)) (rows int64, err error) {
+	ctx := r.Context()
+	err = pgx.BeginFunc(ctx, s.Ingest.Pool, func(tx pgx.Tx) error {
+		queries := store.New(tx)
+		return edits.RecordTag(ctx, queries, currentUser(r).ID, id, func() (err error) {
+			rows, err = change(queries)
+			return err
+		})
+	})
+	return rows, err
 }
 
 // getPhotoTags lists the current user's own tags on a photo. Tags are personal,
@@ -120,30 +139,23 @@ func (s *server) changePhotoTags(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	owner := currentUser(r).ID
+	ctx := r.Context()
 	// Both changes apply or neither does.
-	tx, err := s.Ingest.Pool.Begin(r.Context())
+	err := pgx.BeginFunc(ctx, s.Ingest.Pool, func(tx pgx.Tx) error {
+		queries := store.New(tx)
+		return edits.Record(ctx, queries, owner, req.IDs, func() error {
+			if len(req.Add) > 0 {
+				if err := queries.AddPhotoTags(ctx, store.AddPhotoTagsParams{OwnerID: owner, TagIds: req.Add, PhotoIds: req.IDs}); err != nil {
+					return err
+				}
+			}
+			if len(req.Remove) > 0 {
+				return queries.RemovePhotoTags(ctx, store.RemovePhotoTagsParams{OwnerID: owner, TagIds: req.Remove, PhotoIds: req.IDs})
+			}
+			return nil
+		})
+	})
 	if err != nil {
-		internalError(w, r, err)
-		return
-	}
-	defer tx.Rollback(r.Context())
-	queries := store.New(tx)
-
-	if len(req.Add) > 0 {
-		err := queries.AddPhotoTags(r.Context(), store.AddPhotoTagsParams{OwnerID: owner, TagIds: req.Add, PhotoIds: req.IDs})
-		if err != nil {
-			internalError(w, r, err)
-			return
-		}
-	}
-	if len(req.Remove) > 0 {
-		err := queries.RemovePhotoTags(r.Context(), store.RemovePhotoTagsParams{OwnerID: owner, TagIds: req.Remove, PhotoIds: req.IDs})
-		if err != nil {
-			internalError(w, r, err)
-			return
-		}
-	}
-	if err := tx.Commit(r.Context()); err != nil {
 		internalError(w, r, err)
 		return
 	}
