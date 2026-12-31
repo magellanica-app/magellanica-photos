@@ -3,11 +3,15 @@ package jobs_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -15,6 +19,8 @@ import (
 
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ingest"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/jobs"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/ml"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/parse"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/sidecar"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 )
@@ -342,4 +348,148 @@ func TestReplacedFileDropsTurnAndFacesOfAnotherPicture(t *testing.T) {
 	if err := e.pool.QueryRow(context.Background(), "SELECT count(*) FROM face_scans WHERE photo_id = $1", f.id).Scan(&scans); err != nil || scans != 0 {
 		t.Errorf("%d face scans of the old picture, %v", scans, err)
 	}
+}
+
+// hookedParser runs once what a test wants to happen while a file is processed.
+type hookedParser struct {
+	parse.Parser
+	afterRead atomic.Pointer[func()]
+	hashError atomic.Pointer[error]
+}
+
+func (p *hookedParser) Original(ctx context.Context, task parse.Task) (parse.Result, error) {
+	result, err := p.Parser.Original(ctx, task)
+	if hook := p.afterRead.Swap(nil); hook != nil {
+		(*hook)()
+	}
+	return result, err
+}
+
+func (p *hookedParser) Hash(ctx context.Context, viewer []byte) (uint64, error) {
+	if err := p.hashError.Swap(nil); err != nil {
+		return 0, *err
+	}
+	return p.Parser.Hash(ctx, viewer)
+}
+
+func setupHooked(t *testing.T) (env, *hookedParser) {
+	t.Helper()
+	hooked := &hookedParser{}
+	return setupWith(t, func(p parse.Parser) parse.Parser {
+		hooked.Parser = p
+		return hooked
+	}), hooked
+}
+
+// The file changes again while the first change is processed. That job must not settle the
+// photo with what it read, or the last picture would keep the turn and the faces of another.
+func TestFileReplacedWhileProcessed(t *testing.T) {
+	e, parser := setupHooked(t)
+	f := addToFolder(t, e, "a.jpg", "landscape.jpg")
+	f.turnAndName()
+	f.exiftool("-XMP-dc:Subject=first")
+	again := func() {
+		f.exiftool("-XMP-dc:Subject=second", "-Orientation=3")
+		outcome, _, err := e.ingest.ReplaceInPlace(context.Background(), f.id, bytes.NewReader(f.read()), f.name)
+		if err != nil || outcome != ingest.Replaced {
+			t.Errorf("replace again = %v, %v", outcome, err)
+		}
+	}
+	parser.afterRead.Store(&again)
+	f.replaced()
+	f.want("", "second")
+	f.wantPicture(0, 800, 600, 0)
+}
+
+// The media service goes away before the old previews are hashed: the job waits for it, and the
+// turn and the faces are not given up.
+func TestReplacedFileWaitsForTheMediaService(t *testing.T) {
+	e, parser := setupHooked(t)
+	ctx := context.Background()
+	f := addToFolder(t, e, "a.jpg", "landscape.jpg")
+	f.turnAndName()
+	f.exec("UPDATE photos SET phash = NULL WHERE id = $1", f.id)
+	f.exiftool("-XMP-dc:Subject=sea")
+	gone := error(parse.ErrNoReplica)
+	parser.hashError.Store(&gone)
+	if outcome, _, err := e.ingest.ReplaceInPlace(ctx, f.id, bytes.NewReader(f.read()), f.name); err != nil || outcome != ingest.Replaced {
+		t.Fatalf("replace = %v, %v", outcome, err)
+	}
+	const waiting = "kind = 'process_photo' AND state = 'scheduled'"
+	deadline := time.Now().Add(30 * time.Second)
+	for jobs := 0; jobs == 0; time.Sleep(50 * time.Millisecond) {
+		if err := e.pool.QueryRow(ctx, "SELECT count(*) FROM river_job WHERE "+waiting).Scan(&jobs); err != nil {
+			t.Fatal(err)
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the job does not wait for the media service")
+		}
+	}
+	var scans int
+	if err := e.pool.QueryRow(ctx, "SELECT count(*) FROM photo_faces WHERE photo_id = $1", f.id).Scan(&scans); err != nil || scans != 1 {
+		t.Fatalf("%d faces while the job waits, %v", scans, err)
+	}
+	if photo := f.photo(); !photo.FileReplaced || photo.Rotation != 90 {
+		t.Errorf("replaced %v, turn %d while the job waits", photo.FileReplaced, photo.Rotation)
+	}
+	f.exec("UPDATE river_job SET state = 'available', scheduled_at = now() WHERE " + waiting)
+	f.settle()
+	f.want("", "sea")
+	f.wantPicture(90, 600, 800, 1)
+}
+
+// Faces are not looked for on the old previews once the file has changed, and are matched to the
+// named ones on the new previews.
+func TestFacesWaitForTheReplacedFile(t *testing.T) {
+	e, parser := setupHooked(t)
+	ctx := context.Background()
+	var calls atomic.Int32
+	vector := make([]float32, 128)
+	vector[1] = 1
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/health" {
+			json.NewEncoder(w).Encode(ml.Health{Faces: &ml.FaceModel{Model: "sface-test", Dimensions: 128, Scores: true}})
+			return
+		}
+		calls.Add(1)
+		json.NewEncoder(w).Encode(map[string]any{"model": "sface-test", "faces": []ml.DetectedFace{{Box: []float64{0.1, 0.2, 0.2, 0.3}, Embedding: vector}}})
+	}))
+	defer service.Close()
+	worker := ml.FaceWorker{Client: ml.NewClient(service.URL, "secret"), Layout: e.layout, Pool: e.pool}
+
+	f := addToFolder(t, e, "a.jpg", "landscape.jpg")
+	f.turnAndName()
+	f.exiftool("-XMP-dc:Subject=sea")
+	early := func() {
+		if err := worker.Work(ctx, nil); err != nil {
+			t.Error(err)
+		}
+		if n := calls.Load(); n != 0 {
+			t.Errorf("the old previews were sent %d times", n)
+		}
+	}
+	parser.afterRead.Store(&early)
+	f.replaced()
+	f.wantPicture(90, 600, 800, 1)
+
+	if err := worker.Work(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	var name, embedding string
+	var rescan bool
+	if err := e.pool.QueryRow(ctx, `SELECT p.name, f.embedding::text, s.rescan FROM visible_photo_faces f
+ JOIN people p ON p.id = f.person_id JOIN face_scans s ON s.photo_id = f.photo_id WHERE f.photo_id = $1`, f.id).Scan(&name, &embedding, &rescan); err != nil {
+		t.Fatal(err)
+	}
+	if calls.Load() != 1 || name != "Anna" || rescan || !strings.HasPrefix(embedding, "[0,1,") {
+		t.Errorf("%d calls, face of %q, scan to repeat %v, vector %.10s", calls.Load(), name, rescan, embedding)
+	}
+}
+
+func TestEmbeddedWordsOfVideoAreLeftOut(t *testing.T) {
+	f := addToFolder(t, setup(t), "a.mp4", "video.mp4", "-XMP-dc:Subject=sea", "-XMP-dc:Description=At sea")
+	if photo := f.photo(); photo.Status != "ready" || !bytes.Contains(photo.Exif, []byte(`"Subject"`)) {
+		t.Fatalf("the video is %s, with tags %.200s", photo.Status, photo.Exif)
+	}
+	f.want("")
 }

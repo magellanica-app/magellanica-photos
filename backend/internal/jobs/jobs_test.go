@@ -41,6 +41,12 @@ type env struct {
 
 func setup(t *testing.T) env {
 	t.Helper()
+	return setupWith(t, func(p parse.Parser) parse.Parser { return p })
+}
+
+// setupWith lets a test come between the jobs and the reading of files.
+func setupWith(t *testing.T, wrap func(parse.Parser) parse.Parser) env {
+	t.Helper()
 	ctx := context.Background()
 	pool := testdb.New(t)
 
@@ -54,7 +60,7 @@ func setup(t *testing.T) env {
 	}
 	t.Cleanup(func() { reader.Close() })
 
-	client, err := jobs.NewClient(pool, jobs.Config{Layout: layout, Parser: &parse.Local{Metadata: reader}, Workers: 2})
+	client, err := jobs.NewClient(pool, jobs.Config{Layout: layout, Parser: wrap(&parse.Local{Metadata: reader}), Workers: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
