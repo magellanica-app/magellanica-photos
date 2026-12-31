@@ -95,7 +95,7 @@ The schema is in `backend/db/migrations`. The main tables:
 | Photos | `photos` (videos too, told apart by MIME type), `photo_links`, `photo_places` |
 | Organization | `albums`, `album_photos`, `tags`, `photo_tags`, `photo_favorites`, `photo_archive` |
 | Sharing | `photo_shares`, `album_shares`, `album_links` |
-| Sources | `library_folders`, `photo_files`, `import_runs`, `import_files`, `takeout_entries`, `imported_metadata`, `photo_sidecars`, `webdav_entries`, `webdav_albums` |
+| Sources | `library_folders`, `photo_files`, `import_runs`, `import_files`, `takeout_entries`, `imported_metadata`, `photo_sidecars`, `photo_embedded`, `webdav_entries`, `webdav_albums` |
 | Machine learning | `photo_embeddings`, `similar_pairs`, `people`, `photo_faces`, `face_scans` |
 
 Settings that an administrator changes in the interface are single-row tables (`*_settings`); technical ones stay in the environment.

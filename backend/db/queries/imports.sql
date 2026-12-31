@@ -236,15 +236,16 @@ ON CONFLICT DO NOTHING;
 UPDATE import_runs SET restored = restored + @restored WHERE id = @id;
 
 -- Gives the photos whose newest JSON came from this run the description in
--- it, if they have none. An import never replaces a description, so the
--- owner's edits stay.
+-- it, if they have none or only the one inside their file. An import never
+-- replaces another description, so the owner's edits stay.
 -- name: FillImportedDescriptions :exec
 UPDATE photos p
 SET description = clean_description(m.sidecar ->> 'description'), updated_at = now()
 FROM imported_metadata m
 WHERE m.run_id = @run_id
   AND m.photo_id = p.id
-  AND p.description = ''
+  AND (p.description = '' OR EXISTS (SELECT 1 FROM photo_embedded b
+                                     WHERE b.photo_id = p.id AND b.description = p.description))
   AND p.purged_at IS NULL
   AND jsonb_typeof(m.sidecar -> 'description') = 'string'
   AND clean_description(m.sidecar ->> 'description') <> '';

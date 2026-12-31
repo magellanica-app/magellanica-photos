@@ -256,11 +256,11 @@ Put the folders under `FOLDERS_DIR`, which is mounted at `/data/folders`, read-o
 
 Use library folders when you want to keep your own file names and folder structure: copy or sync the photos to the share with a tool of your choice, rather than upload them to the application, and the files stay readable without it. Photos uploaded in the browser or over WebDAV, and imported ones, are stored under names made from their content. Albums, tags, favorites and descriptions set in the application are kept in the database only, for library folder photos too; [export](#exporting-the-library) writes them out.
 
-- **Edits.** A file that changes at the same path stays the same photo, with its albums, tags and shares, and its previews are made again. A file whose new content is another photo of the owner is not merged into it: the page lists it under **Problems**.
+- **Edits.** A file that changes at the same path stays the same photo, with its albums, tags and shares, and its previews are made again. If the picture is the same, as after a keyword was added in Lightroom, a turn made in the application and the faces with their names stay; with another picture both start over. A file whose new content is another photo of the owner is not merged into it: the page lists it under **Problems**.
 - **Moves.** A file that appears at a new path when the old one is gone, in this folder or in another of the owner's, is the same photo moved. Nothing is processed again.
-- **XMP files.** What Lightroom, digiKam or Immich wrote in an `.xmp` file next to a photo is read too, see [XMP files](#xmp-files).
+- **XMP files.** What Lightroom, digiKam or Immich wrote in an `.xmp` file next to a photo is read too, see [XMP files](#xmp-files), and so are the keywords inside the photo's own file.
 - **Missing files.** A file that two scans in a row do not find sends its photo to the trash, where it shows "the file is not available" and keeps its previews. When the file comes back, the photo comes out of the trash, unless its owner put it there. Of a RAW and JPEG shown as one photo, either file can go alone: a JPEG whose RAW went stays with its albums and tags and is shown without a RAW, and a RAW whose JPEG went is shown in its place, with the same albums and tags, while the JPEG goes to the trash. When the file is back, the two are one photo again. If an identical copy of the file lies elsewhere in a library folder, the photo is read from the copy and goes nowhere. A folder that cannot be read or lists no files, as an unmounted share does, stops the scan without marking anything.
-- **Deleting.** Moving a photo to the trash never touches its file, and neither does deleting it permanently, unless you turn on [deleting files](#deleting-files). A photo deleted permanently whose file stayed stays deleted even if its file is edited later. A copy of a file the owner already has is skipped, and **Files** lists these and the files that are not photos or videos, such as PSD and TIFF, which are read again only when they change.
+- **Deleting.** Moving a photo to the trash never touches its file, and neither does deleting it permanently, unless you turn on [deleting files](#deleting-files). A photo deleted permanently whose file stayed stays deleted even if its file is edited later. A copy of a file the owner already has is skipped, and **Files** lists these and the files that are not photos or videos, such as PSD, which are read again only when they change.
 - **Links.** Symbolic links are not followed: a link left in the share is skipped when scanning, and a file swapped for a link stops being readable. This is not a defense against somebody who can write to the share and means harm, who could still race the programs that read a file. A library folder's share may be written only by its owner and by administrators.
 - **Finding its photos.** Under **Filters** on the timeline, choose the folder or one of its subfolders. Only the owner of the photos sees these.
 - **Removing a folder.** **Remove** takes the folder's photos out of the application, with their albums, tags and descriptions, and touches no file. Added again, the folder brings the photos back as new ones, except those you deleted permanently. A folder that is only taken out of the volumes keeps its photos in the application, with previews but no originals, until it is mounted at the same path again.
@@ -295,7 +295,18 @@ A scan of a library folder and an import from a folder read the `.xmp` file next
 - The files are only read, so changes made in the application do not reach Lightroom.
 - A file that cannot be read is listed under **Problems** of the library folder, or in the details of the import, and the photo is added without it.
 
-Lightroom Classic writes these files when **Automatically write changes into XMP** is on in the catalog settings. For JPEG, DNG and TIFF it writes inside the photo's file instead, and keywords there are not read.
+Lightroom Classic writes these files when **Automatically write changes into XMP** is on in the catalog settings. For JPEG, DNG and TIFF it writes inside the photo's file instead, see below.
+
+### Keywords inside the photo's file
+
+The keywords and the description that a program wrote into the photo's own file are read from every photo, however it was added, but not from videos.
+
+- **Changes** follow the rules above: when the file changes in a library folder, a keyword removed from it is removed from the photo, and what you did in the application stays.
+- **Together with an `.xmp` file,** the tags are those of the `.xmp` file if it has any, otherwise those inside the photo, and the same goes for the description. Removing the last keyword from the `.xmp` file therefore brings back the ones inside the photo.
+- **Of a RAW and JPEG shown as one photo,** the RAW decides about a keyword that both hold: removed from the RAW or its `.xmp` file, it is removed from the photo even if the JPEG was not exported again. A keyword that only the JPEG holds stays until it leaves the JPEG.
+- **Photos already in the library** when this was added get their keywords when their file changes or their previews are made again.
+- **What is read:** the XMP keywords and description, or without them those of IPTC. The EXIF description is left out, as many cameras write their own name there.
+- A description from a Google Takeout import replaces the one inside the file.
 
 ## Exporting the library
 

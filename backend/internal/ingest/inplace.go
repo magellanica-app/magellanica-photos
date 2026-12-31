@@ -120,7 +120,8 @@ const (
 
 // ReplaceInPlace reads a library folder's file that changed at the path of a
 // photo. The photo keeps its id, albums, tags, favorites and shares; its hash,
-// its previews, motion, copy, EXIF and embedding follow the new content. Both
+// its previews, motion, copy, EXIF and embedding follow the new content, and its
+// turn and faces stay if processing finds the same picture in it. Both
 // hashes are locked, in a fixed order, as a purge or an upload may race the
 // change. For Conflict, other is the photo that has the new content.
 func (s *Service) ReplaceInPlace(ctx context.Context, photoID int64, file io.ReadSeeker, name string) (outcome ReplaceOutcome, other int64, err error) {
@@ -192,9 +193,6 @@ func (s *Service) ReplaceInPlace(ctx context.Context, photoID int64, file io.Rea
 
 	if _, err := q.ReplacePhotoFile(ctx, store.ReplacePhotoFileParams{ID: photoID, Sha256: sum, Mime: mime, Size: size}); err != nil {
 		return 0, 0, fmt.Errorf("replace file: %w", err)
-	}
-	if err := q.ForgetPhotoEmbedding(ctx, photoID); err != nil {
-		return 0, 0, fmt.Errorf("forget embedding: %w", err)
 	}
 	if _, err := s.Jobs.InsertTx(ctx, tx, jobs.ProcessPhotoArgs{PhotoID: photoID}, &river.InsertOpts{Priority: PriorityBulk}); err != nil {
 		return 0, 0, fmt.Errorf("queue photo: %w", err)

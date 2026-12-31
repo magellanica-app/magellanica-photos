@@ -49,6 +49,17 @@ func (q *Queries) CreateTags(ctx context.Context, arg CreateTagsParams) error {
 	return err
 }
 
+const getPhotoEmbedded = `-- name: GetPhotoEmbedded :one
+SELECT photo_id, tags, description FROM photo_embedded WHERE photo_id = $1
+`
+
+func (q *Queries) GetPhotoEmbedded(ctx context.Context, photoID int64) (PhotoEmbedded, error) {
+	row := q.db.QueryRow(ctx, getPhotoEmbedded, photoID)
+	var i PhotoEmbedded
+	err := row.Scan(&i.PhotoID, &i.Tags, &i.Description)
+	return i, err
+}
+
 const getPhotoSidecar = `-- name: GetPhotoSidecar :one
 SELECT photo_id, path, size, mtime, tags, description, taken_at, latitude, longitude FROM photo_sidecars WHERE photo_id = $1
 `
@@ -118,7 +129,7 @@ const lockPhotoForSidecar = `-- name: LockPhotoForSidecar :exec
 SELECT id FROM photos WHERE id = $1 FOR UPDATE
 `
 
-// Holds back the processing of a photo while its sidecar is applied: a photo that became ready in
+// Holds back the processing of a photo while its sidecar or its own keywords are applied: a photo that became ready in
 // between would take neither the date nor the place.
 func (q *Queries) LockPhotoForSidecar(ctx context.Context, id int64) error {
 	_, err := q.db.Exec(ctx, lockPhotoForSidecar, id)
@@ -128,18 +139,49 @@ func (q *Queries) LockPhotoForSidecar(ctx context.Context, id int64) error {
 const removeSidecarTags = `-- name: RemoveSidecarTags :exec
 DELETE FROM photo_tags pt
 USING tags t
-WHERE t.id = pt.tag_id AND pt.sidecar_of = $1::bigint
-  AND lower(t.name) IN (SELECT lower(name) FROM unnest($2::text[]) AS name)
+WHERE t.id = pt.tag_id
+  AND lower(t.name) IN (SELECT lower(name) FROM unnest($1::text[]) AS name)
+  AND (pt.sidecar_of = $2::bigint
+       OR (pt.sidecar_of IS NOT NULL AND pt.photo_id = photo_top($2::bigint)
+           AND EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = $2::bigint AND l.kind = 'raw')))
+  AND NOT EXISTS (
+      SELECT 1 FROM photo_links l
+      JOIN photo_tags r ON r.photo_id = l.hidden_id AND r.tag_id = pt.tag_id AND r.sidecar_of = r.photo_id
+      WHERE l.kind = 'raw' AND l.hidden_id <> $2::bigint AND photo_top(l.hidden_id) = pt.photo_id
+  )
 `
 
 type RemoveSidecarTagsParams struct {
-	PhotoID int64
 	Names   []string
+	PhotoID int64
 }
 
+// Takes off the tags that left the files of a photo; a user's own stay. Of a RAW and the JPEG
+// above it the RAW decides: a tag that leaves it goes from the JPEG too, though that file may
+// still hold it, and one that leaves only the JPEG's file stays.
 func (q *Queries) RemoveSidecarTags(ctx context.Context, arg RemoveSidecarTagsParams) error {
-	_, err := q.db.Exec(ctx, removeSidecarTags, arg.PhotoID, arg.Names)
+	_, err := q.db.Exec(ctx, removeSidecarTags, arg.Names, arg.PhotoID)
 	return err
+}
+
+const savePhotoEmbedded = `-- name: SavePhotoEmbedded :one
+INSERT INTO photo_embedded (photo_id, tags, description)
+VALUES ($1, $2::text[], clean_description($3::text))
+ON CONFLICT (photo_id) DO UPDATE SET tags = excluded.tags, description = excluded.description
+RETURNING photo_id, tags, description
+`
+
+type SavePhotoEmbeddedParams struct {
+	PhotoID     int64
+	Tags        []string
+	Description string
+}
+
+func (q *Queries) SavePhotoEmbedded(ctx context.Context, arg SavePhotoEmbeddedParams) (PhotoEmbedded, error) {
+	row := q.db.QueryRow(ctx, savePhotoEmbedded, arg.PhotoID, arg.Tags, arg.Description)
+	var i PhotoEmbedded
+	err := row.Scan(&i.PhotoID, &i.Tags, &i.Description)
+	return i, err
 }
 
 const savePhotoSidecar = `-- name: SavePhotoSidecar :one

@@ -113,6 +113,7 @@ UPDATE photos
 SET sha256 = @sha256,
     mime = @mime,
     size = @size,
+    file_replaced = true,
     error = NULL,
     has_motion = false,
     video_copy = NULL,
@@ -124,6 +125,27 @@ RETURNING *;
 -- name: ForgetPhotoEmbedding :exec
 WITH embedding_removed AS (DELETE FROM photo_embeddings e WHERE e.photo_id = @id)
 DELETE FROM photo_embedding_failures f WHERE f.photo_id = @id;
+
+-- What processing compares with the previews it made before it saves them.
+-- name: LockPhotoForPreviews :one
+SELECT sha256, rotation, file_replaced, width, height, phash FROM photos WHERE id = @id FOR UPDATE;
+
+-- name: ResetPhotoRotation :exec
+UPDATE photos SET rotation = 0 WHERE id = @id;
+
+-- The new file shows the same picture: its faces are looked for again and matched to the stored
+-- ones, as after a turn.
+-- name: KeepPhotoFaces :exec
+UPDATE face_scans s SET sha256 = p.sha256, rescan = true
+FROM photos p
+WHERE p.id = @id AND s.photo_id = p.id;
+
+-- name: ForgetPhotoFaces :exec
+DELETE FROM face_scans WHERE photo_id = @photo_id;
+
+-- The hash of the new previews is saved after them.
+-- name: FinishPhotoReplacement :exec
+UPDATE photos SET file_replaced = false, phash = NULL WHERE id = @id;
 
 -- The scan looked at the file as it is now. A problem it found, or none, replaces the last one.
 -- name: UpdatePhotoFileStat :exec

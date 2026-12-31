@@ -219,12 +219,19 @@ type Photo struct {
 	CleanUsedAt       *time.Time
 	DamagedAt         *time.Time
 	SentTakenAt       *time.Time
+	FileReplaced      bool
 }
 
 type PhotoArchive struct {
 	UserID    int64
 	PhotoID   int64
 	CreatedAt time.Time
+}
+
+type PhotoEmbedded struct {
+	PhotoID     int64
+	Tags        []string
+	Description string
 }
 
 type PhotoEmbedding struct {

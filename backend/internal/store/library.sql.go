@@ -89,6 +89,16 @@ func (q *Queries) FinishLibraryScan(ctx context.Context, arg FinishLibraryScanPa
 	return err
 }
 
+const finishPhotoReplacement = `-- name: FinishPhotoReplacement :exec
+UPDATE photos SET file_replaced = false, phash = NULL WHERE id = $1
+`
+
+// The hash of the new previews is saved after them.
+func (q *Queries) FinishPhotoReplacement(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, finishPhotoReplacement, id)
+	return err
+}
+
 const forgetFilesOfPhoto = `-- name: ForgetFilesOfPhoto :exec
 DELETE FROM photo_files WHERE photo_id = $1::bigint
 `
@@ -106,6 +116,15 @@ DELETE FROM photo_embedding_failures f WHERE f.photo_id = $1
 
 func (q *Queries) ForgetPhotoEmbedding(ctx context.Context, id int64) error {
 	_, err := q.db.Exec(ctx, forgetPhotoEmbedding, id)
+	return err
+}
+
+const forgetPhotoFaces = `-- name: ForgetPhotoFaces :exec
+DELETE FROM face_scans WHERE photo_id = $1
+`
+
+func (q *Queries) ForgetPhotoFaces(ctx context.Context, photoID int64) error {
+	_, err := q.db.Exec(ctx, forgetPhotoFaces, photoID)
 	return err
 }
 
@@ -218,6 +237,19 @@ func (q *Queries) InsertPhotoFile(ctx context.Context, arg InsertPhotoFileParams
 		&i.SupportVersion,
 	)
 	return i, err
+}
+
+const keepPhotoFaces = `-- name: KeepPhotoFaces :exec
+UPDATE face_scans s SET sha256 = p.sha256, rescan = true
+FROM photos p
+WHERE p.id = $1 AND s.photo_id = p.id
+`
+
+// The new file shows the same picture: its faces are looked for again and matched to the stored
+// ones, as after a turn.
+func (q *Queries) KeepPhotoFaces(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, keepPhotoFaces, id)
+	return err
 }
 
 const listDuplicateFilesOfPhotos = `-- name: ListDuplicateFilesOfPhotos :many
@@ -631,6 +663,34 @@ func (q *Queries) ListPhotosOfFolder(ctx context.Context, arg ListPhotosOfFolder
 	return items, nil
 }
 
+const lockPhotoForPreviews = `-- name: LockPhotoForPreviews :one
+SELECT sha256, rotation, file_replaced, width, height, phash FROM photos WHERE id = $1 FOR UPDATE
+`
+
+type LockPhotoForPreviewsRow struct {
+	Sha256       []byte
+	Rotation     int16
+	FileReplaced bool
+	Width        *int32
+	Height       *int32
+	Phash        *int64
+}
+
+// What processing compares with the previews it made before it saves them.
+func (q *Queries) LockPhotoForPreviews(ctx context.Context, id int64) (LockPhotoForPreviewsRow, error) {
+	row := q.db.QueryRow(ctx, lockPhotoForPreviews, id)
+	var i LockPhotoForPreviewsRow
+	err := row.Scan(
+		&i.Sha256,
+		&i.Rotation,
+		&i.FileReplaced,
+		&i.Width,
+		&i.Height,
+		&i.Phash,
+	)
+	return i, err
+}
+
 const markPhotoFilesMissing = `-- name: MarkPhotoFilesMissing :exec
 UPDATE photo_files
 SET missing_since = now(), trashed_by_scan = $1
@@ -736,13 +796,14 @@ UPDATE photos
 SET sha256 = $1,
     mime = $2,
     size = $3,
+    file_replaced = true,
     error = NULL,
     has_motion = false,
     video_copy = NULL,
     clean_video = NULL,
     updated_at = now()
 WHERE id = $4 AND purged_at IS NULL
-RETURNING id, owner_id, sha256, mime, size, width, height, taken_at, exif, status, error, visibility, created_at, deleted_at, original_name, preview_format, sort_at, updated_at, purged_at, camera, lens, preview_version, duration, has_motion, content_identifier, video_copy, imported_latitude, imported_longitude, description, hdr, has_raw, latitude, longitude, source_path, phash, rotation, preview_rotation, clean_video, clean_size, clean_used_at, damaged_at, sent_taken_at
+RETURNING id, owner_id, sha256, mime, size, width, height, taken_at, exif, status, error, visibility, created_at, deleted_at, original_name, preview_format, sort_at, updated_at, purged_at, camera, lens, preview_version, duration, has_motion, content_identifier, video_copy, imported_latitude, imported_longitude, description, hdr, has_raw, latitude, longitude, source_path, phash, rotation, preview_rotation, clean_video, clean_size, clean_used_at, damaged_at, sent_taken_at, file_replaced
 `
 
 type ReplacePhotoFileParams struct {
@@ -806,8 +867,18 @@ func (q *Queries) ReplacePhotoFile(ctx context.Context, arg ReplacePhotoFilePara
 		&i.CleanUsedAt,
 		&i.DamagedAt,
 		&i.SentTakenAt,
+		&i.FileReplaced,
 	)
 	return i, err
+}
+
+const resetPhotoRotation = `-- name: ResetPhotoRotation :exec
+UPDATE photos SET rotation = 0 WHERE id = $1
+`
+
+func (q *Queries) ResetPhotoRotation(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, resetPhotoRotation, id)
+	return err
 }
 
 const seePhotoFile = `-- name: SeePhotoFile :exec

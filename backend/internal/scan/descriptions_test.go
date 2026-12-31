@@ -66,4 +66,20 @@ func TestTakeoutFillsDescriptions(t *testing.T) {
 	if got := description(described); got != "Своё" {
 		t.Errorf("description after importing again = %q", got)
 	}
+
+	// The one inside the file is not the owner's, and gives way.
+	for _, query := range []string{
+		`UPDATE photos SET description = 'In the file' WHERE id = $1`,
+		`INSERT INTO photo_embedded (photo_id, tags, description) VALUES ($1, '{}', 'In the file')`,
+	} {
+		if _, err := e.service.Ingest.Pool.Exec(ctx, query, described); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if run := e.finish(e.startKind("", KindTakeout).ID); run.Status != "finished" {
+		t.Fatalf("status %s", run.Status)
+	}
+	if got := description(described); got != "Море\nи горы" {
+		t.Errorf("description over the one in the file = %q", got)
+	}
 }

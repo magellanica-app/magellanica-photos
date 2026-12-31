@@ -54,7 +54,7 @@ type FaceWorker struct {
 const faceScanEligible = `p.status='ready' AND p.deleted_at IS NULL AND p.purged_at IS NULL
    AND p.preview_format IS NOT NULL AND p.mime NOT LIKE 'video/%'
    AND NOT EXISTS(SELECT FROM photo_links WHERE hidden_id=p.id)
-   AND p.preview_rotation = p.rotation
+   AND p.preview_rotation = p.rotation AND NOT p.file_replaced
    AND (NOT EXISTS(SELECT FROM users u WHERE u.id=p.owner_id AND u.faces_in_albums_only)
     OR EXISTS(SELECT FROM album_photos ap JOIN albums a ON a.id=ap.album_id
      WHERE ap.photo_id=p.id AND a.owner_id=p.owner_id AND a.find_faces))`

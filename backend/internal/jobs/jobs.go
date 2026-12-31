@@ -2,6 +2,7 @@
 package jobs
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -107,6 +108,9 @@ func (w *processPhotoWorker) Work(ctx context.Context, job *river.Job[ProcessPho
 		// an attempt.
 		return river.JobSnooze(0)
 	}
+	if errors.Is(err, errFileReplaced) {
+		return nil
+	}
 	var unreadable *unreadableError
 	if errors.As(err, &unreadable) {
 		// Retrying cannot repair a broken file.
@@ -183,18 +187,41 @@ func (w *processPhotoWorker) process(ctx context.Context, photo store.Photo, rep
 		bump = 1
 	}
 	w32, h32 := int32(width), int32(height)
+	oldHash, err := w.oldHash(ctx, photo)
+	if err != nil {
+		return err
+	}
+	turnDropped := false
 	// The files and the turn they were made with are saved under the photo's
 	// lock, so a rotation that came meanwhile is not lost or applied twice.
 	err = pgx.BeginFunc(ctx, w.pool, func(tx pgx.Tx) error {
 		if err := LockPhoto(ctx, tx, photo.ID); err != nil {
 			return err
 		}
-		var current int16
-		if err := tx.QueryRow(ctx, "SELECT rotation FROM photos WHERE id=$1", photo.ID).Scan(&current); err != nil {
-			return fmt.Errorf("read rotation: %w", err)
+		queries := w.queries.WithTx(tx)
+		current, err := queries.LockPhotoForPreviews(ctx, photo.ID)
+		if err != nil {
+			return fmt.Errorf("read the photo again: %w", err)
 		}
-		if !video && int(current) != settings.Rotation {
+		if !bytes.Equal(current.Sha256, photo.Sha256) {
+			return errFileReplaced
+		}
+		if !video && int(current.Rotation) != settings.Rotation {
 			return errRotationChanged
+		}
+		if current.FileReplaced {
+			if current.Phash == nil {
+				current.Phash = oldHash
+			}
+			same := !video && read.HashErr == nil && samePicture(current, w32, h32, read.Hash)
+			if !same && current.Rotation != 0 {
+				// Not the picture that was turned: it is shown the way it was saved.
+				turnDropped = true
+				return queries.ResetPhotoRotation(ctx, photo.ID)
+			}
+			if err := finishReplacement(ctx, queries, photo.ID, same); err != nil {
+				return err
+			}
 		}
 		for _, p := range []struct {
 			kind    string
@@ -207,7 +234,7 @@ func (w *processPhotoWorker) process(ctx context.Context, photo store.Photo, rep
 				return fmt.Errorf("write %s preview: %w", p.kind, err)
 			}
 		}
-		err := w.queries.WithTx(tx).MarkPhotoReady(ctx, store.MarkPhotoReadyParams{
+		err = queries.MarkPhotoReady(ctx, store.MarkPhotoReadyParams{
 			ID:            photo.ID,
 			Width:         &w32,
 			Height:        &h32,
@@ -228,6 +255,9 @@ func (w *processPhotoWorker) process(ctx context.Context, photo store.Photo, rep
 	if err != nil {
 		return err
 	}
+	if turnDropped {
+		return errRotationChanged
+	}
 	// The hash lets the search for similar photos tell a copy from another shot.
 	// A photo without one is hashed later by that search.
 	if !video {
@@ -242,6 +272,11 @@ func (w *processPhotoWorker) process(ctx context.Context, photo store.Photo, rep
 	}
 	// An import may know more about the date and the place than the tags do.
 	if err := ApplyImportedMetadata(ctx, w.queries, []int64{photo.ID}); err != nil {
+		return err
+	}
+
+	// Before the photo is linked, so that the one it is hidden under takes over its tags.
+	if err := applyEmbeddedWords(ctx, w.pool, photo.ID); err != nil {
 		return err
 	}
 
@@ -593,6 +628,9 @@ func (w *renderPreviewsWorker) Work(ctx context.Context, job *river.Job[RenderPr
 	}
 	if errors.Is(err, errRotationChanged) {
 		return river.JobSnooze(0) // Turned meanwhile: render the new turn.
+	}
+	if errors.Is(err, errFileReplaced) {
+		return nil
 	}
 	var unreadable *unreadableError
 	if errors.As(err, &unreadable) || err != nil && job.Attempt >= job.MaxAttempts {

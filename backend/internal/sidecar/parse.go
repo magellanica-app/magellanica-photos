@@ -12,16 +12,13 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
+
+	"github.com/magellanica-app/magellanica-photos/backend/internal/metadata"
 )
 
 const (
 	// maxSize is far above what Lightroom writes for a photo with many masks.
 	maxSize = 16 << 20
-	maxTags = 1000
-	// maxTag is the longest name the application gives a tag.
-	maxTag = 100
 
 	nsRDF       = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 	nsXML       = "http://www.w3.org/XML/1998/namespace"
@@ -145,38 +142,9 @@ func (f fields) data() Data {
 	return data
 }
 
-// tags gives the keywords without the levels above them, as dc:subject has them. digiKam's list
-// is the only one Immich writes.
 func (f fields) tags() []string {
-	names := f[xml.Name{Space: nsDC, Local: "subject"}]
-	last := func(list []string, separator string) (names []string) {
-		for _, name := range list {
-			names = append(names, name[strings.LastIndex(name, separator)+1:])
-		}
-		return names
-	}
-	if len(names) == 0 {
-		names = last(f[xml.Name{Space: nsDigiKam, Local: "TagsList"}], "/")
-	}
-	if len(names) == 0 {
-		names = last(f[xml.Name{Space: nsLightroom, Local: "hierarchicalSubject"}], "|")
-	}
-	tags := []string{}
-	for _, name := range names {
-		name = strings.TrimSpace(name)
-		// The rules for a name given in the application.
-		if name == "" || utf8.RuneCountInString(name) > maxTag || strings.ContainsFunc(name, unicode.IsControl) || contains(tags, name) {
-			continue
-		}
-		if tags = append(tags, name); len(tags) == maxTags {
-			break
-		}
-	}
-	return tags
-}
-
-func contains(tags []string, name string) bool {
-	return slices.ContainsFunc(tags, func(tag string) bool { return strings.ToLower(tag) == strings.ToLower(name) })
+	return metadata.TagNames(f[xml.Name{Space: nsDC, Local: "subject"}], f[xml.Name{Space: nsDigiKam, Local: "TagsList"}],
+		f[xml.Name{Space: nsLightroom, Local: "hierarchicalSubject"}])
 }
 
 // parseDate reads a date with at least a day. One without a time zone is taken as UTC, like a

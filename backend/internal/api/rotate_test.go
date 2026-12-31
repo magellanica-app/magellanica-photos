@@ -132,22 +132,6 @@ func TestRotatePhoto(t *testing.T) {
 	wantStatus(t, s.anna.json("POST", path, map[string]any{"degrees": 90}), 404)
 }
 
-func TestNewFileResetsTheRotation(t *testing.T) {
-	s := setupSharing(t)
-	photo := s.anna.addPhoto("landscape.jpg")
-	markReady(t, s.e, photo)
-	if _, err := s.e.pool.Exec(t.Context(), "UPDATE photos SET rotation=90 WHERE id=$1", photo); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.e.pool.Exec(t.Context(), "UPDATE photos SET sha256=decode(repeat('cd', 32), 'hex') WHERE id=$1", photo); err != nil {
-		t.Fatal(err)
-	}
-	var rotation int16
-	if err := s.e.pool.QueryRow(t.Context(), "SELECT rotation FROM photos WHERE id=$1", photo).Scan(&rotation); err != nil || rotation != 0 {
-		t.Fatalf("rotation after a new file %d, %v", rotation, err)
-	}
-}
-
 func repeatString(s string, n int) string {
 	out := ""
 	for range n {

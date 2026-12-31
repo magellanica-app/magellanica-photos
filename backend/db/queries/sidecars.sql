@@ -7,7 +7,7 @@ LEFT JOIN photo_sidecars s ON s.photo_id = p.id
 WHERE f.folder_id = @folder_id AND f.state = 'source' AND p.purged_at IS NULL
 ORDER BY f.path;
 
--- Holds back the processing of a photo while its sidecar is applied: a photo that became ready in
+-- Holds back the processing of a photo while its sidecar or its own keywords are applied: a photo that became ready in
 -- between would take neither the date nor the place.
 -- name: LockPhotoForSidecar :exec
 SELECT id FROM photos WHERE id = @id FOR UPDATE;
@@ -41,11 +41,22 @@ WHERE t.owner_id = @owner_id
   AND lower(t.name) IN (SELECT lower(name) FROM unnest(@names::text[]) AS name)
 ON CONFLICT DO NOTHING;
 
+-- Takes off the tags that left the files of a photo; a user's own stay. Of a RAW and the JPEG
+-- above it the RAW decides: a tag that leaves it goes from the JPEG too, though that file may
+-- still hold it, and one that leaves only the JPEG's file stays.
 -- name: RemoveSidecarTags :exec
 DELETE FROM photo_tags pt
 USING tags t
-WHERE t.id = pt.tag_id AND pt.sidecar_of = @photo_id::bigint
-  AND lower(t.name) IN (SELECT lower(name) FROM unnest(@names::text[]) AS name);
+WHERE t.id = pt.tag_id
+  AND lower(t.name) IN (SELECT lower(name) FROM unnest(@names::text[]) AS name)
+  AND (pt.sidecar_of = @photo_id::bigint
+       OR (pt.sidecar_of IS NOT NULL AND pt.photo_id = photo_top(@photo_id::bigint)
+           AND EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = @photo_id::bigint AND l.kind = 'raw')))
+  AND NOT EXISTS (
+      SELECT 1 FROM photo_links l
+      JOIN photo_tags r ON r.photo_id = l.hidden_id AND r.tag_id = pt.tag_id AND r.sidecar_of = r.photo_id
+      WHERE l.kind = 'raw' AND l.hidden_id <> @photo_id::bigint AND photo_top(l.hidden_id) = pt.photo_id
+  );
 
 -- Gives a photo, and the one it is hidden under, the description of its sidecar where they
 -- still have the one the sidecar had before.
@@ -54,3 +65,12 @@ UPDATE photos
 SET description = @description, updated_at = now()
 WHERE id IN (@photo_id::bigint, photo_top(@photo_id::bigint))
   AND purged_at IS NULL AND description = @previous AND description <> @description;
+
+-- name: GetPhotoEmbedded :one
+SELECT * FROM photo_embedded WHERE photo_id = @photo_id;
+
+-- name: SavePhotoEmbedded :one
+INSERT INTO photo_embedded (photo_id, tags, description)
+VALUES (@photo_id, @tags::text[], clean_description(@description::text))
+ON CONFLICT (photo_id) DO UPDATE SET tags = excluded.tags, description = excluded.description
+RETURNING *;

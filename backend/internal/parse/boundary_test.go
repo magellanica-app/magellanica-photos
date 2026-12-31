@@ -17,7 +17,8 @@ import (
 var pure = map[string]map[string]bool{
 	"media": names("Format", "FormatWebP", "FormatJPEG", "Settings", "DefaultSettings", "Preview",
 		"Previews", "Video", "NeedsCopy", "RotatedSize"),
-	"metadata": names("Metadata", "Camera", "Location", "Date", "Details", "TakenAt", "MotionTag"),
+	"metadata": names("Metadata", "Camera", "Location", "Date", "Details", "TakenAt", "MotionTag",
+		"Words", "EmbeddedWords", "TagNames", "HasTag"),
 }
 
 // The libraries and tools themselves are only for the reading packages.

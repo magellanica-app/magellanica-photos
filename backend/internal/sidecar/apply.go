@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/magellanica-app/magellanica-photos/backend/internal/jobs"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/metadata"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 )
 
@@ -20,10 +21,8 @@ type File struct {
 	Mtime time.Time
 }
 
-// Apply gives a photo what changed in its sidecar since it was last read, and so leaves alone
-// what the user did in the application: a tag taken off there does not come back, one added there
-// stays, and a description written or cleared there is kept. A RAW hidden under its JPEG passes
-// the tags and the description on to it.
+// Apply gives a photo what changed in its sidecar since it was last read, as jobs.ApplyWords does,
+// and the date and the place in it if the photo's own file has none.
 func Apply(ctx context.Context, pool *pgxpool.Pool, photo, owner int64, file File, data Data) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -53,23 +52,15 @@ func Apply(ctx context.Context, pool *pgxpool.Pool, photo, owner int64, file Fil
 	if err != nil {
 		return fmt.Errorf("record the sidecar: %w", err)
 	}
-	if gone := without(before.Tags, tags); len(gone) > 0 {
-		if err := queries.RemoveSidecarTags(ctx, store.RemoveSidecarTagsParams{PhotoID: photo, Names: gone}); err != nil {
-			return fmt.Errorf("remove tags: %w", err)
-		}
+	embedded, err := queries.GetPhotoEmbedded(ctx, photo)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("look up the embedded keywords: %w", err)
 	}
-	if added := without(tags, before.Tags); len(added) > 0 {
-		if err := queries.CreateTags(ctx, store.CreateTagsParams{OwnerID: owner, Names: added}); err != nil {
-			return fmt.Errorf("create tags: %w", err)
-		}
-		if err := queries.AddSidecarTags(ctx, store.AddSidecarTagsParams{PhotoID: photo, OwnerID: owner, Names: added}); err != nil {
-			return fmt.Errorf("add tags: %w", err)
-		}
-	}
-	if now.Description != before.Description {
-		if err := queries.SetSidecarDescription(ctx, store.SetSidecarDescriptionParams{PhotoID: photo, Description: now.Description, Previous: before.Description}); err != nil {
-			return fmt.Errorf("set the description: %w", err)
-		}
+	inFile := metadata.Words{Tags: embedded.Tags, Description: embedded.Description}
+	if err := jobs.ApplyWords(ctx, queries, photo, owner,
+		jobs.JoinWords(metadata.Words{Tags: before.Tags, Description: before.Description}, inFile),
+		jobs.JoinWords(metadata.Words{Tags: now.Tags, Description: now.Description}, inFile)); err != nil {
+		return err
 	}
 	// A photo not processed yet takes the date and the place when it is.
 	if err := jobs.ApplyImportedMetadata(ctx, queries, []int64{photo}); err != nil {
@@ -79,14 +70,4 @@ func Apply(ctx context.Context, pool *pgxpool.Pool, photo, owner int64, file Fil
 		return fmt.Errorf("commit: %w", err)
 	}
 	return nil
-}
-
-// without returns the names of a that are not in b.
-func without(a, b []string) (rest []string) {
-	for _, name := range a {
-		if !contains(b, name) {
-			rest = append(rest, name)
-		}
-	}
-	return rest
 }
