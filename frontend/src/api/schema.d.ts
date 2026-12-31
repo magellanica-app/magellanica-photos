@@ -309,6 +309,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/lightroom-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the current user's tokens for the Lightroom plugin, with the catalogs that use them */
+        get: operations["listLightroomTokens"];
+        put?: never;
+        /**
+         * Create a token for the Lightroom plugin
+         * @description For a user with a library folder. The server keeps only the token's hash, so this is the only response that contains it. The token opens the routes under /lightroom and nothing else, and works until it is revoked. A user can have at most 20.
+         */
+        post: operations["createLightroomToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/lightroom-tokens/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke a token of the Lightroom plugin */
+        delete: operations["deleteLightroomToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lightroom/edits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The outcome of the edits of library folder photos after a number
+         * @description For the Lightroom plugin, with its token as `Authorization: Bearer`. The plugin keeps `last` in the catalog once it has applied the edits, and asks with it the next time. Only the outcome is told: a tag added and taken off again is left out. Tag names that differ only in case are one tag.
+         */
+        get: operations["listLightroomEdits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lightroom/catalogs/{catalog}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Report the last edit a catalog has applied
+         * @description Only shown to the user. The number may go down, as when a catalog is restored from a backup.
+         */
+        put: operations["saveLightroomCatalog"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices/pair": {
         parameters: {
             query?: never;
@@ -2743,6 +2823,8 @@ export interface components {
             disabled: boolean;
             /** @description Only in the answer to a paired phone. How many days without a call end its token */
             deviceIdleDays?: number;
+            /** @description Only in the answers about oneself, and true for a user with a library folder or a token of the Lightroom plugin */
+            lightroom?: boolean;
             /** @description Only in the answer to /me, and true on the public demo, where sharing and public links are off */
             demo?: boolean;
             /** @description False for an account made by a sign-in through a provider, until it sets a password */
@@ -3048,7 +3130,7 @@ export interface components {
             /** Format: date-time */
             occurredAt: string;
             /** @enum {string} */
-            action: "login" | "upload" | "user_create" | "user_role" | "user_disable" | "user_enable" | "user_password" | "user_two_factor_reset" | "user_purge" | "password_change" | "two_factor_enable" | "two_factor_disable" | "identity_add" | "identity_remove" | "app_password_create" | "app_password_delete" | "session_end" | "device_pair" | "device_remove" | "photo_share" | "album_share" | "link_create" | "link_delete" | "album_delete" | "trash_empty" | "photo_purge" | "folder_add" | "folder_change" | "folder_remove" | "import_start" | "import_stop" | "settings_change";
+            action: "login" | "upload" | "user_create" | "user_role" | "user_disable" | "user_enable" | "user_password" | "user_two_factor_reset" | "user_purge" | "password_change" | "two_factor_enable" | "two_factor_disable" | "identity_add" | "identity_remove" | "app_password_create" | "app_password_delete" | "lightroom_connect" | "lightroom_disconnect" | "session_end" | "device_pair" | "device_remove" | "photo_share" | "album_share" | "link_create" | "link_delete" | "album_delete" | "trash_empty" | "photo_purge" | "folder_add" | "folder_change" | "folder_remove" | "import_start" | "import_stop" | "settings_change";
             /** @description A login is succeeded, rejected, invalid_request or error; an upload is accepted, duplicate, restored, rejected or error */
             outcome: string;
             httpStatus: number;
@@ -3273,6 +3355,69 @@ export interface components {
         NewAppPassword: components["schemas"]["AppPassword"] & {
             /** @description Four groups of five characters, shown only once */
             password: string;
+        };
+        LightroomToken: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            catalogs: {
+                name: string;
+                /**
+                 * Format: date-time
+                 * @description When the catalog last reported
+                 */
+                seenAt: string;
+                /**
+                 * Format: int64
+                 * @description Photos with edits the catalog has not taken yet
+                 */
+                waiting: number;
+            }[];
+        };
+        NewLightroomToken: components["schemas"]["LightroomToken"] & {
+            /** @description Shown only once */
+            token: string;
+        };
+        LightroomEdits: {
+            /** @description The server's numbers are behind the one asked for, as after a restore from a dump. There are no photos in the answer, and the plugin has to ask again from 0 */
+            reset: boolean;
+            /**
+             * Format: int64
+             * @description The number to ask with next, once these edits are applied
+             */
+            last: number;
+            /** @description Ask again with `last` at once */
+            more: boolean;
+            folders: {
+                /** Format: int64 */
+                id: number;
+                /** @description Relative to the library folders mount */
+                path: string;
+            }[];
+            photos: {
+                /** Format: int64 */
+                id: number;
+                /**
+                 * Format: int64
+                 * @description The id of the library folder
+                 */
+                folder: number;
+                /** @description Where the file is now, in the folder, with slashes */
+                path: string;
+                add: string[];
+                remove: string[];
+                /** @description The change of the description, or null */
+                description: {
+                    before: string;
+                    after: string;
+                } | null;
+                /** @description The photo was deleted for good and its file stayed. The rest is empty then */
+                deleted: boolean;
+            }[];
         };
         Tag: {
             /** Format: int64 */
@@ -3863,6 +4008,130 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["Error"];
+        };
+    };
+    listLightroomTokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tokens, oldest first, without the tokens themselves */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LightroomToken"][];
+                };
+            };
+        };
+    };
+    createLightroomToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["Name"];
+        responses: {
+            /** @description The new token */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewLightroomToken"];
+                };
+            };
+            400: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteLightroomToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The token no longer works, and what its catalogs reported is forgotten */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    listLightroomEdits: {
+        parameters: {
+            query: {
+                /** @description The last number the catalog has applied, 0 for the first time */
+                after: number;
+                /** @description Up to 500 photo ids, separated by commas, to ask only for the edits of photos that were not found at their paths before. `last` then says nothing about other photos. */
+                photos?: string;
+                /** @description How many edits to look at in one answer */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The edits, and all library folders of the user */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LightroomEdits"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+        };
+    };
+    saveLightroomCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An id the plugin made for the catalog and keeps in it */
+                catalog: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** Format: int64 */
+                    last: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Noted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     pairDevice: {

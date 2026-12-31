@@ -25,7 +25,7 @@ WITH folder AS (
     ON CONFLICT (path) DO UPDATE SET path = excluded.path RETURNING id
 ), file AS (
     INSERT INTO photo_files (folder_id, path, photo_id, size, mtime)
-    SELECT id, $2::bigint || '.jpg', $2, 1, now() FROM folder
+    SELECT folder.id, $2::bigint || '.jpg', $2, p.size, now() FROM folder, photos p WHERE p.id = $2
 )
 UPDATE photos SET source_path = 'lightroom/' || $2::bigint || '.jpg' WHERE id = $2`, owner, id)
 		if err != nil {

@@ -2,6 +2,7 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { t } from '../i18n'
+import { useAuthStore } from '../stores/auth'
 import { viewerFields } from './viewerFields'
 
 // Keep links to the old headings working when several now share one panel.
@@ -37,6 +38,11 @@ export const profileSections = computed(() => [
     id: 'profile-webdav', group: t('settings.connections'), icon: 'fa-folder-open', title: 'WebDAV',
     terms: [t('profile.webdav'), t('profile.appPasswords'), t('profile.folderAlbums'), 'PhotoSync', 'FolderSync'],
   },
+  // The plugin takes over edits of photos in library folders only. A token left from one can still be revoked.
+  ...(useAuthStore().user?.lightroom ? [{
+    id: 'profile-lightroom', group: t('settings.connections'), icon: 'fa-camera', title: 'Lightroom',
+    terms: [t('lightroom.token'), t('lightroom.catalogs'), 'Lightroom Classic'],
+  }] : []),
 ])
 
 export const adminSections = computed(() => [

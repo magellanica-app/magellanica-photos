@@ -27,6 +27,9 @@ type userJSON struct {
 	DeviceIdleDays *int `json:"deviceIdleDays,omitempty"`
 	// Demo is only in the answer to /me, on the public demo, where sharing is off.
 	Demo bool `json:"demo,omitempty"`
+	// Lightroom is only in the user's own answers: true for one with a library folder or a token of
+	// the Lightroom plugin.
+	Lightroom bool `json:"lightroom,omitempty"`
 	// HasPassword is false for an account made by a sign-in through a provider, until it sets one.
 	HasPassword bool `json:"hasPassword"`
 	// TwoFactor is true when signing in with the password asks for a code as well.

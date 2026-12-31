@@ -6,6 +6,8 @@ package store
 
 import (
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type ActivityEvent struct {
@@ -168,6 +170,14 @@ type LibraryFolder struct {
 	LastResult       []byte
 	LastError        *string
 	DeleteFilesSince *time.Time
+}
+
+type LightroomCatalog struct {
+	TokenID  int64
+	Catalog  pgtype.UUID
+	Name     string
+	LastEdit int64
+	SeenAt   time.Time
 }
 
 type MediaSetting struct {

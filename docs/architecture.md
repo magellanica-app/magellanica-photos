@@ -44,6 +44,7 @@ How the application is built and the decisions that shape it. The [diagrams](dia
 | Tags, favorites, archive, people | Personal to each user | Other users' names and choices stay private |
 | WebDAV | A virtual folder tree per user, whose files point to photos. Deleting there never deletes from the library. Only app passwords work | Sync apps delete on the server what was cleared from the phone, and a lost phone can be revoked alone |
 | Paired phones | A device token reaches only its owner's own photos. It may upload, tag, favorite, fill albums and move photos to the trash, but not delete for good, share or change the account | What a stolen phone can do is limited and can be undone |
+| Lightroom plugin | A token of its own kind reads the list of edits to the user's library folder photos and nothing else. The catalog keeps the number of the last edit it applied, not the server | The token lies on a computer for years, and a catalog restored from a backup must get the later edits again |
 | Map | The browser loads tiles from OpenStreetMap, which sees the viewer's address and the area viewed | Self-hosted tiles take gigabytes |
 | Place names | Looked up in a GeoNames copy in the database, so coordinates never leave the NAS | A public geocoder would receive the location of every photo |
 
@@ -91,7 +92,7 @@ The schema is in `backend/db/migrations`. The main tables:
 
 | Area | Tables |
 |---|---|
-| Accounts | `users`, `sessions`, `user_identities`, `totp_recovery_codes`, `app_passwords` (WebDAV passwords and device tokens), `device_pairings` |
+| Accounts | `users`, `sessions`, `user_identities`, `totp_recovery_codes`, `app_passwords` (WebDAV passwords, device and Lightroom tokens), `device_pairings` |
 | Photos | `photos` (videos too, told apart by MIME type), `photo_links`, `photo_places` |
 | Organization | `albums`, `album_photos`, `tags`, `photo_tags`, `photo_favorites`, `photo_archive` |
 | Sharing | `photo_shares`, `album_shares`, `album_links` |

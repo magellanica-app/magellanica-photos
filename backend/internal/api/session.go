@@ -208,7 +208,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.ownJSON(user))
+	writeJSON(w, http.StatusOK, s.ownJSON(r, user))
 }
 
 const (
@@ -253,7 +253,7 @@ func (s *server) setSessionCookie(w http.ResponseWriter, value string, expires t
 }
 
 func (s *server) getMe(w http.ResponseWriter, r *http.Request) {
-	user := s.ownJSON(currentUser(r))
+	user := s.ownJSON(r, currentUser(r))
 	if fromDevice(r) {
 		user.TimelineIncludesShared = false
 		// A phone is told its window, as it cannot be told by the server when it stays away.
@@ -396,7 +396,7 @@ func (s *server) updateMe(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	writeJSON(w, http.StatusOK, s.ownJSON(user))
+	writeJSON(w, http.StatusOK, s.ownJSON(r, user))
 }
 
 func (s *server) changePassword(w http.ResponseWriter, r *http.Request) {

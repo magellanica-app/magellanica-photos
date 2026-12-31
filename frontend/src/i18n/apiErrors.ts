@@ -22,6 +22,7 @@ const known: Known[] = [
   [/^this folder is already linked to an album$/, () => t('apiErrors.folderLinked')],
   [/^a user can link at most (\d+) folders$/, (m) => t('apiErrors.folderLimit', { max: m[1] })],
   [/^a user can have at most (\d+) app passwords$/, (m) => t('apiErrors.appPasswordLimit', { max: m[1] })],
+  [/^a user can have at most (\d+) Lightroom tokens$/, (m) => t('apiErrors.lightroomLimit', { max: m[1] })],
   [/^a user can have at most (\d+) paired phones$/, (m) => t('apiErrors.phoneLimit', { max: m[1] })],
   [/^open this page over https, or set PUBLIC_URL/, () => t('apiErrors.pairingNeedsHttps')],
   [/^the file is too large$/, () => t('apiErrors.fileTooLarge')],

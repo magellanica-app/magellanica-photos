@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -84,9 +85,14 @@ func (s *server) demoHasRoom(ctx context.Context) (bool, error) {
 }
 
 // ownJSON is a user as they see themselves in the answers to sign-in and /me, which tell the web
-// client whether it is the demo, where sharing is off.
-func (s *server) ownJSON(u store.User) userJSON {
+// client whether it is the demo, where sharing is off, and whether to show the Lightroom settings.
+func (s *server) ownJSON(r *http.Request, u store.User) userJSON {
 	out := toUserJSON(u)
 	out.Demo = s.DemoMode
+	uses, err := s.Queries.UsesLightroom(r.Context(), u.ID)
+	if err != nil {
+		slog.WarnContext(r.Context(), "look up Lightroom tokens", "error", err)
+	}
+	out.Lightroom = uses
 	return out
 }

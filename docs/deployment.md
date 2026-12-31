@@ -631,6 +631,12 @@ This works on the same installation or on a new one. Use the same version of the
    docker compose exec backup psql -c "SELECT setval(pg_get_serial_sequence('photos', 'id'), nextval(pg_get_serial_sequence('photos', 'id')) + 1000000)"
    ```
 
+   Do the same for the edits that the Lightroom plugin takes over, as each catalog remembers the number of the last one it took. A dump of 0.9.0 or older has no such table and the command answers that `folder_edits` does not exist: go on without it.
+
+   ```sh
+   docker compose exec backup psql -c "SELECT setval(pg_get_serial_sequence('folder_edits', 'id'), nextval(pg_get_serial_sequence('folder_edits', 'id')) + 1000000)"
+   ```
+
 6. If the dump was made before the installation got its [database role](#database-role), hand the restored database to it:
 
    ```sh

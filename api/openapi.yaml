@@ -462,6 +462,136 @@ paths:
           description: The password no longer logs in
         "404":
           $ref: "#/components/responses/Error"
+  /me/lightroom-tokens:
+    get:
+      operationId: listLightroomTokens
+      summary: List the current user's tokens for the Lightroom plugin, with the catalogs that use them
+      responses:
+        "200":
+          description: The tokens, oldest first, without the tokens themselves
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LightroomToken"
+    post:
+      operationId: createLightroomToken
+      summary: Create a token for the Lightroom plugin
+      description: >-
+        For a user with a library folder. The server keeps only the token's hash,
+        so this is the only response that contains it. The token opens the routes
+        under /lightroom and nothing else, and works until it is revoked. A user
+        can have at most 20.
+      requestBody:
+        $ref: "#/components/requestBodies/Name"
+      responses:
+        "201":
+          description: The new token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewLightroomToken"
+        "400":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /me/lightroom-tokens/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    delete:
+      operationId: deleteLightroomToken
+      summary: Revoke a token of the Lightroom plugin
+      responses:
+        "204":
+          description: The token no longer works, and what its catalogs reported is forgotten
+        "404":
+          $ref: "#/components/responses/Error"
+  /lightroom/edits:
+    get:
+      operationId: listLightroomEdits
+      summary: The outcome of the edits of library folder photos after a number
+      description: >-
+        For the Lightroom plugin, with its token as `Authorization: Bearer`. The
+        plugin keeps `last` in the catalog once it has applied the edits, and asks
+        with it the next time. Only the outcome is told: a tag added and taken off
+        again is left out. Tag names that differ only in case are one tag.
+      security: []
+      parameters:
+        - name: after
+          in: query
+          required: true
+          description: The last number the catalog has applied, 0 for the first time
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: photos
+          in: query
+          description: >-
+            Up to 500 photo ids, separated by commas, to ask only for the edits of
+            photos that were not found at their paths before. `last` then says
+            nothing about other photos.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: How many edits to look at in one answer
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2000
+            default: 2000
+      responses:
+        "200":
+          description: The edits, and all library folders of the user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LightroomEdits"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+  /lightroom/catalogs/{catalog}:
+    put:
+      operationId: saveLightroomCatalog
+      summary: Report the last edit a catalog has applied
+      description: Only shown to the user. The number may go down, as when a catalog is restored from a backup.
+      security: []
+      parameters:
+        - name: catalog
+          in: path
+          required: true
+          description: An id the plugin made for the catalog and keeps in it
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, last]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                last:
+                  type: integer
+                  format: int64
+                  minimum: 0
+      responses:
+        "204":
+          description: Noted
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
   /devices/pair:
     post:
       operationId: pairDevice
@@ -4312,6 +4442,9 @@ components:
         deviceIdleDays:
           description: Only in the answer to a paired phone. How many days without a call end its token
           type: integer
+        lightroom:
+          description: Only in the answers about oneself, and true for a user with a library folder or a token of the Lightroom plugin
+          type: boolean
         demo:
           description: Only in the answer to /me, and true on the public demo, where sharing and public links are off
           type: boolean
@@ -4817,7 +4950,7 @@ components:
           format: date-time
         action:
           type: string
-          enum: [login, upload, user_create, user_role, user_disable, user_enable, user_password, user_two_factor_reset, user_purge, password_change, two_factor_enable, two_factor_disable, identity_add, identity_remove, app_password_create, app_password_delete, session_end, device_pair, device_remove, photo_share, album_share, link_create, link_delete, album_delete, trash_empty, photo_purge, folder_add, folder_change, folder_remove, import_start, import_stop, settings_change]
+          enum: [login, upload, user_create, user_role, user_disable, user_enable, user_password, user_two_factor_reset, user_purge, password_change, two_factor_enable, two_factor_disable, identity_add, identity_remove, app_password_create, app_password_delete, lightroom_connect, lightroom_disconnect, session_end, device_pair, device_remove, photo_share, album_share, link_create, link_delete, album_delete, trash_empty, photo_purge, folder_add, folder_change, folder_remove, import_start, import_stop, settings_change]
         outcome:
           description: A login is succeeded, rejected, invalid_request or error; an upload is accepted, duplicate, restored, rejected or error
           type: string
@@ -5156,6 +5289,113 @@ components:
             password:
               description: Four groups of five characters, shown only once
               type: string
+    LightroomToken:
+      type: object
+      required: [id, name, createdAt, lastUsedAt, catalogs]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: [string, "null"]
+          format: date-time
+        catalogs:
+          type: array
+          items:
+            type: object
+            required: [name, seenAt, waiting]
+            properties:
+              name:
+                type: string
+              seenAt:
+                description: When the catalog last reported
+                type: string
+                format: date-time
+              waiting:
+                description: Photos with edits the catalog has not taken yet
+                type: integer
+                format: int64
+    NewLightroomToken:
+      allOf:
+        - $ref: "#/components/schemas/LightroomToken"
+        - type: object
+          required: [token]
+          properties:
+            token:
+              description: Shown only once
+              type: string
+    LightroomEdits:
+      type: object
+      required: [reset, last, more, folders, photos]
+      properties:
+        reset:
+          description: >-
+            The server's numbers are behind the one asked for, as after a restore
+            from a dump. There are no photos in the answer, and the plugin has to
+            ask again from 0
+          type: boolean
+        last:
+          description: The number to ask with next, once these edits are applied
+          type: integer
+          format: int64
+        more:
+          description: Ask again with `last` at once
+          type: boolean
+        folders:
+          type: array
+          items:
+            type: object
+            required: [id, path]
+            properties:
+              id:
+                type: integer
+                format: int64
+              path:
+                description: Relative to the library folders mount
+                type: string
+        photos:
+          type: array
+          items:
+            type: object
+            required: [id, folder, path, add, remove, description, deleted]
+            properties:
+              id:
+                type: integer
+                format: int64
+              folder:
+                description: The id of the library folder
+                type: integer
+                format: int64
+              path:
+                description: Where the file is now, in the folder, with slashes
+                type: string
+              add:
+                type: array
+                items:
+                  type: string
+              remove:
+                type: array
+                items:
+                  type: string
+              description:
+                description: The change of the description, or null
+                oneOf:
+                  - type: object
+                    required: [before, after]
+                    properties:
+                      before:
+                        type: string
+                      after:
+                        type: string
+                  - type: "null"
+              deleted:
+                description: The photo was deleted for good and its file stayed. The rest is empty then
+                type: boolean
     Tag:
       type: object
       required: [id, name, photoCount]

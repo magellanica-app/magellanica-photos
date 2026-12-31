@@ -17,6 +17,7 @@ import {
 } from '../api/client'
 import AppFormGroup from '../components/AppFormGroup.vue'
 import AppPasswordDialog from '../components/AppPasswordDialog.vue'
+import LightroomSettings from '../components/LightroomSettings.vue'
 import PageSections from '../components/PageSections.vue'
 import PairPhoneDialog from '../components/PairPhoneDialog.vue'
 import ChangePasswordDialog from '../components/ChangePasswordDialog.vue'
@@ -675,6 +676,8 @@ onMounted(showLinkOutcome)
         <FolderAlbumDialog v-model="folderAlbumDialog" @created="linked" />
       </section>
     </template>
+
+    <LightroomSettings v-else-if="section.id === 'profile-lightroom'" />
 
     <div v-if="['profile-language', 'profile-viewer', 'profile-faces'].includes(section.id)" class="text-medium-emphasis">
       <v-icon icon="fa-circle-check" color="success" />
