@@ -304,6 +304,13 @@ LIMIT @max_rows;
 WITH unlinked AS (DELETE FROM photo_links l WHERE l.shown_id = @id OR l.hidden_id = @id)
 UPDATE photos SET deleted_at = coalesce(deleted_at, now()), updated_at = now() WHERE id = @id;
 
+-- Whether a photo was deleted permanently and the scans found its file gone, with no copy left in a
+-- library folder. There is nothing to keep out then, and the same file is a new photo.
+-- name: IsPurgedPhotoGone :one
+SELECT (EXISTS (SELECT 1 FROM photos p WHERE p.id = @photo_id::bigint AND p.purged_at IS NOT NULL)
+   AND EXISTS (SELECT 1 FROM photo_files f WHERE f.photo_id = @photo_id AND f.state = 'source' AND f.missing_since IS NOT NULL)
+   AND NOT EXISTS (SELECT 1 FROM photo_files f WHERE f.photo_id = @photo_id AND f.missing_since IS NULL))::boolean;
+
 -- Files tied to a photo that is forgotten would be known to the scans and never come in again.
 -- name: ForgetFilesOfPhoto :exec
 DELETE FROM photo_files WHERE photo_id = @photo_id::bigint;

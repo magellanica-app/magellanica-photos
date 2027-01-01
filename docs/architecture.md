@@ -28,7 +28,7 @@ How the application is built and the decisions that shape it. The [diagrams](dia
 | Deleting files in library folders | Off unless an administrator turns it on for a folder. Only a permanent delete by the owner in the browser does it, only for the files the dialog listed, and only if they are as the last scan read them | The files are the owner's only originals, and another program works with them |
 | Links in library folders | Symbolic links are never followed. Whoever can write to the share is trusted | A link could point at another user's files |
 | Trash | No automatic expiry. Only the owner restores or permanently deletes | Nothing is lost by waiting |
-| Permanently deleted photos | The hash stays. Scans, WebDAV and phones do not bring the photo back; an upload in the browser does | Scanning a folder again must not undo a deletion |
+| Permanently deleted photos | The hash stays. Scans, WebDAV and phones do not bring the photo back; an upload in the browser does, and so does a library folder's file that two scans in a row missed and that is back | Scanning a folder again must not undo a deletion |
 | Versions | `photo_links` hides one file under another: a Live Photo's video, the original of an edited copy, or a RAW under its JPEG. Hidden files leave every list and follow the top photo into and out of the trash | One item in the timeline, with no file lost |
 | Live Photos | Paired by Apple's `ContentIdentifier`, never by name or time | Names repeat, and would join unrelated files |
 | Disk space | Every volume keeps a reserve, 1 GB by default, below which nothing new is written there | A full disk can stop the database |

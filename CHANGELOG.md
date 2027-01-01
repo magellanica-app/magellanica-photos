@@ -17,6 +17,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 - When the RAW of a RAW + JPEG pair is deleted from a library folder and the JPEG is kept, the photo no longer shows a RAW that cannot be opened, and the folder does not count it as missing. When the JPEG is deleted and the RAW is kept, only the JPEG goes to the trash, and the RAW takes its place with its albums, tags and description.
 - Fields, menus and outlined buttons have the same light border.
 - A library folder can be removed with its photos still in it: they leave the application and the files stay.
+- A photo deleted permanently whose file also went from its library folder comes back as a new photo when the file does. Until now it stayed hidden.
 - **Files** of a library folder shows its history: what the scans found with each file and when, for any period, until it is cleared. Before, it listed only the files with a problem.
 - Files of a library folder that were "still being copied" during a scan are read a minute or two later, not after the folder's interval, and a file whose modification time lies in the future no longer waits until then.
 - A plugin for Lightroom Classic brings the tags and descriptions changed in the application into its catalog when Lightroom starts, and marks there the photos deleted for good, see "Lightroom Classic" in the deployment guide. Changes are recorded from this version on; **Write existing tags** in the profile adds the earlier ones.

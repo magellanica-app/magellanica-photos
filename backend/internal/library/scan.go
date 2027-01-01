@@ -451,6 +451,16 @@ func (r *scanRun) known(ctx context.Context, row store.PhotoFile, f listed) erro
 	case stateFailed:
 		// Whatever went wrong may be over: every scan tries a failed file again.
 	default:
+		if row.MissingSince != nil && row.PhotoID != nil {
+			forgotten, err := r.forgetPurged(ctx, *row.PhotoID)
+			if err != nil {
+				return err
+			}
+			if forgotten {
+				delete(r.rows, f.path)
+				return r.add(ctx, f)
+			}
+		}
 		return r.knownSource(ctx, row, f, changed)
 	}
 	// What the file was may no longer be what is there: look at it as a new file.
@@ -460,6 +470,35 @@ func (r *scanRun) known(ctx context.Context, row store.PhotoFile, f listed) erro
 	}
 	delete(r.rows, f.path)
 	return r.add(ctx, f)
+}
+
+// forgetPurged drops what is left of a photo that was deleted permanently and whose file went from
+// the folders too, now that the file is back, and tells whether it did. The file is a new photo then.
+func (r *scanRun) forgetPurged(ctx context.Context, photoID int64) (forgotten bool, err error) {
+	photo, err := r.queries.GetPhoto(ctx, photoID)
+	if err != nil {
+		return false, fmt.Errorf("look up photo: %w", err)
+	}
+	if photo.PurgedAt == nil {
+		return false, nil
+	}
+	err = pgx.BeginFunc(ctx, r.Ingest.Pool, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		if err := q.LockPhotoFile(ctx, store.LockPhotoFileParams{OwnerID: photo.OwnerID, Sha256: photo.Sha256}); err != nil {
+			return err
+		}
+		if forgotten, err = q.IsPurgedPhotoGone(ctx, photoID); err != nil || !forgotten {
+			return err
+		}
+		if err := q.ForgetFilesOfPhoto(ctx, photoID); err != nil {
+			return err
+		}
+		return q.DeletePurgedPhoto(ctx, photoID)
+	})
+	if err != nil {
+		return false, fmt.Errorf("forget a deleted photo: %w", err)
+	}
+	return forgotten, nil
 }
 
 // knownSource handles a file that is the source of a photo.
@@ -640,6 +679,13 @@ func (r *scanRun) add(ctx context.Context, f listed) error {
 	}
 	switch {
 	case existing.PurgedAt != nil:
+		forgotten, err := r.forgetPurged(ctx, existing.ID)
+		if err != nil {
+			return err
+		}
+		if forgotten {
+			return r.add(ctx, f)
+		}
 		r.result.Purged++
 		return r.recordWith(ctx, f, &existing.ID, stateDuplicate, "purged", nil, 0)
 	case existing.SourcePath != nil && *existing.SourcePath == source:

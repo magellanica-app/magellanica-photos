@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ingest"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/jobs"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
@@ -356,6 +358,76 @@ func TestFolderWithWaitingFilesIsDueSoon(t *testing.T) {
 	}
 	if due("40 seconds") {
 		t.Error("the folder is due before its interval with nothing waiting")
+	}
+}
+
+// A photo deleted everywhere and brought back is a new one, in whatever order it was deleted and
+// wherever the file comes back. While its file is there, a deleted photo stays out.
+func TestDeletedPhotoWhoseFileWentComesBackAsNew(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		purgeFirst bool
+		back       string
+		copyStays  bool
+	}{
+		{"the file went first", false, "a.jpg", false},
+		{"the photo went first", true, "a.jpg", false},
+		{"back under another name", false, "sub/b.jpg", false},
+		{"a copy stayed", true, "a.jpg", true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			e := setup(t)
+			ctx := context.Background()
+			e.put("a.jpg", "landscape.jpg")
+			e.put("other.jpg", "rotated.jpg")
+			e.scan()
+			old := e.photoAt("a.jpg").ID
+			if test.copyStays {
+				e.put("copy.jpg", "landscape.jpg")
+				e.scan()
+			}
+			purge := func() {
+				t.Helper()
+				if err := e.queries.TrashPhotos(ctx, store.TrashPhotosParams{Ids: []int64{old}, ActorID: e.owner}); err != nil {
+					t.Fatal(err)
+				}
+				if err := e.service.Ingest.Purge(ctx, e.owner, old, ingest.PurgeOptions{}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if test.purgeFirst {
+				purge()
+			}
+			if err := os.Remove(filepath.Join(e.layout.Folders, "lightroom", "a.jpg")); err != nil {
+				t.Fatal(err)
+			}
+			e.scan()
+			e.scan()
+			if !test.purgeFirst {
+				purge()
+			}
+			e.put(test.back, "landscape.jpg")
+			res := e.scan()
+			if test.copyStays {
+				if p, err := e.queries.GetPhoto(ctx, old); err != nil || p.PurgedAt == nil || res.Added != 0 {
+					t.Errorf("scan = %+v, want the photo to stay deleted", res)
+				}
+				return
+			}
+			if res.Added != 1 || res.Returned != 0 {
+				t.Fatalf("scan = %+v, want a new photo", res)
+			}
+			p := e.photoAt(test.back)
+			if p.ID == old || p.PurgedAt != nil || p.DeletedAt != nil || e.processJobs(p.ID) != 1 {
+				t.Errorf("photo = %+v, want a new one that is shown", p)
+			}
+			if _, err := e.queries.GetPhoto(ctx, old); !errors.Is(err, pgx.ErrNoRows) {
+				t.Errorf("the deleted photo is still known: %v", err)
+			}
+			if res := e.scan(); res.Added != 0 || res.Missing != 0 {
+				t.Errorf("another scan = %+v", res)
+			}
+		})
 	}
 }
 

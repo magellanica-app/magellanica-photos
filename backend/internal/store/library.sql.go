@@ -288,6 +288,21 @@ func (q *Queries) InsertPhotoFile(ctx context.Context, arg InsertPhotoFileParams
 	return i, err
 }
 
+const isPurgedPhotoGone = `-- name: IsPurgedPhotoGone :one
+SELECT (EXISTS (SELECT 1 FROM photos p WHERE p.id = $1::bigint AND p.purged_at IS NOT NULL)
+   AND EXISTS (SELECT 1 FROM photo_files f WHERE f.photo_id = $1 AND f.state = 'source' AND f.missing_since IS NOT NULL)
+   AND NOT EXISTS (SELECT 1 FROM photo_files f WHERE f.photo_id = $1 AND f.missing_since IS NULL))::boolean
+`
+
+// Whether a photo was deleted permanently and the scans found its file gone, with no copy left in a
+// library folder. There is nothing to keep out then, and the same file is a new photo.
+func (q *Queries) IsPurgedPhotoGone(ctx context.Context, photoID int64) (bool, error) {
+	row := q.db.QueryRow(ctx, isPurgedPhotoGone, photoID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const keepPhotoFaces = `-- name: KeepPhotoFaces :exec
 UPDATE face_scans s SET sha256 = p.sha256, rescan = true
 FROM photos p
