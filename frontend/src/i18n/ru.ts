@@ -330,6 +330,7 @@ const ru: typeof en = {
     sharedBy: 'Поделился {owner}',
     similar: 'Похожие фото',
     stopMotion: 'Остановить движение',
+    rawUnreadable: 'Этот RAW нельзя показать',
     videoUnsupported: 'Этот браузер не может воспроизвести это видео',
     videoUnsupportedText: 'Скачайте его, чтобы посмотреть в другом проигрывателе.',
     videoPreparing: 'Видео готовится',

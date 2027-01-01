@@ -227,6 +227,41 @@ func TestEmbeddedWordsOfPair(t *testing.T) {
 	jpeg.want("RAW", "jpeg", "new")
 }
 
+// A RAW that cannot be decoded goes under its JPEG, whichever of the two came first, and a JPEG
+// that cannot be read never covers a RAW.
+func TestUndecodableRAWGoesUnderItsJPEG(t *testing.T) {
+	taken := []string{"-DateTimeOriginal=2021:12:15 08:48:47", "-SubSecTimeOriginal=1", "-Make=SONY", "-Model=ILCE-7RM4"}
+	// A compression LibRaw does not know, as JPEG XL is to it, and no preview inside.
+	broken := append([]string{"-m", "-IFD1:all=", "-IFD0:Compression=52546"}, taken...)
+	for _, jpegFirst := range []bool{true, false} {
+		e := setup(t)
+		var raw, jpeg *folderFile
+		if jpegFirst {
+			jpeg = addToFolder(t, e, "a.jpg", "landscape.jpg", taken...)
+		}
+		raw = addToFolder(t, e, "a.dng", "rotated.dng", broken...)
+		if !jpegFirst {
+			jpeg = addToFolder(t, e, "a.jpg", "landscape.jpg", taken...)
+		}
+		if photo := raw.photo(); photo.Status != "failed" || len(photo.Exif) == 0 {
+			t.Fatalf("the DNG is %s with tags %s, want it failed with its tags", photo.Status, photo.Exif)
+		}
+		versions, err := e.queries.ListPhotoVersions(context.Background(), jpeg.id)
+		if err != nil || len(versions) != 1 || versions[0].ID != raw.id || versions[0].Kind != "raw" {
+			t.Fatalf("JPEG first %v: versions = %+v, %v, want the RAW", jpegFirst, versions, err)
+		}
+		if !jpeg.photo().HasRaw {
+			t.Error("the JPEG is not marked as having a RAW")
+		}
+
+		raw.exec("DELETE FROM photo_links")
+		raw.exec("UPDATE photos SET status = 'failed' WHERE id = $1", jpeg.id)
+		if n, err := jobs.LinkVersions(context.Background(), e.pool, nil, nil); err != nil || n != 0 {
+			t.Errorf("linked %d under a JPEG that failed, %v", n, err)
+		}
+	}
+}
+
 // Both files of a pair hold a keyword: the RAW decides, whichever of the two was read first.
 func TestSharedKeywordOfPair(t *testing.T) {
 	for _, jpegFirst := range []bool{true, false} {

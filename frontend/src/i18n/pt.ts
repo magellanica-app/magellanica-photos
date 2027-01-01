@@ -330,6 +330,7 @@ const pt: typeof en = {
     sharedBy: 'Compartilhada por {owner}',
     similar: 'Fotos semelhantes',
     stopMotion: 'Parar o movimento',
+    rawUnreadable: 'Este arquivo RAW não pode ser exibido',
     videoUnsupported: 'Este navegador não consegue reproduzir este vídeo',
     videoUnsupportedText: 'Baixe-o para assistir em outro reprodutor.',
     videoPreparing: 'O vídeo está sendo preparado',

@@ -403,6 +403,9 @@ function canShowOriginal(photo: Photo) {
   return photo.ownerId === auth.user?.id && !isVideo(photo) && !rawFormats.has(photo.mime) && !undecodable.has(photo.mime) && !photo.rotation
 }
 
+// The RAW under a JPEG may be one the application cannot decode: it has no preview.
+const unreadable = computed(() => shown.value.status === 'failed')
+
 // What the download button offers: the owner chooses the original or the file without metadata;
 // others get only the latter.
 const downloads = computed(() => {
@@ -410,7 +413,11 @@ const downloads = computed(() => {
   const stripped = video.value
     ? { key: 'clean', text: t('viewer.downloadVideoClean'), href: downloadUrl(id, 'clean') }
     : { key: 'preview', text: t('viewer.downloadPreview'), href: downloadUrl(id, 'preview') }
-  return ownItem.value ? [{ key: 'original', text: t('viewer.downloadOriginal'), href: downloadUrl(id, 'original') }, stripped] : [stripped]
+  if (!ownItem.value) {
+    return [stripped]
+  }
+  const own = { key: 'original', text: t('viewer.downloadOriginal'), href: downloadUrl(id, 'original') }
+  return unreadable.value ? [own] : [own, stripped]
 })
 
 // A video plays in place of the photo once the user starts it: stepping
@@ -1171,6 +1178,12 @@ onBeforeUnmount(() => {
                 <v-btn :href="downloads[0].href" prepend-icon="fa-download" variant="flat" class="mt-3" :text="downloads[0].text" />
               </div>
             </template>
+          </div>
+          <div v-else-if="unreadable" class="slide">
+            <div class="unplayable" data-testid="raw-unreadable">
+              <div>{{ t('viewer.rawUnreadable') }}</div>
+              <v-btn v-if="ownItem" :href="downloads[0].href" prepend-icon="fa-download" variant="flat" class="mt-3" :text="downloads[0].text" />
+            </div>
           </div>
           <div v-else class="slide">
             <video

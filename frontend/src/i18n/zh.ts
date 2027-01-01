@@ -329,6 +329,7 @@ const zh: typeof en = {
     sharedBy: '由 {owner} 共享',
     similar: '相似照片',
     stopMotion: '停止动态效果',
+    rawUnreadable: '无法显示此 RAW 文件',
     videoUnsupported: '此浏览器无法播放此视频',
     videoUnsupportedText: '请下载后用其他播放器观看。',
     videoPreparing: '正在准备视频',

@@ -329,6 +329,7 @@ const ko: typeof en = {
     sharedBy: '{owner} 님이 공유함',
     similar: '비슷한 사진',
     stopMotion: '움직임 정지',
+    rawUnreadable: '이 RAW 파일은 표시할 수 없습니다',
     videoUnsupported: '이 브라우저에서는 이 동영상을 재생할 수 없습니다',
     videoUnsupportedText: '다운로드해서 다른 플레이어로 보세요.',
     videoPreparing: '동영상을 준비하는 중입니다',

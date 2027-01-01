@@ -21,6 +21,7 @@ Changes in each release. Add changes under "Unreleased" as they are made; `make 
 - **Files** of a library folder shows its history: what the scans found with each file and when, for any period, until it is cleared. Before, it listed only the files with a problem.
 - Files of a library folder that were "still being copied" during a scan are read a minute or two later, not after the folder's interval, and a file whose modification time lies in the future no longer waits until then.
 - A plugin for Lightroom Classic brings the tags and descriptions changed in the application into its catalog when Lightroom starts, and marks there the photos deleted for good, see "Lightroom Classic" in the deployment guide. Changes are recorded from this version on; **Write existing tags** in the profile adds the earlier ones.
+- A RAW that the application cannot decode is put under its JPEG like any other. Until now it stayed next to it as a photo of its own without a preview. The viewer says that such a RAW cannot be shown and offers its original. Press **Retry failed photos** on the administration page once to pair those already in the library.
 
 ## 0.9.0 - 2026-12-29
 

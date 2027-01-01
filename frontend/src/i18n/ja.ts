@@ -329,6 +329,7 @@ const ja: typeof en = {
     sharedBy: '{owner} が共有',
     similar: '類似の写真',
     stopMotion: '動きを停止',
+    rawUnreadable: 'このRAWファイルは表示できません',
     videoUnsupported: 'このブラウザではこの動画を再生できません',
     videoUnsupportedText: 'ダウンロードして別のプレーヤーで視聴してください。',
     videoPreparing: '動画を準備しています',

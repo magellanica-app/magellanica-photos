@@ -329,6 +329,7 @@ const de: typeof en = {
     sharedBy: 'Geteilt von {owner}',
     similar: 'Ähnliche Fotos',
     stopMotion: 'Bewegung anhalten',
+    rawUnreadable: 'Diese RAW-Datei kann nicht angezeigt werden',
     videoUnsupported: 'Dieser Browser kann dieses Video nicht abspielen',
     videoUnsupportedText: 'Lade es herunter, um es in einem anderen Player anzusehen.',
     videoPreparing: 'Das Video wird vorbereitet',

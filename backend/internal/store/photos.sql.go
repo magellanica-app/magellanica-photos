@@ -2435,16 +2435,21 @@ func (q *Queries) LockPhotoLinks(ctx context.Context) error {
 }
 
 const markPhotoFailed = `-- name: MarkPhotoFailed :exec
-UPDATE photos SET status = 'failed', error = $1, updated_at = now() WHERE id = $2 AND purged_at IS NULL
+UPDATE photos
+SET status = 'failed', error = $1, exif = COALESCE($2, exif), updated_at = now()
+WHERE id = $3 AND purged_at IS NULL
 `
 
 type MarkPhotoFailedParams struct {
 	Error *string
+	Exif  []byte
 	ID    int64
 }
 
+// Keeps the tags read before the failure, by which a RAW finds its JPEG, and the
+// earlier ones when none were read.
 func (q *Queries) MarkPhotoFailed(ctx context.Context, arg MarkPhotoFailedParams) error {
-	_, err := q.db.Exec(ctx, markPhotoFailed, arg.Error, arg.ID)
+	_, err := q.db.Exec(ctx, markPhotoFailed, arg.Error, arg.Exif, arg.ID)
 	return err
 }
 

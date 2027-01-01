@@ -497,8 +497,12 @@ SET status = 'ready',
     updated_at = now()
 WHERE p.id = @id AND p.purged_at IS NULL;
 
+-- Keeps the tags read before the failure, by which a RAW finds its JPEG, and the
+-- earlier ones when none were read.
 -- name: MarkPhotoFailed :exec
-UPDATE photos SET status = 'failed', error = @error, updated_at = now() WHERE id = @id AND purged_at IS NULL;
+UPDATE photos
+SET status = 'failed', error = @error, exif = COALESCE(sqlc.narg(exif), exif), updated_at = now()
+WHERE id = @id AND purged_at IS NULL;
 
 -- Photos hidden under another one, such as the video of a Live Photo or the
 -- original of an edited copy, go into the trash and out of it with the photo

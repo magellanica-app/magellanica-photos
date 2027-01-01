@@ -330,6 +330,7 @@ const fr: typeof en = {
     sharedBy: 'Partagée par {owner}',
     similar: 'Photos similaires',
     stopMotion: 'Arrêter l’animation',
+    rawUnreadable: 'Ce fichier RAW ne peut pas être affiché',
     videoUnsupported: 'Ce navigateur ne peut pas lire cette vidéo',
     videoUnsupportedText: 'Téléchargez-la pour la regarder dans un autre lecteur.',
     videoPreparing: 'La vidéo est en préparation',

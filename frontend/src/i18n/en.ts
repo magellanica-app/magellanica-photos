@@ -329,6 +329,7 @@ export default {
     sharedBy: 'Shared by {owner}',
     similar: 'Similar photos',
     stopMotion: 'Stop the motion',
+    rawUnreadable: 'This RAW file cannot be shown',
     videoUnsupported: 'This browser cannot play this video',
     videoUnsupportedText: 'Download it to watch it in another player.',
     videoPreparing: 'The video is being prepared',

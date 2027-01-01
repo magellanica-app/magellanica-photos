@@ -114,10 +114,10 @@ func (w *processPhotoWorker) Work(ctx context.Context, job *river.Job[ProcessPho
 	var unreadable *unreadableError
 	if errors.As(err, &unreadable) {
 		// Retrying cannot repair a broken file.
-		return w.fail(ctx, photo.ID, err)
+		return w.fail(ctx, photo, err)
 	}
 	if err != nil && job.Attempt >= job.MaxAttempts {
-		return w.fail(ctx, photo.ID, err)
+		return w.fail(ctx, photo, err)
 	}
 	return err
 }
@@ -160,7 +160,7 @@ func (w *processPhotoWorker) process(ctx context.Context, photo store.Photo, rep
 		if parse.Unavailable(err) {
 			return err
 		}
-		return &unreadableError{err}
+		return &unreadableError{err: err, tags: read.Metadata.Tags}
 	}
 	meta, previews, width, height := read.Metadata, read.Previews, read.Width, read.Height
 
@@ -341,7 +341,8 @@ func PairLivePhotos(ctx context.Context, pool *pgxpool.Pool, ownerID *int64, con
 
 // LinkVersions hides a RAW under its JPEG or an imported original under its
 // edited copy. It can restrict matching by owner and to pairs involving ids.
-// Both photos must be ready, with matching EXIF capture data.
+// Both photos must be ready, with matching EXIF capture data; the RAW may also
+// be one that could not be decoded.
 func LinkVersions(ctx context.Context, pool *pgxpool.Pool, ownerID *int64, ids []int64) (int, error) {
 	candidates, err := store.New(pool).ListVersionCandidates(ctx, store.ListVersionCandidatesParams{
 		OwnerID: ownerID,
@@ -439,19 +440,35 @@ func (w *processPhotoWorker) saveMotion(photoID int64, data []byte, err error) b
 	return true
 }
 
-func (w *processPhotoWorker) fail(ctx context.Context, photoID int64, cause error) error {
-	slog.Error("process photo", "photo", photoID, "error", cause)
+func (w *processPhotoWorker) fail(ctx context.Context, photo store.Photo, cause error) error {
+	slog.Error("process photo", "photo", photo.ID, "error", cause)
 	message := cause.Error()
+	var tags []byte
+	var unreadable *unreadableError
+	if errors.As(cause, &unreadable) && len(unreadable.tags) > 0 {
+		tags = unreadable.tags
+	}
 	// The job's time may be what ran out, and the failure is still to be recorded.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
-	if err := w.queries.MarkPhotoFailed(ctx, store.MarkPhotoFailedParams{ID: photoID, Error: &message}); err != nil {
+	if err := w.queries.MarkPhotoFailed(ctx, store.MarkPhotoFailedParams{ID: photo.ID, Error: &message, Exif: tags}); err != nil {
 		return fmt.Errorf("mark photo failed: %w", err)
+	}
+	// The JPEG of a RAW that cannot be decoded may have come first.
+	if storage.IsRAW(photo.Mime) {
+		if _, err := LinkVersions(ctx, w.pool, &photo.OwnerID, []int64{photo.ID}); err != nil {
+			// The pair_live_photos job tries again.
+			slog.Warn("link versions", "photo", photo.ID, "error", err)
+		}
 	}
 	return river.JobCancel(cause)
 }
 
-type unreadableError struct{ err error }
+// unreadableError is that of a file that cannot be shown. Its tags may have been read.
+type unreadableError struct {
+	err  error
+	tags []byte
+}
 
 func (e *unreadableError) Error() string { return e.err.Error() }
 func (e *unreadableError) Unwrap() error { return e.err }
@@ -635,7 +652,7 @@ func (w *renderPreviewsWorker) Work(ctx context.Context, job *river.Job[RenderPr
 	var unreadable *unreadableError
 	if errors.As(err, &unreadable) || err != nil && job.Attempt >= job.MaxAttempts {
 		// Such as an original missing after a restore: the photo shows its error.
-		return w.process.fail(ctx, photo.ID, err)
+		return w.process.fail(ctx, photo, err)
 	}
 	if err != nil {
 		return err

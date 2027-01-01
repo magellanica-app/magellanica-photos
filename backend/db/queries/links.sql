@@ -21,9 +21,10 @@ ORDER BY m.original_id, m.photo_id;
 
 -- Find unambiguous pairs within the selected owners. The candidate name set
 -- limits a per-photo lookup without masking other matches for that same name.
+-- A RAW that could not be decoded is paired too: its JPEG is what there is to see.
 -- name: ListRAWVersionCandidates :many
 WITH eligible AS NOT MATERIALIZED (
-    SELECT p.id, p.owner_id, p.mime, lower(regexp_replace(p.original_name, '\.[^.]+$', '')) AS stem,
+    SELECT p.id, p.owner_id, p.mime, p.status, lower(regexp_replace(p.original_name, '\.[^.]+$', '')) AS stem,
            nullif(btrim(p.exif ->> 'DateTimeOriginal'), '') AS taken,
            rtrim(coalesce(p.exif ->> 'SubSecTimeOriginal', ''), '0') AS fraction,
            nullif(lower(btrim(p.exif ->> 'Make')), '') AS make,
@@ -33,7 +34,7 @@ WITH eligible AS NOT MATERIALIZED (
                      'image/x-canon-cr3', 'image/x-sony-arw', 'image/x-adobe-dng', 'image/x-fuji-raf',
                      'image/x-olympus-orf', 'image/x-panasonic-rw2', 'image/x-pentax-pef', 'image/x-samsung-srw',
                      'image/x-phaseone-iiq')
-      AND p.status = 'ready' AND p.deleted_at IS NULL
+      AND p.status IN ('ready', 'failed') AND p.deleted_at IS NULL
       AND (sqlc.narg(owner_id)::bigint IS NULL OR p.owner_id = sqlc.narg(owner_id)::bigint)
 ),
 names AS (
@@ -49,7 +50,7 @@ pairs AS (
     JOIN eligible j ON j.owner_id = r.owner_id AND j.stem = r.stem
                    AND j.taken = r.taken AND j.fraction = r.fraction
                    AND j.make = r.make AND j.model = r.model
-    WHERE r.mime <> 'image/jpeg' AND j.mime = 'image/jpeg' AND r.stem <> ''
+    WHERE r.mime <> 'image/jpeg' AND j.mime = 'image/jpeg' AND j.status = 'ready' AND r.stem <> ''
       AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = r.id)
       AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.shown_id = j.id AND l.kind = 'raw')
 )
@@ -177,7 +178,7 @@ WITH link AS (
     FROM photos e
     JOIN photos o ON o.id = @hidden_id AND o.owner_id = e.owner_id
     WHERE e.id = @shown_id
-      AND e.status = 'ready' AND o.status = 'ready'
+      AND e.status = 'ready' AND (o.status = 'ready' OR (o.status = 'failed' AND @kind::text = 'raw'))
       AND e.deleted_at IS NULL AND o.deleted_at IS NULL
       AND NOT EXISTS (
           SELECT 1 FROM photo_links l
