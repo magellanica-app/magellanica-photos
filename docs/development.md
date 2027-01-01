@@ -195,6 +195,7 @@ Every string the interface shows lives in `frontend/src/i18n/en.ts`, the source,
 | Everything on the host, against a scratch database | see below |
 | Selected tests in a container | see below |
 | The main flow in a browser | `make e2e` |
+| The Lightroom plugin, with a stand-in for the SDK | `make lightroom-test` |
 | Regenerate image fixtures | `make fixtures` |
 | Known vulnerabilities in dependencies | `make audit` |
 | Known vulnerabilities in the published image | `make audit-image` |

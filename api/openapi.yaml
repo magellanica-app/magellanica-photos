@@ -3248,15 +3248,15 @@ paths:
       - $ref: "#/components/parameters/Id"
     get:
       operationId: listLibraryFiles
-      summary: List the files of a library folder that need a look, up to 500 (administrators only)
+      summary: List the latest files of a library folder, or those that need a look, up to 500 (administrators only)
       parameters:
         - name: kind
           in: query
           required: true
-          description: problems are files that could not be read or hold the content of another photo; duplicates are files skipped because the owner has their content already; unsupported files are not photos or videos
+          description: latest are all files the scans did something with, newest first, with XMP files and the files still being copied; problems are files that could not be read or hold the content of another photo; duplicates are files skipped because the owner has their content already; unsupported files are not photos or videos
           schema:
             type: string
-            enum: [problems, duplicates, unsupported]
+            enum: [latest, problems, duplicates, unsupported]
       responses:
         "200":
           description: The files
@@ -4280,14 +4280,14 @@ components:
           enum: [unavailable, missing, changed, unlisted, denied]
     LibraryFile:
       type: object
-      required: [path, state, problem, detail, photoId, purged]
+      required: [path, state, problem, detail, photoId, purged, event, at]
       properties:
         path:
           description: Relative to the library folder
           type: string
         state:
           type: string
-          enum: [source, duplicate, unsupported, failed]
+          enum: [source, duplicate, unsupported, failed, sidecar, waiting]
         problem:
           type: [string, "null"]
           enum: [conflict, failed, null]
@@ -4301,6 +4301,14 @@ components:
         purged:
           description: Whether that photo was deleted permanently, so that the file stays out of the library
           type: boolean
+        event:
+          description: What was done with the file last. Null unless the latest files were asked for
+          type: [string, "null"]
+          enum: [added, changed, moved, returned, sidecar, duplicate, unsupported, purged, missing, failed, conflict, waiting, null]
+        at:
+          description: When that was. Null unless the latest files were asked for
+          type: [string, "null"]
+          format: date-time
     LibraryScanResult:
       type: object
       required: [listed, added, moved, duplicates, inTrash, purged, unsupported, waiting, failed, changed, replaced, conflicts, returned, missing, trashed]
@@ -4339,6 +4347,11 @@ components:
         trashed:
           description: Photos the scan moved to the trash because their file stayed away
           type: integer
+        waitingPaths:
+          description: Up to 100 of the files counted as waiting, relative to the library folder. Left out when there are none
+          type: array
+          items:
+            type: string
     ImportKind:
       description: What a scan reads, photos of a folder or Google Takeout exports in it. The default is folder
       type: string

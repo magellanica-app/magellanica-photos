@@ -2031,7 +2031,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** List the files of a library folder that need a look, up to 500 (administrators only) */
+        /** List the latest files of a library folder, or those that need a look, up to 500 (administrators only) */
         get: operations["listLibraryFiles"];
         put?: never;
         post?: never;
@@ -2732,7 +2732,7 @@ export interface components {
             /** @description Relative to the library folder */
             path: string;
             /** @enum {string} */
-            state: "source" | "duplicate" | "unsupported" | "failed";
+            state: "source" | "duplicate" | "unsupported" | "failed" | "sidecar" | "waiting";
             /** @enum {string|null} */
             problem: "conflict" | "failed" | null;
             /** @description Why the file could not be read, or which photo has its content. In English, as the server wrote it */
@@ -2744,6 +2744,16 @@ export interface components {
             photoId: number | null;
             /** @description Whether that photo was deleted permanently, so that the file stays out of the library */
             purged: boolean;
+            /**
+             * @description What was done with the file last. Null unless the latest files were asked for
+             * @enum {string|null}
+             */
+            event: "added" | "changed" | "moved" | "returned" | "sidecar" | "duplicate" | "unsupported" | "purged" | "missing" | "failed" | "conflict" | "waiting" | null;
+            /**
+             * Format: date-time
+             * @description When that was. Null unless the latest files were asked for
+             */
+            at: string | null;
         };
         LibraryScanResult: {
             listed: number;
@@ -2765,6 +2775,8 @@ export interface components {
             missing: number;
             /** @description Photos the scan moved to the trash because their file stayed away */
             trashed: number;
+            /** @description Up to 100 of the files counted as waiting, relative to the library folder. Left out when there are none */
+            waitingPaths?: string[];
         };
         /**
          * @description What a scan reads, photos of a folder or Google Takeout exports in it. The default is folder
@@ -6983,8 +6995,8 @@ export interface operations {
     listLibraryFiles: {
         parameters: {
             query: {
-                /** @description problems are files that could not be read or hold the content of another photo; duplicates are files skipped because the owner has their content already; unsupported files are not photos or videos */
-                kind: "problems" | "duplicates" | "unsupported";
+                /** @description latest are all files the scans did something with, newest first, with XMP files and the files still being copied; problems are files that could not be read or hold the content of another photo; duplicates are files skipped because the owner has their content already; unsupported files are not photos or videos */
+                kind: "latest" | "problems" | "duplicates" | "unsupported";
             };
             header?: never;
             path: {

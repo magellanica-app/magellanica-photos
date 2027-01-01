@@ -166,7 +166,7 @@ func (q *Queries) GetLibraryFolder(ctx context.Context, id int64) (LibraryFolder
 }
 
 const getPhotoFileOfPhoto = `-- name: GetPhotoFileOfPhoto :one
-SELECT id, folder_id, path, photo_id, state, size, mtime, missed_scans, missing_since, trashed_by_scan, created_at, problem, detail, support_version FROM photo_files WHERE photo_id = $1 AND state = 'source'
+SELECT id, folder_id, path, photo_id, state, size, mtime, missed_scans, missing_since, trashed_by_scan, created_at, problem, detail, support_version, event, event_at FROM photo_files WHERE photo_id = $1 AND state = 'source'
 `
 
 func (q *Queries) GetPhotoFileOfPhoto(ctx context.Context, photoID *int64) (PhotoFile, error) {
@@ -187,6 +187,8 @@ func (q *Queries) GetPhotoFileOfPhoto(ctx context.Context, photoID *int64) (Phot
 		&i.Problem,
 		&i.Detail,
 		&i.SupportVersion,
+		&i.Event,
+		&i.EventAt,
 	)
 	return i, err
 }
@@ -194,7 +196,7 @@ func (q *Queries) GetPhotoFileOfPhoto(ctx context.Context, photoID *int64) (Phot
 const insertPhotoFile = `-- name: InsertPhotoFile :one
 INSERT INTO photo_files (folder_id, path, photo_id, state, size, mtime, detail, support_version)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-RETURNING id, folder_id, path, photo_id, state, size, mtime, missed_scans, missing_since, trashed_by_scan, created_at, problem, detail, support_version
+RETURNING id, folder_id, path, photo_id, state, size, mtime, missed_scans, missing_since, trashed_by_scan, created_at, problem, detail, support_version, event, event_at
 `
 
 type InsertPhotoFileParams struct {
@@ -235,6 +237,8 @@ func (q *Queries) InsertPhotoFile(ctx context.Context, arg InsertPhotoFileParams
 		&i.Problem,
 		&i.Detail,
 		&i.SupportVersion,
+		&i.Event,
+		&i.EventAt,
 	)
 	return i, err
 }
@@ -253,7 +257,7 @@ func (q *Queries) KeepPhotoFaces(ctx context.Context, id int64) error {
 }
 
 const listDuplicateFilesOfPhotos = `-- name: ListDuplicateFilesOfPhotos :many
-SELECT f.id, f.folder_id, f.path, f.photo_id, f.state, f.size, f.mtime, f.missed_scans, f.missing_since, f.trashed_by_scan, f.created_at, f.problem, f.detail, f.support_version, l.path AS folder_path
+SELECT f.id, f.folder_id, f.path, f.photo_id, f.state, f.size, f.mtime, f.missed_scans, f.missing_since, f.trashed_by_scan, f.created_at, f.problem, f.detail, f.support_version, f.event, f.event_at, l.path AS folder_path
 FROM photo_files f
 JOIN library_folders l ON l.id = f.folder_id
 WHERE f.photo_id = ANY ($1::bigint[]) AND f.state = 'duplicate'
@@ -275,6 +279,8 @@ type ListDuplicateFilesOfPhotosRow struct {
 	Problem        *string
 	Detail         *string
 	SupportVersion int32
+	Event          *string
+	EventAt        *time.Time
 	FolderPath     string
 }
 
@@ -303,6 +309,8 @@ func (q *Queries) ListDuplicateFilesOfPhotos(ctx context.Context, photoIds []int
 			&i.Problem,
 			&i.Detail,
 			&i.SupportVersion,
+			&i.Event,
+			&i.EventAt,
 			&i.FolderPath,
 		); err != nil {
 			return nil, err
@@ -370,7 +378,7 @@ WITH RECURSIVE chain AS (
     UNION
     SELECT c.top_id, l.hidden_id, c.trashed_at FROM photo_links l JOIN chain c ON l.shown_id = c.id
 )
-SELECT c.top_id::bigint AS top_id, f.id, f.folder_id, f.path, f.photo_id, f.state, f.size, f.mtime, f.missed_scans, f.missing_since, f.trashed_by_scan, f.created_at, f.problem, f.detail, f.support_version, d.path AS folder_path,
+SELECT c.top_id::bigint AS top_id, f.id, f.folder_id, f.path, f.photo_id, f.state, f.size, f.mtime, f.missed_scans, f.missing_since, f.trashed_by_scan, f.created_at, f.problem, f.detail, f.support_version, f.event, f.event_at, d.path AS folder_path,
        (d.delete_files_since IS NOT NULL)::boolean AS delete_files,
        coalesce(c.trashed_at < d.delete_files_since, false)::boolean AS earlier
 FROM chain c
@@ -422,9 +430,87 @@ func (q *Queries) ListFolderFilesOfTrashed(ctx context.Context, arg ListFolderFi
 			&i.PhotoFile.Problem,
 			&i.PhotoFile.Detail,
 			&i.PhotoFile.SupportVersion,
+			&i.PhotoFile.Event,
+			&i.PhotoFile.EventAt,
 			&i.FolderPath,
 			&i.DeleteFiles,
 			&i.Earlier,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLatestLibraryFiles = `-- name: ListLatestLibraryFiles :many
+SELECT l.path::text AS path, l.state::text AS state, l.event::text AS event, l.at::timestamptz AS at,
+       l.problem, l.detail, l.photo_id, l.purged::boolean AS purged
+FROM (
+    SELECT f.path, f.state,
+           CASE
+             WHEN f.missing_since IS NOT NULL THEN 'missing'
+             WHEN f.state = 'failed' THEN 'failed'
+             WHEN f.problem IS NOT NULL THEN f.problem
+             WHEN p.purged_at IS NOT NULL THEN 'purged'
+             WHEN f.state IN ('duplicate', 'unsupported') THEN f.state
+             ELSE coalesce(f.event, 'added')
+           END AS event,
+           greatest(f.created_at, f.event_at, f.missing_since) AS at,
+           f.problem, f.detail, f.photo_id, p.purged_at IS NOT NULL AS purged
+    FROM photo_files f
+    LEFT JOIN photos p ON p.id = f.photo_id
+    WHERE f.folder_id = $1 AND NOT (f.state = 'duplicate' AND f.trashed_by_scan)
+    UNION ALL
+    SELECT substr(s.path, length(d.path) + 2), 'sidecar', 'sidecar', s.read_at, NULL, NULL, s.photo_id, false
+    FROM photo_sidecars s
+    JOIN photo_files f ON f.photo_id = s.photo_id AND f.state = 'source'
+    JOIN library_folders d ON d.id = f.folder_id
+    WHERE f.folder_id = $1 AND s.read_at IS NOT NULL AND starts_with(s.path, d.path || '/')
+) l
+ORDER BY l.at DESC, l.path
+LIMIT $2
+`
+
+type ListLatestLibraryFilesParams struct {
+	FolderID int64
+	MaxRows  int32
+}
+
+type ListLatestLibraryFilesRow struct {
+	Path    string
+	State   string
+	Event   string
+	At      time.Time
+	Problem *string
+	Detail  *string
+	PhotoID *int64
+	Purged  bool
+}
+
+// The files of a folder that the scans did something with last, newest first, with what it was: those
+// of photos, the ones left out, and the XMP files read.
+func (q *Queries) ListLatestLibraryFiles(ctx context.Context, arg ListLatestLibraryFilesParams) ([]ListLatestLibraryFilesRow, error) {
+	rows, err := q.db.Query(ctx, listLatestLibraryFiles, arg.FolderID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLatestLibraryFilesRow
+	for rows.Next() {
+		var i ListLatestLibraryFilesRow
+		if err := rows.Scan(
+			&i.Path,
+			&i.State,
+			&i.Event,
+			&i.At,
+			&i.Problem,
+			&i.Detail,
+			&i.PhotoID,
+			&i.Purged,
 		); err != nil {
 			return nil, err
 		}
@@ -532,13 +618,16 @@ func (q *Queries) ListLibraryFolders(ctx context.Context) ([]LibraryFolder, erro
 const listLibraryFoldersDue = `-- name: ListLibraryFoldersDue :many
 SELECT f.id, f.path, f.owner_id, f.scan_interval, f.last_scan_at, f.created_at, f.last_result, f.last_error, f.delete_files_since FROM library_folders f
 JOIN users u ON u.id = f.owner_id
-WHERE (f.last_scan_at IS NULL OR f.last_scan_at + make_interval(secs => f.scan_interval) <= now())
+WHERE (f.last_scan_at IS NULL OR f.last_scan_at + make_interval(secs => f.scan_interval) <= now()
+    OR (f.last_error IS NULL AND (f.last_result->>'waiting')::int > 0 AND f.last_scan_at + interval '30 seconds' <= now()))
   -- A disabled user's folders are not read until the user is enabled again.
   AND NOT u.disabled
 ORDER BY f.id
 `
 
 // Folders whose interval since the last scan has passed.
+// One whose last scan left files that were too new is due at the next look, a minute later, rather
+// than after its interval.
 func (q *Queries) ListLibraryFoldersDue(ctx context.Context) ([]LibraryFolder, error) {
 	rows, err := q.db.Query(ctx, listLibraryFoldersDue)
 	if err != nil {
@@ -570,7 +659,7 @@ func (q *Queries) ListLibraryFoldersDue(ctx context.Context) ([]LibraryFolder, e
 }
 
 const listPhotoFiles = `-- name: ListPhotoFiles :many
-SELECT id, folder_id, path, photo_id, state, size, mtime, missed_scans, missing_since, trashed_by_scan, created_at, problem, detail, support_version FROM photo_files WHERE folder_id = $1 ORDER BY path
+SELECT id, folder_id, path, photo_id, state, size, mtime, missed_scans, missing_since, trashed_by_scan, created_at, problem, detail, support_version, event, event_at FROM photo_files WHERE folder_id = $1 ORDER BY path
 `
 
 func (q *Queries) ListPhotoFiles(ctx context.Context, folderID int64) ([]PhotoFile, error) {
@@ -597,6 +686,8 @@ func (q *Queries) ListPhotoFiles(ctx context.Context, folderID int64) ([]PhotoFi
 			&i.Problem,
 			&i.Detail,
 			&i.SupportVersion,
+			&i.Event,
+			&i.EventAt,
 		); err != nil {
 			return nil, err
 		}
@@ -609,7 +700,7 @@ func (q *Queries) ListPhotoFiles(ctx context.Context, folderID int64) ([]PhotoFi
 }
 
 const listPhotosOfFolder = `-- name: ListPhotosOfFolder :many
-SELECT f.id, f.folder_id, f.path, f.photo_id, f.state, f.size, f.mtime, f.missed_scans, f.missing_since, f.trashed_by_scan, f.created_at, f.problem, f.detail, f.support_version
+SELECT f.id, f.folder_id, f.path, f.photo_id, f.state, f.size, f.mtime, f.missed_scans, f.missing_since, f.trashed_by_scan, f.created_at, f.problem, f.detail, f.support_version, f.event, f.event_at
 FROM photo_files f
 JOIN photos p ON p.id = f.photo_id
 WHERE f.folder_id = $1 AND f.state = 'source' AND p.purged_at IS NULL
@@ -652,6 +743,8 @@ func (q *Queries) ListPhotosOfFolder(ctx context.Context, arg ListPhotosOfFolder
 			&i.PhotoFile.Problem,
 			&i.PhotoFile.Detail,
 			&i.PhotoFile.SupportVersion,
+			&i.PhotoFile.Event,
+			&i.PhotoFile.EventAt,
 		); err != nil {
 			return nil, err
 		}
@@ -713,7 +806,7 @@ SET missed_scans = missed_scans + 1
 WHERE id = ANY ($1::bigint[])
   AND NOT (missing_since IS NOT NULL
            AND EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = photo_files.photo_id AND l.kind = 'raw'))
-RETURNING id, folder_id, path, photo_id, state, size, mtime, missed_scans, missing_since, trashed_by_scan, created_at, problem, detail, support_version
+RETURNING id, folder_id, path, photo_id, state, size, mtime, missed_scans, missing_since, trashed_by_scan, created_at, problem, detail, support_version, event, event_at
 `
 
 // Counts a scan that did not find the files. The row of a file that is back, and
@@ -743,6 +836,8 @@ func (q *Queries) MissPhotoFiles(ctx context.Context, ids []int64) ([]PhotoFile,
 			&i.Problem,
 			&i.Detail,
 			&i.SupportVersion,
+			&i.Event,
+			&i.EventAt,
 		); err != nil {
 			return nil, err
 		}
@@ -756,7 +851,7 @@ func (q *Queries) MissPhotoFiles(ctx context.Context, ids []int64) ([]PhotoFile,
 
 const movePhotoFile = `-- name: MovePhotoFile :exec
 UPDATE photo_files
-SET path = $1, size = $2, mtime = $3,
+SET path = $1, size = $2, mtime = $3, event = 'moved', event_at = now(),
     missed_scans = 0, missing_since = NULL, trashed_by_scan = false
 WHERE id = $4
 `
@@ -781,7 +876,8 @@ func (q *Queries) MovePhotoFile(ctx context.Context, arg MovePhotoFileParams) er
 
 const promotePhotoFile = `-- name: PromotePhotoFile :exec
 UPDATE photo_files
-SET state = 'source', missed_scans = 0, missing_since = NULL, trashed_by_scan = false
+SET state = 'source', missed_scans = 0, missing_since = NULL, trashed_by_scan = false,
+    event = 'added', event_at = now()
 WHERE id = $1
 `
 
@@ -883,7 +979,10 @@ func (q *Queries) ResetPhotoRotation(ctx context.Context, id int64) error {
 
 const seePhotoFile = `-- name: SeePhotoFile :exec
 UPDATE photo_files
-SET missed_scans = 0, missing_since = NULL, trashed_by_scan = false
+SET missed_scans = 0, missing_since = NULL, trashed_by_scan = false,
+    -- One missed scan is not told as an absence.
+    event = CASE WHEN missing_since IS NULL THEN event ELSE 'returned' END,
+    event_at = CASE WHEN missing_since IS NULL THEN event_at ELSE now() END
 WHERE id = $1
 `
 
@@ -962,7 +1061,7 @@ func (q *Queries) SetPhotoApart(ctx context.Context, id int64) error {
 }
 
 const setPhotoFileProblem = `-- name: SetPhotoFileProblem :exec
-UPDATE photo_files SET problem = $1, detail = $2 WHERE id = $3
+UPDATE photo_files SET problem = $1, detail = $2, event_at = now() WHERE id = $3
 `
 
 type SetPhotoFileProblemParams struct {
@@ -999,7 +1098,7 @@ SELECT f.folder_id,
        count(*) FILTER (WHERE f.state = 'unsupported')::bigint AS unsupported,
        count(*) FILTER (WHERE f.state = 'failed' OR f.problem IS NOT NULL)::bigint AS problems
 FROM (
-    SELECT pf.id, pf.folder_id, pf.path, pf.photo_id, pf.state, pf.size, pf.mtime, pf.missed_scans, pf.missing_since, pf.trashed_by_scan, pf.created_at, pf.problem, pf.detail, pf.support_version, pf.missing_since IS NOT NULL
+    SELECT pf.id, pf.folder_id, pf.path, pf.photo_id, pf.state, pf.size, pf.mtime, pf.missed_scans, pf.missing_since, pf.trashed_by_scan, pf.created_at, pf.problem, pf.detail, pf.support_version, pf.event, pf.event_at, pf.missing_since IS NOT NULL
                  AND EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = pf.photo_id AND l.kind = 'raw') AS gone
     FROM photo_files pf
 ) f
@@ -1046,7 +1145,8 @@ func (q *Queries) SummarizeLibraryFolders(ctx context.Context) ([]SummarizeLibra
 
 const updatePhotoFileStat = `-- name: UpdatePhotoFileStat :exec
 UPDATE photo_files
-SET size = $1, mtime = $2, problem = $3, detail = $4
+SET size = $1, mtime = $2, problem = $3, detail = $4,
+    event = 'changed', event_at = now()
 WHERE id = $5
 `
 

@@ -39,6 +39,9 @@ const (
 	// in between.
 	missedToMissing = 2
 
+	// How many of the files left to a later scan its result names.
+	maxWaitingPaths = 100
+
 	// The lock of a folder's scan, in the advisory locks' own number space.
 	lockKey = 0x6c696272 // "libr"
 )
@@ -90,6 +93,8 @@ type Result struct {
 	Returned    int `json:"returned"`
 	Missing     int `json:"missing"`
 	Trashed     int `json:"trashed"`
+	// The first of the Waiting files, for the page to name them.
+	WaitingPaths []string `json:"waitingPaths,omitempty"`
 }
 
 type listed struct {
@@ -293,8 +298,8 @@ func (r *scanRun) readSidecars(ctx context.Context) error {
 		if len(matched[f.path]) == 0 || read {
 			continue
 		}
-		if time.Since(f.mtime) < r.Stable {
-			r.result.Waiting++
+		if r.fresh(f) {
+			r.wait(f)
 			continue
 		}
 		// A sidecar that could not be read is a failed file, forgotten here and looked at again.
@@ -314,7 +319,7 @@ func (r *scanRun) readSidecars(ctx context.Context) error {
 		if !ok {
 			continue
 		}
-		if err := sidecar.Apply(ctx, r.Ingest.Pool, known[photo].PhotoID, r.folder.OwnerID, sidecar.File{Path: source, Size: f.size, Mtime: f.mtime}, data); err != nil {
+		if err := sidecar.Apply(ctx, r.Ingest.Pool, known[photo].PhotoID, r.folder.OwnerID, sidecar.File{Path: source, Size: f.size, Mtime: f.mtime, InLibrary: true}, data); err != nil {
 			return fmt.Errorf("apply %s: %w", source, err)
 		}
 	}
@@ -429,8 +434,8 @@ func (r *scanRun) known(ctx context.Context, row store.PhotoFile, f listed) erro
 		if !changed && !again {
 			return nil
 		}
-		if again && time.Since(f.mtime) < r.Stable {
-			r.result.Waiting++ // The row is kept until the file can be read.
+		if again && r.fresh(f) {
+			r.wait(f) // The row is kept until the file can be read.
 			return nil
 		}
 	case stateUnsupported:
@@ -496,8 +501,8 @@ func (r *scanRun) replace(ctx context.Context, row store.PhotoFile, f listed) er
 	if row.PhotoID == nil {
 		return nil
 	}
-	if time.Since(f.mtime) < r.Stable {
-		r.result.Waiting++ // Still being written.
+	if r.fresh(f) {
+		r.wait(f) // Still being written.
 		return nil
 	}
 	// A file that cannot be read keeps the photo's old content, and the row its old size and
@@ -522,7 +527,7 @@ func (r *scanRun) replace(ctx context.Context, row store.PhotoFile, f listed) er
 		return unreadable(err)
 	}
 	if !info.Mode().IsRegular() || info.Size() != f.size || !sameTime(info.ModTime(), f.mtime) {
-		r.result.Waiting++
+		r.wait(f)
 		return nil
 	}
 
@@ -564,10 +569,24 @@ func (r *scanRun) restore(ctx context.Context, photoID int64) error {
 	return nil
 }
 
+// fresh tells whether a file may still be being written. A time well in the future, as from a
+// camera with a wrong clock, is not of a write going on now, and would hold the file back until then.
+func (r *scanRun) fresh(f listed) bool {
+	return time.Since(f.mtime).Abs() < r.Stable
+}
+
+// wait leaves a file to a later scan.
+func (r *scanRun) wait(f listed) {
+	r.result.Waiting++
+	if len(r.result.WaitingPaths) < maxWaitingPaths {
+		r.result.WaitingPaths = append(r.result.WaitingPaths, f.path)
+	}
+}
+
 // add handles a file at a path the folder has not seen.
 func (r *scanRun) add(ctx context.Context, f listed) error {
-	if time.Since(f.mtime) < r.Stable {
-		r.result.Waiting++
+	if r.fresh(f) {
+		r.wait(f)
 		return nil
 	}
 	source := r.sourcePath(f.path)
@@ -581,7 +600,7 @@ func (r *scanRun) add(ctx context.Context, f listed) error {
 		return r.failedNew(ctx, f, err)
 	}
 	if !info.Mode().IsRegular() || info.Size() != f.size || !sameTime(info.ModTime(), f.mtime) {
-		r.result.Waiting++ // It changed since it was listed; the next scan reads it.
+		r.wait(f) // It changed since it was listed; the next scan reads it.
 		return nil
 	}
 

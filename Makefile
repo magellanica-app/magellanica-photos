@@ -1,4 +1,4 @@
-.PHONY: help audit audit-image dev-db dev-clean dev-admin dev-migrate dev-goose dev-psql migration dev-backend dev-frontend dev-cert ml test e2e image release bench fixtures api-types sqlc
+.PHONY: help audit audit-image dev-db dev-clean dev-admin dev-migrate dev-goose dev-psql migration dev-backend dev-frontend dev-cert ml test e2e image release bench fixtures api-types sqlc lightroom-test
 
 COMPOSE_TEST = docker compose -f deploy/compose.test.yaml
 COMPOSE_E2E = docker compose -f deploy/compose.e2e.yaml
@@ -159,6 +159,10 @@ bench:
 	mkdir -p "$(BENCH_OUT)"
 	docker run --rm --user "$$(id -u):$$(id -g)" -v "$(CURDIR)/samples:/in:ro" -v "$(abspath $(BENCH_OUT)):/out" \
 		magellanica-photos:latest imgbench -in /in -out /out
+
+# Lightroom runs Lua 5.1. The plugin is tested with a stand-in for its SDK.
+lightroom-test:
+	docker run --rm -v "$(CURDIR)/lightroom:/lightroom:ro" alpine:3 sh -c 'apk add -q --no-cache lua5.1 && lua5.1 /lightroom/test/test.lua'
 
 fixtures:
 	docker build --target fixtures -f deploy/Dockerfile -t magellanica-photos-fixtures .

@@ -6,11 +6,13 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ingest"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/jobs"
+	"github.com/magellanica-app/magellanica-photos/backend/internal/sidecar"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/testdb"
@@ -296,7 +298,7 @@ func TestScanWaitsForNewFiles(t *testing.T) {
 	e := setup(t)
 	e.service.Stable = time.Hour
 	e.put("a.jpg", "landscape.jpg")
-	if res := e.scan(); res.Waiting != 1 || res.Added != 0 {
+	if res := e.scan(); res.Waiting != 1 || res.Added != 0 || !slices.Equal(res.WaitingPaths, []string{"a.jpg"}) {
 		t.Fatalf("scan = %+v, want the new file to wait", res)
 	}
 	old := time.Now().Add(-2 * time.Hour)
@@ -306,6 +308,118 @@ func TestScanWaitsForNewFiles(t *testing.T) {
 	if res := e.scan(); res.Added != 1 {
 		t.Fatalf("scan = %+v, want the file added once it is old enough", res)
 	}
+}
+
+// A file with a time in the future is not being written now, and must not wait until then.
+func TestScanTakesAFileFromTheFuture(t *testing.T) {
+	e := setup(t)
+	e.service.Stable = time.Minute
+	e.put("a.jpg", "landscape.jpg")
+	future := time.Now().Add(5 * time.Hour)
+	if err := os.Chtimes(filepath.Join(e.layout.Folders, "lightroom", "a.jpg"), future, future); err != nil {
+		t.Fatal(err)
+	}
+	if res := e.scan(); res.Added != 1 || res.Waiting != 0 {
+		t.Fatalf("scan = %+v, want the file added", res)
+	}
+}
+
+// Files that were too new are looked at again soon, not after the folder's interval.
+func TestFolderWithWaitingFilesIsDueSoon(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	e.put("a.jpg", "landscape.jpg")
+	due := func(after string) bool {
+		t.Helper()
+		if _, err := e.service.Ingest.Pool.Exec(ctx, `UPDATE library_folders SET last_scan_at = now() - $1::text::interval WHERE id = $2`, after, e.folder.ID); err != nil {
+			t.Fatal(err)
+		}
+		folders, err := e.queries.ListLibraryFoldersDue(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(folders) == 1
+	}
+	e.service.Stable = time.Hour
+	if res := e.scan(); res.Waiting != 1 {
+		t.Fatalf("scan = %+v, want the new file to wait", res)
+	}
+	if due("5 seconds") {
+		t.Error("the folder is due at once")
+	}
+	if !due("40 seconds") {
+		t.Error("the folder with a waiting file is not due")
+	}
+	e.service.Stable = 0
+	if res := e.scan(); res.Added != 1 || res.Waiting != 0 {
+		t.Fatalf("scan = %+v, want the file added", res)
+	}
+	if due("40 seconds") {
+		t.Error("the folder is due before its interval with nothing waiting")
+	}
+}
+
+// The page lists what was done with each file last, newest first.
+func TestLatestFiles(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	want := func(step string, want ...string) {
+		t.Helper()
+		rows, err := e.queries.ListLatestLibraryFiles(ctx, store.ListLatestLibraryFilesParams{FolderID: e.folder.ID, MaxRows: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, r := range rows {
+			got = append(got, r.Path+" "+r.Event)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", step, got, want)
+		}
+	}
+	file := func(name string) string { return filepath.Join(e.layout.Folders, "lightroom", name) }
+	e.put("a.jpg", "landscape.jpg")
+	e.scan()
+	e.put("b.jpg", "rotated.jpg")
+	e.scan()
+	e.putBytes("c.txt", []byte("no photo"))
+	e.scan()
+	e.put("d.jpg", "landscape.jpg")
+	e.scan()
+	want("added and skipped", "d.jpg duplicate", "c.txt unsupported", "b.jpg added", "a.jpg added")
+	e.scan()
+	want("nothing new", "d.jpg duplicate", "c.txt unsupported", "b.jpg added", "a.jpg added")
+
+	e.putBytes("b.xmp", xmp("", "sea"))
+	e.scan()
+	want("a sidecar", "b.xmp sidecar", "d.jpg duplicate", "c.txt unsupported", "b.jpg added", "a.jpg added")
+	if err := os.Rename(file("b.jpg"), file("e.jpg")); err != nil {
+		t.Fatal(err)
+	}
+	e.scan()
+	want("moved", "e.jpg moved", "b.xmp sidecar", "d.jpg duplicate", "c.txt unsupported", "a.jpg added")
+	e.putBytes("e.jpg", append(e.fixture("rotated.jpg"), 0))
+	e.scan()
+	want("changed", "e.jpg changed", "b.xmp sidecar", "d.jpg duplicate", "c.txt unsupported", "a.jpg added")
+	if err := os.Rename(file("e.jpg"), file(".e.jpg")); err != nil {
+		t.Fatal(err)
+	}
+	e.scan()
+	want("missed once", "e.jpg changed", "b.xmp sidecar", "d.jpg duplicate", "c.txt unsupported", "a.jpg added")
+	e.scan()
+	want("missing", "e.jpg missing", "b.xmp sidecar", "d.jpg duplicate", "c.txt unsupported", "a.jpg added")
+	if err := os.Rename(file(".e.jpg"), file("e.jpg")); err != nil {
+		t.Fatal(err)
+	}
+	e.scan()
+	want("back", "e.jpg returned", "b.xmp sidecar", "d.jpg duplicate", "c.txt unsupported", "a.jpg added")
+
+	// An import may hold a folder of the same name. What it read is not the library folder's.
+	imported := sidecar.File{Path: "lightroom/import.xmp", Size: 1, Mtime: time.Now()}
+	if err := sidecar.Apply(ctx, e.service.Ingest.Pool, e.photoAt("a.jpg").ID, e.folder.OwnerID, imported, sidecar.Data{}); err != nil {
+		t.Fatal(err)
+	}
+	want("an import", "e.jpg returned", "b.xmp sidecar", "d.jpg duplicate", "c.txt unsupported", "a.jpg added")
 }
 
 func TestScanRefusesTwoAtOnce(t *testing.T) {

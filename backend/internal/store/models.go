@@ -307,6 +307,8 @@ type PhotoFile struct {
 	Problem        *string
 	Detail         *string
 	SupportVersion int32
+	Event          *string
+	EventAt        *time.Time
 }
 
 type PhotoFolder struct {
@@ -347,6 +349,7 @@ type PhotoSidecar struct {
 	TakenAt     *time.Time
 	Latitude    *float64
 	Longitude   *float64
+	ReadAt      *time.Time
 }
 
 type PhotoTag struct {

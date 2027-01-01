@@ -15,10 +15,13 @@ SET last_scan_at = now(), last_result = sqlc.narg(last_result), last_error = sql
 WHERE id = @id;
 
 -- Folders whose interval since the last scan has passed.
+-- One whose last scan left files that were too new is due at the next look, a minute later, rather
+-- than after its interval.
 -- name: ListLibraryFoldersDue :many
 SELECT f.* FROM library_folders f
 JOIN users u ON u.id = f.owner_id
-WHERE (f.last_scan_at IS NULL OR f.last_scan_at + make_interval(secs => f.scan_interval) <= now())
+WHERE (f.last_scan_at IS NULL OR f.last_scan_at + make_interval(secs => f.scan_interval) <= now()
+    OR (f.last_error IS NULL AND (f.last_result->>'waiting')::int > 0 AND f.last_scan_at + interval '30 seconds' <= now()))
   -- A disabled user's folders are not read until the user is enabled again.
   AND NOT u.disabled
 ORDER BY f.id;
@@ -73,13 +76,16 @@ RETURNING *;
 -- A file that was away is back, or one that is still there is seen again.
 -- name: SeePhotoFile :exec
 UPDATE photo_files
-SET missed_scans = 0, missing_since = NULL, trashed_by_scan = false
+SET missed_scans = 0, missing_since = NULL, trashed_by_scan = false,
+    -- One missed scan is not told as an absence.
+    event = CASE WHEN missing_since IS NULL THEN event ELSE 'returned' END,
+    event_at = CASE WHEN missing_since IS NULL THEN event_at ELSE now() END
 WHERE id = @id;
 
 -- A moved or renamed file: the row takes the new path.
 -- name: MovePhotoFile :exec
 UPDATE photo_files
-SET path = @path, size = @size, mtime = @mtime,
+SET path = @path, size = @size, mtime = @mtime, event = 'moved', event_at = now(),
     missed_scans = 0, missing_since = NULL, trashed_by_scan = false
 WHERE id = @id;
 
@@ -150,12 +156,13 @@ UPDATE photos SET file_replaced = false, phash = NULL WHERE id = @id;
 -- The scan looked at the file as it is now. A problem it found, or none, replaces the last one.
 -- name: UpdatePhotoFileStat :exec
 UPDATE photo_files
-SET size = @size, mtime = @mtime, problem = sqlc.narg(problem), detail = sqlc.narg(detail)
+SET size = @size, mtime = @mtime, problem = sqlc.narg(problem), detail = sqlc.narg(detail),
+    event = 'changed', event_at = now()
 WHERE id = @id;
 
 -- A changed file that could not be read stays as it was, so that the next scan looks at it again.
 -- name: SetPhotoFileProblem :exec
-UPDATE photo_files SET problem = @problem, detail = @detail WHERE id = @id;
+UPDATE photo_files SET problem = @problem, detail = @detail, event_at = now() WHERE id = @id;
 
 -- The copies of the files of some photos that the scans skipped as duplicates, with the folder each lies in.
 -- name: ListDuplicateFilesOfPhotos :many
@@ -168,7 +175,8 @@ ORDER BY f.id;
 -- A copy takes over as the photo's file, once the file it was a copy of is gone.
 -- name: PromotePhotoFile :exec
 UPDATE photo_files
-SET state = 'source', missed_scans = 0, missing_since = NULL, trashed_by_scan = false
+SET state = 'source', missed_scans = 0, missing_since = NULL, trashed_by_scan = false,
+    event = 'added', event_at = now()
 WHERE id = @id;
 
 -- The files of a folder to look at on the page: those with a problem, the duplicates that were skipped
@@ -185,6 +193,36 @@ WHERE f.folder_id = @folder_id
         ELSE false
       END
 ORDER BY f.path
+LIMIT @max_rows;
+
+-- The files of a folder that the scans did something with last, newest first, with what it was: those
+-- of photos, the ones left out, and the XMP files read.
+-- name: ListLatestLibraryFiles :many
+SELECT l.path::text AS path, l.state::text AS state, l.event::text AS event, l.at::timestamptz AS at,
+       l.problem, l.detail, l.photo_id, l.purged::boolean AS purged
+FROM (
+    SELECT f.path, f.state,
+           CASE
+             WHEN f.missing_since IS NOT NULL THEN 'missing'
+             WHEN f.state = 'failed' THEN 'failed'
+             WHEN f.problem IS NOT NULL THEN f.problem
+             WHEN p.purged_at IS NOT NULL THEN 'purged'
+             WHEN f.state IN ('duplicate', 'unsupported') THEN f.state
+             ELSE coalesce(f.event, 'added')
+           END AS event,
+           greatest(f.created_at, f.event_at, f.missing_since) AS at,
+           f.problem, f.detail, f.photo_id, p.purged_at IS NOT NULL AS purged
+    FROM photo_files f
+    LEFT JOIN photos p ON p.id = f.photo_id
+    WHERE f.folder_id = @folder_id AND NOT (f.state = 'duplicate' AND f.trashed_by_scan)
+    UNION ALL
+    SELECT substr(s.path, length(d.path) + 2), 'sidecar', 'sidecar', s.read_at, NULL, NULL, s.photo_id, false
+    FROM photo_sidecars s
+    JOIN photo_files f ON f.photo_id = s.photo_id AND f.state = 'source'
+    JOIN library_folders d ON d.id = f.folder_id
+    WHERE f.folder_id = @folder_id AND s.read_at IS NOT NULL AND starts_with(s.path, d.path || '/')
+) l
+ORDER BY l.at DESC, l.path
 LIMIT @max_rows;
 
 -- A photo that is now stored in the library no longer has a source in a library folder. If a

@@ -252,7 +252,7 @@ Several exports may sit in the folder together, such as an export of the whole l
 
 An import copies the photos into the library. A library folder is read where it is: the files stay in their folder, nothing is copied, and the application follows the folder as files are added, edited, moved and deleted there. This suits a share that another program works in, such as the folder of a Lightroom Classic catalog's originals and exports, where copying would double the space the files take.
 
-Put the folders under `FOLDERS_DIR`, which is mounted at `/data/folders`, read-only by default, and as an administrator open **Library folders** in the account menu. Choose the owner, a folder and how often to scan it, which is every 10 minutes by default and at least a minute. The first scan reads every file once and can take a long time for a large share; later scans read only the folders and the files that changed, by size and modification time. **Scan now** starts one at once. The photos belong to the owner like any other: the library folder only says where their files are, and other users see them through albums and shares.
+Put the folders under `FOLDERS_DIR`, which is mounted at `/data/folders`, read-only by default, and as an administrator open **Library folders** in the account menu. Choose the owner, a folder and how often to scan it, which is every 10 minutes by default and at least a minute. The first scan reads every file once and can take a long time for a large share; later scans read only the folders and the files that changed, by size and modification time. **Scan now** starts one at once. A file that changed within the last minute may still be being copied: the page counts it as such, and it is read a minute or two later, without waiting for the interval. The photos belong to the owner like any other: the library folder only says where their files are, and other users see them through albums and shares.
 
 Use library folders when you want to keep your own file names and folder structure: copy or sync the photos to the share with a tool of your choice, rather than upload them to the application, and the files stay readable without it. Photos uploaded in the browser or over WebDAV, and imported ones, are stored under names made from their content. Albums, tags, favorites and descriptions set in the application are kept in the database only, for library folder photos too; [export](#exporting-the-library) writes them out.
 
@@ -261,6 +261,7 @@ Use library folders when you want to keep your own file names and folder structu
 - **XMP files.** What Lightroom, digiKam or Immich wrote in an `.xmp` file next to a photo is read too, see [XMP files](#xmp-files), and so are the keywords inside the photo's own file.
 - **Missing files.** A file that two scans in a row do not find sends its photo to the trash, where it shows "the file is not available" and keeps its previews. When the file comes back, the photo comes out of the trash, unless its owner put it there. Of a RAW and JPEG shown as one photo, either file can go alone: a JPEG whose RAW went stays with its albums and tags and is shown without a RAW, and a RAW whose JPEG went is shown in its place, with the same albums and tags, while the JPEG goes to the trash. When the file is back, the two are one photo again. If an identical copy of the file lies elsewhere in a library folder, the photo is read from the copy and goes nowhere. A folder that cannot be read or lists no files, as an unmounted share does, stops the scan without marking anything.
 - **Deleting.** Moving a photo to the trash never touches its file, and neither does deleting it permanently, unless you turn on [deleting files](#deleting-files). A photo deleted permanently whose file stayed stays deleted even if its file is edited later. A copy of a file the owner already has is skipped, and **Files** lists these and the files that are not photos or videos, such as PSD, which are read again only when they change.
+- **What the scans did.** **Files** lists up to 500 files, the latest first, with what was done with each and when: added, changed, moved, skipped, not found or unreadable, and the `.xmp` files read. Other tabs show only the problems, the duplicates or the files that are not photos. It tells the last thing done with a file, not its history.
 - **Links.** Symbolic links are not followed: a link left in the share is skipped when scanning, and a file swapped for a link stops being readable. This is not a defense against somebody who can write to the share and means harm, who could still race the programs that read a file. A library folder's share may be written only by its owner and by administrators.
 - **Finding its photos.** Under **Filters** on the timeline, choose the folder or one of its subfolders. Only the owner of the photos sees these.
 - **Removing a folder.** **Remove** takes the folder's photos out of the application, with their albums, tags and descriptions, and touches no file. Added again, the folder brings the photos back as new ones, except those you deleted permanently. A folder that is only taken out of the volumes keeps its photos in the application, with previews but no originals, until it is mounted at the same path again.
@@ -292,7 +293,7 @@ A scan of a library folder and an import from a folder read the `.xmp` file next
 - **Which photo:** `IMG_1234.JPG.xmp` belongs to `IMG_1234.JPG`. `IMG_1234.xmp` belongs to the RAW of that name or, without one, to the only photo of that name. The tags and the description of a RAW show on the JPEG above it too; its date and place do not.
 - **Changes:** a library folder's scan reads an `.xmp` file again when it changes; an import reads it each time. A keyword removed from the file is removed from the photo, also when you had added the same tag in the application. What else you did in the application stays: tags you added that the file never held, tags you took off, and a description you wrote or cleared. Deleting the `.xmp` file changes nothing.
 - In a library folder, a file skipped as a copy of a photo you already have does not get its `.xmp` file read.
-- The files are only read, so changes made in the application do not reach Lightroom.
+- The files are only read. To bring changes made in the application into Lightroom, use [the plugin](#lightroom-classic).
 - A file that cannot be read is listed under **Problems** of the library folder, or in the details of the import, and the photo is added without it.
 
 Lightroom Classic writes these files when **Automatically write changes into XMP** is on in the catalog settings. For JPEG, DNG and TIFF it writes inside the photo's file instead, see below.
@@ -307,6 +308,29 @@ The keywords and the description that a program wrote into the photo's own file 
 - **Photos already in the library** when this was added get their keywords when their file changes or their previews are made again.
 - **What is read:** the XMP keywords and description, or without them those of IPTC. The EXIF description is left out, as many cameras write their own name there.
 - A description from a Google Takeout import replaces the one inside the file.
+
+## Lightroom Classic
+
+When the originals of a library folder are also in a Lightroom Classic catalog, a plugin brings the tags and descriptions changed in the application into that catalog each time Lightroom starts. It changes keywords, captions and, for photos deleted in the application, the flag. It never changes develop settings and never deletes a file or a photo. The plugin is for macOS; it has the parts for Windows too, but nobody has tried them yet.
+
+**Setting it up**
+
+1. In Lightroom's catalog settings, on the **Metadata** tab, turn on **Automatically write changes into XMP**. Without it the changes made in Lightroom do not come back to the application.
+2. Copy the folder `lightroom/Magellanica.lrplugin` of this repository to the computer with Lightroom, to a place where it stays. In Lightroom choose **File > Plug-in Manager > Add** and select it.
+3. In the application open your profile, **Lightroom Classic**, and choose **New token**. Keep the dialog open: the token is shown once. Open the application over its own HTTPS for this, and the dialog also shows the **Server key**, which the plugin needs when the computer does not trust the certificate of the server. Through a reverse proxy no key is shown.
+4. In Lightroom choose **Library > Plug-in Extras > Magellanica settings**. Enter the address, which has to begin with `https://`, the token and the server key, then say where each library folder is on this computer. Clear the box of a folder that is not there.
+
+The first time the plugin lists the changes and asks. Later it applies them at each start without asking and shows for a moment how many photos changed. **Library > Plug-in Extras > Get edits from Magellanica** does the same at once. Back up the catalog before the first run.
+
+- **Tags from before this version** are not among the changes. **Write existing tags** in the profile adds them, after showing how many photos they concern.
+- **A caption** that was changed in Lightroom too is kept there, and the plugin names the photo.
+- **Photos that are not in the catalog** are named once and looked for again at each start. Of a RAW and its JPEG, Lightroom shows only the RAW unless told otherwise, so the JPEG is not missed then.
+- **Keywords** are matched without regard to case. A new one is put at the top level of the keyword list. Lightroom does not take a name with a comma; such a tag is named and left out.
+- **Photos deleted for good in the application,** with **Delete files** off, are marked as rejected and put into the collection **Deleted in Magellanica**. Open that collection, look through it and choose **Photo > Delete Rejected Photos**. In another place the command also takes the photos you rejected yourself.
+- **Several catalogs or computers** each keep their own place in the list of changes. The profile shows how far each has come. A catalog restored from a backup gets the later changes again.
+- **When the server's key changes,** the plugin stops and says so. Make a new token and enter it with the new key.
+
+**When the files are synchronized,** for example with Syncthing, let them go one way: **Send Only** on the computer with Lightroom, **Receive Only** on the server, and leave **Delete files** off for the folder, which then needs no right to write. With it on, a photo deleted in the application loses only the server's copy of its file, and the plugin is told nothing, so the photo stays in Lightroom. Do not synchronize the catalog itself (`*.lrcat*`, `*.lrdata`). Keep snapshots of the folder on the server, as a deletion by mistake is repeated there.
 
 ## Exporting the library
 

@@ -60,7 +60,7 @@ func (q *Queries) GetPhotoEmbedded(ctx context.Context, photoID int64) (PhotoEmb
 }
 
 const getPhotoSidecar = `-- name: GetPhotoSidecar :one
-SELECT photo_id, path, size, mtime, tags, description, taken_at, latitude, longitude FROM photo_sidecars WHERE photo_id = $1
+SELECT photo_id, path, size, mtime, tags, description, taken_at, latitude, longitude, read_at FROM photo_sidecars WHERE photo_id = $1
 `
 
 func (q *Queries) GetPhotoSidecar(ctx context.Context, photoID int64) (PhotoSidecar, error) {
@@ -76,6 +76,7 @@ func (q *Queries) GetPhotoSidecar(ctx context.Context, photoID int64) (PhotoSide
 		&i.TakenAt,
 		&i.Latitude,
 		&i.Longitude,
+		&i.ReadAt,
 	)
 	return i, err
 }
@@ -194,14 +195,15 @@ func (q *Queries) SavePhotoEmbedded(ctx context.Context, arg SavePhotoEmbeddedPa
 }
 
 const savePhotoSidecar = `-- name: SavePhotoSidecar :one
-INSERT INTO photo_sidecars (photo_id, path, size, mtime, tags, description, taken_at, latitude, longitude)
+INSERT INTO photo_sidecars (photo_id, path, size, mtime, tags, description, taken_at, latitude, longitude, read_at)
 VALUES ($1, $2, $3, $4, $5::text[], clean_description($6::text),
-        $7, $8, $9)
+        $7, $8, $9,
+        CASE WHEN $10::boolean THEN now() END)
 ON CONFLICT (photo_id) DO UPDATE
 SET path = excluded.path, size = excluded.size, mtime = excluded.mtime, tags = excluded.tags,
     description = excluded.description, taken_at = excluded.taken_at,
-    latitude = excluded.latitude, longitude = excluded.longitude
-RETURNING photo_id, path, size, mtime, tags, description, taken_at, latitude, longitude
+    latitude = excluded.latitude, longitude = excluded.longitude, read_at = excluded.read_at
+RETURNING photo_id, path, size, mtime, tags, description, taken_at, latitude, longitude, read_at
 `
 
 type SavePhotoSidecarParams struct {
@@ -214,6 +216,7 @@ type SavePhotoSidecarParams struct {
 	TakenAt     *time.Time
 	Latitude    *float64
 	Longitude   *float64
+	InLibrary   bool
 }
 
 func (q *Queries) SavePhotoSidecar(ctx context.Context, arg SavePhotoSidecarParams) (PhotoSidecar, error) {
@@ -227,6 +230,7 @@ func (q *Queries) SavePhotoSidecar(ctx context.Context, arg SavePhotoSidecarPara
 		arg.TakenAt,
 		arg.Latitude,
 		arg.Longitude,
+		arg.InLibrary,
 	)
 	var i PhotoSidecar
 	err := row.Scan(
@@ -239,6 +243,7 @@ func (q *Queries) SavePhotoSidecar(ctx context.Context, arg SavePhotoSidecarPara
 		&i.TakenAt,
 		&i.Latitude,
 		&i.Longitude,
+		&i.ReadAt,
 	)
 	return i, err
 }
