@@ -8,6 +8,7 @@ import AppDialog from '../components/AppDialog.vue'
 import AppFormGroup from '../components/AppFormGroup.vue'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
+import LibraryHistory from '../components/LibraryHistory.vue'
 import { formatDateTime, t } from '../i18n'
 import { apiError } from '../i18n/apiErrors'
 import { useNoticesStore } from '../stores/notices'
@@ -27,10 +28,11 @@ const path = ref<string | null>(null)
 const interval = ref(600)
 const failed = ref(false)
 const error = ref('')
-type FileKind = 'latest' | 'problems' | 'duplicates' | 'unsupported'
+type ListKind = 'problems' | 'duplicates' | 'unsupported'
+type FileKind = 'history' | ListKind
 
 const filesOf = ref<LibraryFolder | null>(null)
-const fileKind = ref<FileKind>('latest')
+const fileKind = ref<FileKind>('history')
 const files = shallowRef<LibraryFile[]>([])
 const removing = ref<LibraryFolder | null>(null)
 const removeOpen = ref(false)
@@ -117,14 +119,17 @@ async function scanNow(folder: LibraryFolder) {
   notices.notify(t('library.scanQueued', { path: folder.path }))
 }
 
-async function openFiles(folder: LibraryFolder) {
+function openFiles(folder: LibraryFolder) {
   filesOf.value = folder
-  await showFiles('latest')
+  fileKind.value = 'history'
 }
 
 async function showFiles(kind: FileKind) {
   fileKind.value = kind
   files.value = []
+  if (kind === 'history') {
+    return // Its component loads it.
+  }
   const { data } = await api.GET('/library-folders/{id}/files', { params: { path: { id: filesOf.value!.id }, query: { kind } } })
   // Another list may have been chosen meanwhile.
   if (fileKind.value === kind) {
@@ -135,12 +140,6 @@ async function showFiles(kind: FileKind) {
 function fileNote(file: LibraryFile) {
   if (file.problem) {
     return `${t(`library.problemKinds.${file.problem}`)}${file.detail ? `: ${file.detail}` : ''}`
-  }
-  if (file.event === 'failed') {
-    return `${t('library.problemKinds.failed')}${file.detail ? `: ${file.detail}` : ''}`
-  }
-  if (file.event && file.event !== 'conflict') {
-    return t(`library.events.${file.event}`)
   }
   return file.purged ? t('library.purgedNote') : ''
 }
@@ -257,7 +256,6 @@ function summary(folder: LibraryFolder) {
                 variant="text"
                 size="small"
                 :text="t('library.files')"
-                :disabled="!folder.lastScanAt"
                 data-testid="library-files"
                 @click="openFiles(folder)"
               />
@@ -276,18 +274,15 @@ function summary(folder: LibraryFolder) {
         @update:model-value="filesOf = null"
       >
         <v-btn-toggle :model-value="fileKind" mandatory class="mb-4" @update:model-value="showFiles">
-          <v-btn v-for="kind in ['latest', 'problems', 'duplicates', 'unsupported']" :key="kind" :value="kind" :text="t(`library.kinds.${kind}`)" />
+          <v-btn v-for="kind in ['history', 'problems', 'duplicates', 'unsupported']" :key="kind" :value="kind" :text="t(`library.kinds.${kind}`)" />
         </v-btn-toggle>
-        <p v-if="files.length === 0" class="text-medium-emphasis">{{ t('library.noFiles') }}</p>
-        <p v-else-if="fileKind === 'latest'" class="text-medium-emphasis">{{ t('library.latestFiles', { n: files.length }) }}</p>
-        <v-table v-if="files.length > 0">
+        <LibraryHistory v-if="fileKind === 'history' && filesOf" :key="filesOf.id" :folder="filesOf" />
+        <p v-else-if="files.length === 0" class="text-medium-emphasis">{{ t('library.noFiles') }}</p>
+        <v-table v-else>
           <tbody>
-            <tr v-for="file in files" :key="`${file.event} ${file.path}`" data-testid="library-file">
+            <tr v-for="file in files" :key="file.path" data-testid="library-file">
               <td class="path">{{ file.path }}</td>
-              <td>
-                {{ fileNote(file) }}
-                <div v-if="file.at" class="text-medium-emphasis">{{ formatDateTime(file.at) }}</div>
-              </td>
+              <td>{{ fileNote(file) }}</td>
             </tr>
           </tbody>
         </v-table>

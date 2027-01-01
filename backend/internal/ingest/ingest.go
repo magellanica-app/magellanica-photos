@@ -450,6 +450,9 @@ func (s *Service) Purge(ctx context.Context, ownerID, photoID int64, options Pur
 		for i, row := range files.rows {
 			rows[i] = row.ID
 		}
+		if err := queries.AddLibraryFilesGone(ctx, store.AddLibraryFilesGoneParams{Event: "deleted", Ids: rows}); err != nil {
+			return fmt.Errorf("record the deletion of files: %w", err)
+		}
 		if err := queries.DeletePhotoFiles(ctx, rows); err != nil {
 			return fmt.Errorf("forget files: %w", err)
 		}

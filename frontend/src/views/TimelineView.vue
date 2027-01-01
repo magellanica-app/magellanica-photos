@@ -16,6 +16,7 @@ import { useAppearanceStore } from '../stores/appearance'
 import { useAuthStore } from '../stores/auth'
 import { listFilters, usePhotosStore, type PhotoQuery } from '../stores/photos'
 import { useTagsStore } from '../stores/tags'
+import { asDate, asDay, dayStart } from '../lib/days'
 import { pickUploadsKey, useUploadsStore } from '../stores/uploads'
 
 const route = useRoute()
@@ -210,20 +211,6 @@ const cameraFields = computed(() => [
     : []),
 ])
 
-// The address keeps a day as YYYY-MM-DD; the date fields work with Date.
-function asDate(day: string) {
-  const date = new Date(`${day}T00:00:00`)
-  return Number.isNaN(date.getTime()) ? null : date
-}
-
-function asDay(value: unknown) {
-  if (!(value instanceof Date) || Number.isNaN(value.getTime())) {
-    return null
-  }
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`
-}
-
 function dayTitle(date: string) {
   const day = new Date(`${date}T00:00:00`)
   // Written as the date fields write it, with two-digit days and months.
@@ -310,16 +297,6 @@ function onFieldMenu(open: boolean) {
   if (open) {
     void loadCameras(currentQuery())
   }
-}
-
-// The start of a day in the browser's time zone. The end of a range is exclusive, so it takes the next day.
-function dayStart(date: string, addDays = 0) {
-  const day = new Date(`${date}T00:00:00`)
-  if (Number.isNaN(day.getTime())) {
-    return undefined
-  }
-  day.setDate(day.getDate() + addDays)
-  return day.toISOString()
 }
 
 function currentQuery(): PhotoQuery {

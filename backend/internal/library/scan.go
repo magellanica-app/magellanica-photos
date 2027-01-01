@@ -148,7 +148,7 @@ func (s *Service) Scan(ctx context.Context, folderID int64) (Result, error) {
 	if owner.Disabled {
 		return Result{}, nil
 	}
-	run := &scanRun{Service: s, queries: queries, folder: folder, seen: map[string]bool{}, moved: map[int64]bool{}}
+	run := &scanRun{Service: s, queries: queries, folder: folder, seen: map[string]bool{}, moved: map[int64]bool{}, before: map[string]store.PhotoFile{}}
 	err = run.scan(ctx)
 	// The page shows how the last scan ended. A scan stopped by a restart is not
 	// recorded, so that it is due again at once.
@@ -184,6 +184,7 @@ type scanRun struct {
 	result  Result
 	rows    map[string]store.PhotoFile
 	seen    map[string]bool
+	before  map[string]store.PhotoFile // See remember.
 	moved   map[int64]bool
 	// lost are the photos stored in the library whose original is gone, and awaited those a
 	// scan trashed that were stored there since; a duplicate of either is read again.
@@ -304,6 +305,7 @@ func (r *scanRun) readSidecars(ctx context.Context) error {
 		}
 		// A sidecar that could not be read is a failed file, forgotten here and looked at again.
 		if row, ok := r.rows[f.path]; ok {
+			r.remember(row, f)
 			if err := r.queries.DeletePhotoFiles(ctx, []int64{row.ID}); err != nil {
 				return fmt.Errorf("forget file: %w", err)
 			}
@@ -319,8 +321,11 @@ func (r *scanRun) readSidecars(ctx context.Context) error {
 		if !ok {
 			continue
 		}
-		if err := sidecar.Apply(ctx, r.Ingest.Pool, known[photo].PhotoID, r.folder.OwnerID, sidecar.File{Path: source, Size: f.size, Mtime: f.mtime, InLibrary: true}, data); err != nil {
+		if err := sidecar.Apply(ctx, r.Ingest.Pool, known[photo].PhotoID, r.folder.OwnerID, sidecar.File{Path: source, Size: f.size, Mtime: f.mtime}, data); err != nil {
 			return fmt.Errorf("apply %s: %w", source, err)
+		}
+		if err := r.queries.AddLibraryFileEvent(ctx, store.AddLibraryFileEventParams{FolderID: r.folder.ID, Path: f.path, Event: "sidecar"}); err != nil {
+			return fmt.Errorf("record file: %w", err)
 		}
 	}
 	return nil
@@ -449,6 +454,7 @@ func (r *scanRun) known(ctx context.Context, row store.PhotoFile, f listed) erro
 		return r.knownSource(ctx, row, f, changed)
 	}
 	// What the file was may no longer be what is there: look at it as a new file.
+	r.remember(row, f)
 	if err := r.queries.DeletePhotoFiles(ctx, []int64{row.ID}); err != nil {
 		return fmt.Errorf("forget file: %w", err)
 	}
@@ -536,15 +542,20 @@ func (r *scanRun) replace(ctx context.Context, row store.PhotoFile, f listed) er
 		return unreadable(err)
 	}
 	var problem, detail *string
+	var event string // None when only the time of the file differs.
 	switch outcome {
 	case ingest.Replaced:
 		r.result.Replaced++
+		event = "changed"
+	case ingest.Kept:
+		event = "purged"
 	case ingest.Conflict:
 		r.result.Conflicts++
 		slog.Warn("library file holds the content of another photo and is left as it is", "folder", r.folder.Path, "path", f.path, "photo", *row.PhotoID, "other", other)
+		event = "conflict"
 		problem, detail = new("conflict"), new(fmt.Sprintf("the content of photo %d", other))
 	}
-	if err := r.queries.UpdatePhotoFileStat(ctx, store.UpdatePhotoFileStatParams{ID: row.ID, Size: f.size, Mtime: f.mtime, Problem: problem, Detail: detail}); err != nil {
+	if err := r.queries.UpdatePhotoFileStat(ctx, store.UpdatePhotoFileStatParams{ID: row.ID, Size: f.size, Mtime: f.mtime, Problem: problem, Detail: detail, Event: event}); err != nil {
 		return fmt.Errorf("record file: %w", err)
 	}
 	return nil
@@ -608,7 +619,7 @@ func (r *scanRun) add(ctx context.Context, f listed) error {
 	switch {
 	case errors.Is(err, ingest.ErrUnsupported):
 		r.result.Unsupported++
-		return r.recordWith(ctx, f, nil, stateUnsupported, nil, ingest.SupportVersion)
+		return r.recordWith(ctx, f, nil, stateUnsupported, stateUnsupported, nil, ingest.SupportVersion)
 	case err != nil:
 		return r.failedNew(ctx, f, err)
 	}
@@ -625,11 +636,12 @@ func (r *scanRun) add(ctx context.Context, f listed) error {
 		}
 		delete(r.awaited, existing.ID)
 		r.result.Returned++
-		return r.record(ctx, f, &existing.ID, stateDuplicate)
+		return r.recordWith(ctx, f, &existing.ID, stateDuplicate, "returned", nil, 0)
 	}
 	switch {
 	case existing.PurgedAt != nil:
 		r.result.Purged++
+		return r.recordWith(ctx, f, &existing.ID, stateDuplicate, "purged", nil, 0)
 	case existing.SourcePath != nil && *existing.SourcePath == source:
 		// The record of the file was lost between the photo and its row.
 		r.result.Added++
@@ -694,14 +706,35 @@ func (r *scanRun) move(ctx context.Context, photo store.Photo, f listed) (bool, 
 	return true, nil
 }
 
-func (r *scanRun) record(ctx context.Context, f listed, photoID *int64, state string) error {
-	return r.recordWith(ctx, f, photoID, state, nil, 0)
+func equal(a, b *string) bool {
+	return a == b || a != nil && b != nil && *a == *b
 }
 
-func (r *scanRun) recordWith(ctx context.Context, f listed, photoID *int64, state string, detail *string, supportVersion int32) error {
+func (r *scanRun) record(ctx context.Context, f listed, photoID *int64, state string) error {
+	event := state
+	if state == stateSource {
+		event = "added"
+	}
+	return r.recordWith(ctx, f, photoID, state, event, nil, 0)
+}
+
+// remember keeps what an earlier scan made of a file that is looked at again though it did not
+// change, as every scan does with one it could not read.
+func (r *scanRun) remember(row store.PhotoFile, f listed) {
+	if row.Size == f.size && sameTime(row.Mtime, f.mtime) {
+		r.before[f.path] = row
+	}
+}
+
+// recordWith records a file and puts the event into the history, unless the same came of the same
+// file before.
+func (r *scanRun) recordWith(ctx context.Context, f listed, photoID *int64, state, event string, detail *string, supportVersion int32) error {
+	if before, ok := r.before[f.path]; ok && before.State == state && event != "returned" && equal(before.Detail, detail) {
+		event = ""
+	}
 	_, err := r.queries.InsertPhotoFile(ctx, store.InsertPhotoFileParams{
 		FolderID: r.folder.ID, Path: f.path, PhotoID: photoID, State: state, Size: f.size, Mtime: f.mtime,
-		Detail: detail, SupportVersion: supportVersion,
+		Detail: detail, SupportVersion: supportVersion, Event: event,
 	})
 	if err != nil {
 		return fmt.Errorf("record file: %w", err)
@@ -715,7 +748,7 @@ func (r *scanRun) failedNew(ctx context.Context, f listed, cause error) error {
 	if err := r.failed(ctx, f, cause); err != nil {
 		return err
 	}
-	return r.recordWith(ctx, f, nil, stateFailed, new(cause.Error()), 0)
+	return r.recordWith(ctx, f, nil, stateFailed, stateFailed, new(cause.Error()), 0)
 }
 
 // failed reports a problem with one file and goes on; only a stopped scan is an error.
@@ -731,7 +764,12 @@ func (r *scanRun) failed(ctx context.Context, f listed, cause error) error {
 // missing counts a scan that did not find the files of known rows, and acts on the ones
 // that stayed away for missedToMissing scans.
 func (r *scanRun) missing(ctx context.Context, rows []store.PhotoFile) error {
-	var away, gone []int64
+	var away, gone, told []int64
+	// An XMP file that could not be read has a row too, which this scan makes anew.
+	sidecars := map[string]bool{}
+	for _, f := range r.sidecars {
+		sidecars[f.path] = true
+	}
 	awaySet := map[int64]bool{}
 	for _, row := range rows {
 		if r.seen[row.Path] || r.moved[row.ID] {
@@ -742,12 +780,18 @@ func (r *scanRun) missing(ctx context.Context, rows []store.PhotoFile) error {
 		}
 		if row.State != stateSource {
 			gone = append(gone, row.ID) // A copy, or a file that was not a photo, and it is gone.
+			if !sidecars[row.Path] {
+				told = append(told, row.ID)
+			}
 			continue
 		}
 		away = append(away, row.ID)
 		awaySet[row.ID] = true
 	}
 	if len(gone) > 0 {
+		if err := r.queries.AddLibraryFilesGone(ctx, store.AddLibraryFilesGoneParams{Event: "missing", Ids: told}); err != nil {
+			return fmt.Errorf("record files: %w", err)
+		}
 		if err := r.queries.DeletePhotoFiles(ctx, gone); err != nil {
 			return fmt.Errorf("forget files: %w", err)
 		}
@@ -941,9 +985,16 @@ func (r *scanRun) promoteCopy(ctx context.Context, row store.PhotoFile, copies [
 			return false, fmt.Errorf("begin transaction: %w", err)
 		}
 		q := store.New(tx)
-		err = q.DeletePhotoFiles(ctx, []int64{row.ID})
+		from := &row.Path
+		if c.FolderID != r.folder.ID {
+			from = nil
+			err = q.AddLibraryFilesGone(ctx, store.AddLibraryFilesGoneParams{Event: "missing", Ids: []int64{row.ID}})
+		}
 		if err == nil {
-			err = q.PromotePhotoFile(ctx, c.ID)
+			err = q.DeletePhotoFiles(ctx, []int64{row.ID})
+		}
+		if err == nil {
+			err = q.PromotePhotoFile(ctx, store.PromotePhotoFileParams{ID: c.ID, FromPath: from})
 		}
 		if err == nil {
 			err = q.SetPhotoSourcePath(ctx, store.SetPhotoSourcePathParams{ID: photo.ID, SourcePath: &source})

@@ -274,6 +274,8 @@ func NewHandler(deps Deps) http.Handler {
 	mux.HandleFunc("DELETE /api/v1/library-folders/{id}", s.admin(s.deleteLibraryFolder))
 	mux.HandleFunc("POST /api/v1/library-folders/{id}/scan", s.admin(s.scanLibraryFolder))
 	mux.HandleFunc("GET /api/v1/library-folders/{id}/files", s.admin(s.listLibraryFiles))
+	mux.HandleFunc("GET /api/v1/library-folders/{id}/history", s.admin(s.getLibraryHistory))
+	mux.HandleFunc("DELETE /api/v1/library-folders/{id}/history", s.admin(s.clearLibraryHistory))
 
 	mux.HandleFunc("GET /api/v1/settings/previews", s.admin(s.getPreviewSettings))
 	mux.HandleFunc("PUT /api/v1/settings/previews", s.admin(s.noted("settings_change", "previews", s.updatePreviewSettings)))

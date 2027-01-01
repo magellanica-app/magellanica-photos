@@ -111,6 +111,10 @@ func TestDeleteFilesOfLibraryFolders(t *testing.T) {
 	if exists("large.jpg") || !exists("huawei.jpg") {
 		t.Error("want the confirmed file gone and the other left")
 	}
+	var deleted []string
+	if err := e.pool.QueryRow(ctx, `SELECT array_agg(path) FROM library_file_events WHERE event = 'deleted'`).Scan(&deleted); err != nil || len(deleted) != 1 || deleted[0] != "large.jpg" {
+		t.Errorf("deletions in the history = %q, %v, want the deleted file", deleted, err)
+	}
 
 	// Deleting all photos of a user leaves the folders alone.
 	wantStatus(t, root.json(http.MethodPatch, fmt.Sprintf("/api/v1/users/%d", anna.ID), map[string]any{"disabled": true}), http.StatusOK)

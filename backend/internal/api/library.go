@@ -305,8 +305,7 @@ const maxLibraryFiles = 500
 
 type libraryFileJSON struct {
 	Path string `json:"path"`
-	// What the scan made of the file: source, duplicate, unsupported or failed; sidecar for an XMP
-	// file and waiting for one left to a later scan.
+	// What the scan made of the file: source, duplicate, unsupported or failed.
 	State string `json:"state"`
 	// conflict or failed for a file that needs a look; null otherwise.
 	Problem *string `json:"problem"`
@@ -314,34 +313,6 @@ type libraryFileJSON struct {
 	// The photo the file is or repeats, if any, and whether it was deleted permanently.
 	PhotoID *int64 `json:"photoId"`
 	Purged  bool   `json:"purged"`
-	// What was done with the file last, and when; only in the list of the latest.
-	Event *string    `json:"event"`
-	At    *time.Time `json:"at"`
-}
-
-// listLatestLibraryFiles answers with what the scans did last, newest first. The files the last scan
-// left to a later one come first: only its result knows them.
-func (s *server) listLatestLibraryFiles(w http.ResponseWriter, r *http.Request, folder store.LibraryFolder) {
-	rows, err := s.Queries.ListLatestLibraryFiles(r.Context(), store.ListLatestLibraryFilesParams{FolderID: folder.ID, MaxRows: maxLibraryFiles})
-	if err != nil {
-		internalError(w, r, err)
-		return
-	}
-	out := []libraryFileJSON{}
-	var last library.Result
-	if len(folder.LastResult) > 0 {
-		if err := json.Unmarshal(folder.LastResult, &last); err != nil {
-			internalError(w, r, err)
-			return
-		}
-	}
-	for _, path := range last.WaitingPaths {
-		out = append(out, libraryFileJSON{Path: path, State: "waiting", Event: new("waiting"), At: folder.LastScanAt})
-	}
-	for _, f := range rows {
-		out = append(out, libraryFileJSON{Path: f.Path, State: f.State, Problem: f.Problem, Detail: f.Detail, PhotoID: f.PhotoID, Purged: f.Purged, Event: &f.Event, At: &f.At})
-	}
-	writeJSON(w, http.StatusOK, out[:min(len(out), maxLibraryFiles)])
 }
 
 // listLibraryFiles lists the files of a folder that the page's tabs show: problems, duplicates
@@ -352,22 +323,16 @@ func (s *server) listLibraryFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kind := r.URL.Query().Get("kind")
-	if kind != "latest" && kind != "problems" && kind != "duplicates" && kind != "unsupported" {
-		writeError(w, http.StatusBadRequest, "kind must be latest, problems, duplicates or unsupported")
+	if kind != "problems" && kind != "duplicates" && kind != "unsupported" {
+		writeError(w, http.StatusBadRequest, "kind must be problems, duplicates or unsupported")
 		return
 	}
 	ctx := r.Context()
-	folder, err := s.Queries.GetLibraryFolder(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if _, err := s.Queries.GetLibraryFolder(ctx, id); errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "not found")
 		return
-	}
-	if err != nil {
+	} else if err != nil {
 		internalError(w, r, err)
-		return
-	}
-	if kind == "latest" {
-		s.listLatestLibraryFiles(w, r, folder)
 		return
 	}
 	rows, err := s.Queries.ListLibraryFiles(ctx, store.ListLibraryFilesParams{FolderID: id, Kind: kind, MaxRows: maxLibraryFiles})

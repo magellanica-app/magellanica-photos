@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -111,21 +110,6 @@ func TestLibraryFolders(t *testing.T) {
 	wantStatus(t, res, http.StatusOK)
 	if got := decode[[]libraryFileJSON](t, res); len(got) != 1 || got[0].Path != "scan.psd" || got[0].State != "unsupported" {
 		t.Errorf("unsupported = %+v", got)
-	}
-	if _, err := e.pool.Exec(ctx, `UPDATE library_folders SET last_scan_at = now(), last_result = '{"waiting": 1, "waitingPaths": ["new.jpg"]}' WHERE id = $1`, created.ID); err != nil {
-		t.Fatal(err)
-	}
-	res = root.get(path + "/files?kind=latest")
-	wantStatus(t, res, http.StatusOK)
-	var latest []string
-	for _, f := range decode[[]libraryFileJSON](t, res) {
-		if f.At == nil || f.Event == nil {
-			t.Fatalf("latest holds %+v, want an event and a time", f)
-		}
-		latest = append(latest, f.Path+" "+*f.Event)
-	}
-	if want := []string{"new.jpg waiting", "scan.psd unsupported", "a.jpg added"}; !slices.Equal(latest, want) {
-		t.Errorf("latest = %q, want %q", latest, want)
 	}
 	wantStatus(t, root.json(http.MethodDelete, path, nil), http.StatusConflict)
 	res = root.get("/api/v1/library-folders")

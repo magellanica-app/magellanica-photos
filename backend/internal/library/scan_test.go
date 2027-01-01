@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,7 +13,6 @@ import (
 
 	"github.com/magellanica-app/magellanica-photos/backend/internal/ingest"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/jobs"
-	"github.com/magellanica-app/magellanica-photos/backend/internal/sidecar"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/storage"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/store"
 	"github.com/magellanica-app/magellanica-photos/backend/internal/testdb"
@@ -359,67 +359,130 @@ func TestFolderWithWaitingFilesIsDueSoon(t *testing.T) {
 	}
 }
 
-// The page lists what was done with each file last, newest first.
-func TestLatestFiles(t *testing.T) {
+// The history tells what happened to each file, once, and nothing when nothing did.
+func TestHistory(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
+	file := func(name string) string { return filepath.Join(e.layout.Folders, "lightroom", name) }
+	rename := func(from, to string) {
+		t.Helper()
+		if err := os.Rename(file(from), file(to)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var last int64
+	// want scans once and compares what the scan added to the history, in any order of files.
 	want := func(step string, want ...string) {
 		t.Helper()
-		rows, err := e.queries.ListLatestLibraryFiles(ctx, store.ListLatestLibraryFilesParams{FolderID: e.folder.ID, MaxRows: 10})
+		e.scan()
+		rows, err := e.queries.ListLibraryFileEvents(ctx, store.ListLibraryFileEventsParams{FolderID: e.folder.ID, Before: math.MaxInt64, RowLimit: 100})
 		if err != nil {
 			t.Fatal(err)
 		}
 		var got []string
 		for _, r := range rows {
-			got = append(got, r.Path+" "+r.Event)
+			if r.ID <= last {
+				break
+			}
+			line := r.Path + " " + r.Event
+			if r.FromPath != nil {
+				line += " " + *r.FromPath
+			}
+			if (r.Event == "failed") != (r.Detail != nil) {
+				t.Errorf("%s: %s with detail %v", step, line, r.Detail)
+			}
+			got = append(got, line)
 		}
+		if len(rows) > 0 {
+			last = rows[0].ID
+		}
+		slices.Sort(got)
 		if !slices.Equal(got, want) {
 			t.Errorf("%s: %q, want %q", step, got, want)
 		}
 	}
-	file := func(name string) string { return filepath.Join(e.layout.Folders, "lightroom", name) }
 	e.put("a.jpg", "landscape.jpg")
-	e.scan()
 	e.put("b.jpg", "rotated.jpg")
-	e.scan()
 	e.putBytes("c.txt", []byte("no photo"))
-	e.scan()
+	want("new files", "a.jpg added", "b.jpg added", "c.txt unsupported")
+	want("nothing new")
 	e.put("d.jpg", "landscape.jpg")
-	e.scan()
-	want("added and skipped", "d.jpg duplicate", "c.txt unsupported", "b.jpg added", "a.jpg added")
-	e.scan()
-	want("nothing new", "d.jpg duplicate", "c.txt unsupported", "b.jpg added", "a.jpg added")
+	want("a copy", "d.jpg duplicate")
+	e.sql("UPDATE photo_files SET support_version = 0")
+	want("read again for a new version")
 
 	e.putBytes("b.xmp", xmp("", "sea"))
-	e.scan()
-	want("a sidecar", "b.xmp sidecar", "d.jpg duplicate", "c.txt unsupported", "b.jpg added", "a.jpg added")
-	if err := os.Rename(file("b.jpg"), file("e.jpg")); err != nil {
-		t.Fatal(err)
-	}
-	e.scan()
-	want("moved", "e.jpg moved", "b.xmp sidecar", "d.jpg duplicate", "c.txt unsupported", "a.jpg added")
-	e.putBytes("e.jpg", append(e.fixture("rotated.jpg"), 0))
-	e.scan()
-	want("changed", "e.jpg changed", "b.xmp sidecar", "d.jpg duplicate", "c.txt unsupported", "a.jpg added")
-	if err := os.Rename(file("e.jpg"), file(".e.jpg")); err != nil {
-		t.Fatal(err)
-	}
-	e.scan()
-	want("missed once", "e.jpg changed", "b.xmp sidecar", "d.jpg duplicate", "c.txt unsupported", "a.jpg added")
-	e.scan()
-	want("missing", "e.jpg missing", "b.xmp sidecar", "d.jpg duplicate", "c.txt unsupported", "a.jpg added")
-	if err := os.Rename(file(".e.jpg"), file("e.jpg")); err != nil {
-		t.Fatal(err)
-	}
-	e.scan()
-	want("back", "e.jpg returned", "b.xmp sidecar", "d.jpg duplicate", "c.txt unsupported", "a.jpg added")
+	want("an XMP file", "b.xmp sidecar")
+	whole := xmp("", "sea", "whole")
+	e.putBytes("b.xmp", whole[:len(whole)-30])
+	want("a broken XMP file", "b.xmp failed")
+	want("still broken")
+	want("still broken")
+	e.putBytes("b.xmp", append(whole, '\n'))
+	want("whole again", "b.xmp sidecar")
 
-	// An import may hold a folder of the same name. What it read is not the library folder's.
-	imported := sidecar.File{Path: "lightroom/import.xmp", Size: 1, Mtime: time.Now()}
-	if err := sidecar.Apply(ctx, e.service.Ingest.Pool, e.photoAt("a.jpg").ID, e.folder.OwnerID, imported, sidecar.Data{}); err != nil {
+	old := time.Now().Add(-48 * time.Hour)
+	if err := os.Chtimes(file("b.jpg"), old, old); err != nil {
 		t.Fatal(err)
 	}
-	want("an import", "e.jpg returned", "b.xmp sidecar", "d.jpg duplicate", "c.txt unsupported", "a.jpg added")
+	want("only its time differs")
+	e.putBytes("b.jpg", append(e.fixture("rotated.jpg"), 0))
+	want("changed", "b.jpg changed")
+	rename("b.jpg", "e.jpg")
+	want("moved", "e.jpg moved b.jpg")
+	rename("e.jpg", ".e.jpg")
+	want("missed once")
+	want("missing", "e.jpg missing")
+	want("still missing")
+	rename(".e.jpg", "e.jpg")
+	want("back", "e.jpg returned")
+	rename("c.txt", ".c.txt")
+	want("not a photo and gone", "c.txt missing")
+	rename("a.jpg", ".a.jpg")
+	want("its copy takes over", "d.jpg moved a.jpg")
+
+	// Nothing is decided by the history.
+	if err := e.queries.ClearLibraryFileEvents(ctx, e.folder.ID); err != nil {
+		t.Fatal(err)
+	}
+	want("cleared")
+}
+
+// A file that cannot be read is tried by every scan and told once.
+func TestHistoryTellsAnUnreadableFileOnce(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root reads every file")
+	}
+	e := setup(t)
+	ctx := context.Background()
+	e.put("a.jpg", "landscape.jpg")
+	e.put("b.jpg", "rotated.jpg")
+	e.scan()
+	e.putBytes("b.jpg", append(e.fixture("rotated.jpg"), 0))
+	e.put("c.jpg", "landscape.jpg")
+	for _, name := range []string{"b.jpg", "c.jpg"} {
+		if err := os.Chmod(filepath.Join(e.layout.Folders, "lightroom", name), 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 3 {
+		if res := e.scan(); res.Failed != 2 {
+			t.Fatalf("scan = %+v, want two unreadable files", res)
+		}
+	}
+	rows, err := e.queries.ListLibraryFileEvents(ctx, store.ListLibraryFileEventsParams{FolderID: e.folder.ID, Before: math.MaxInt64, RowLimit: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	failed := 0
+	for _, r := range rows {
+		if r.Event == "failed" {
+			failed++
+		}
+	}
+	if failed != 2 || len(rows) != 4 {
+		t.Errorf("%d events, %d of them failures, want 4 and 2", len(rows), failed)
+	}
 }
 
 func TestScanRefusesTwoAtOnce(t *testing.T) {

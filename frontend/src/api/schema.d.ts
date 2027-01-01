@@ -2031,11 +2031,34 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** List the latest files of a library folder, or those that need a look, up to 500 (administrators only) */
+        /** List the files of a library folder that need a look, up to 500 (administrators only) */
         get: operations["listLibraryFiles"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library-folders/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** What the scans found and did in a library folder, newest first (administrators only) */
+        get: operations["getLibraryHistory"];
+        put?: never;
+        post?: never;
+        /**
+         * Empty the history of a library folder (administrators only)
+         * @description Files, photos and the lists of problems and duplicates stay as they are
+         */
+        delete: operations["clearLibraryHistory"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2732,7 +2755,7 @@ export interface components {
             /** @description Relative to the library folder */
             path: string;
             /** @enum {string} */
-            state: "source" | "duplicate" | "unsupported" | "failed" | "sidecar" | "waiting";
+            state: "source" | "duplicate" | "unsupported" | "failed";
             /** @enum {string|null} */
             problem: "conflict" | "failed" | null;
             /** @description Why the file could not be read, or which photo has its content. In English, as the server wrote it */
@@ -2744,16 +2767,31 @@ export interface components {
             photoId: number | null;
             /** @description Whether that photo was deleted permanently, so that the file stays out of the library */
             purged: boolean;
+        };
+        LibraryHistory: {
+            events: components["schemas"]["LibraryFileEvent"][];
             /**
-             * @description What was done with the file last. Null unless the latest files were asked for
-             * @enum {string|null}
+             * Format: int64
+             * @description The `before` of the next page, or null after the last one
              */
-            event: "added" | "changed" | "moved" | "returned" | "sidecar" | "duplicate" | "unsupported" | "purged" | "missing" | "failed" | "conflict" | "waiting" | null;
+            next: number | null;
+        };
+        LibraryFileEvent: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            occurredAt: string;
+            /** @description Relative to the library folder */
+            path: string;
+            /** @description Where a moved file was */
+            fromPath: string | null;
             /**
-             * Format: date-time
-             * @description When that was. Null unless the latest files were asked for
+             * @description sidecar is an XMP file that was read; purged a file left out because its photo was deleted permanently; deleted a file the application deleted with its photo; conflict one that holds the content of another photo
+             * @enum {string}
              */
-            at: string | null;
+            event: "added" | "changed" | "moved" | "returned" | "missing" | "deleted" | "sidecar" | "duplicate" | "unsupported" | "purged" | "failed" | "conflict";
+            /** @description Why the file could not be read, or which photo has its content. In English, as the server wrote it */
+            detail: string | null;
         };
         LibraryScanResult: {
             listed: number;
@@ -6995,8 +7033,8 @@ export interface operations {
     listLibraryFiles: {
         parameters: {
             query: {
-                /** @description latest are all files the scans did something with, newest first, with XMP files and the files still being copied; problems are files that could not be read or hold the content of another photo; duplicates are files skipped because the owner has their content already; unsupported files are not photos or videos */
-                kind: "latest" | "problems" | "duplicates" | "unsupported";
+                /** @description problems are files that could not be read or hold the content of another photo; duplicates are files skipped because the owner has their content already; unsupported files are not photos or videos */
+                kind: "problems" | "duplicates" | "unsupported";
             };
             header?: never;
             path: {
@@ -7016,6 +7054,60 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getLibraryHistory: {
+        parameters: {
+            query?: {
+                /** @description Only events from this time on */
+                from?: string;
+                /** @description Only events before this time */
+                to?: string;
+                /** @description Return events older than this event ID, from `next` of the previous page */
+                before?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of up to 200 events */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryHistory"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    clearLibraryHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The history is empty */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
         };

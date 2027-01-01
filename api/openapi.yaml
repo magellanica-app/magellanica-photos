@@ -3248,15 +3248,15 @@ paths:
       - $ref: "#/components/parameters/Id"
     get:
       operationId: listLibraryFiles
-      summary: List the latest files of a library folder, or those that need a look, up to 500 (administrators only)
+      summary: List the files of a library folder that need a look, up to 500 (administrators only)
       parameters:
         - name: kind
           in: query
           required: true
-          description: latest are all files the scans did something with, newest first, with XMP files and the files still being copied; problems are files that could not be read or hold the content of another photo; duplicates are files skipped because the owner has their content already; unsupported files are not photos or videos
+          description: problems are files that could not be read or hold the content of another photo; duplicates are files skipped because the owner has their content already; unsupported files are not photos or videos
           schema:
             type: string
-            enum: [latest, problems, duplicates, unsupported]
+            enum: [problems, duplicates, unsupported]
       responses:
         "200":
           description: The files
@@ -3268,6 +3268,55 @@ paths:
                   $ref: "#/components/schemas/LibraryFile"
         "400":
           $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /library-folders/{id}/history:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getLibraryHistory
+      summary: What the scans found and did in a library folder, newest first (administrators only)
+      parameters:
+        - name: from
+          in: query
+          description: Only events from this time on
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          description: Only events before this time
+          schema:
+            type: string
+            format: date-time
+        - name: before
+          in: query
+          description: Return events older than this event ID, from `next` of the previous page
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: A page of up to 200 events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryHistory"
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: clearLibraryHistory
+      summary: Empty the history of a library folder (administrators only)
+      description: Files, photos and the lists of problems and duplicates stay as they are
+      responses:
+        "204":
+          description: The history is empty
         "403":
           $ref: "#/components/responses/Error"
         "404":
@@ -4280,14 +4329,14 @@ components:
           enum: [unavailable, missing, changed, unlisted, denied]
     LibraryFile:
       type: object
-      required: [path, state, problem, detail, photoId, purged, event, at]
+      required: [path, state, problem, detail, photoId, purged]
       properties:
         path:
           description: Relative to the library folder
           type: string
         state:
           type: string
-          enum: [source, duplicate, unsupported, failed, sidecar, waiting]
+          enum: [source, duplicate, unsupported, failed]
         problem:
           type: [string, "null"]
           enum: [conflict, failed, null]
@@ -4301,14 +4350,41 @@ components:
         purged:
           description: Whether that photo was deleted permanently, so that the file stays out of the library
           type: boolean
-        event:
-          description: What was done with the file last. Null unless the latest files were asked for
-          type: [string, "null"]
-          enum: [added, changed, moved, returned, sidecar, duplicate, unsupported, purged, missing, failed, conflict, waiting, null]
-        at:
-          description: When that was. Null unless the latest files were asked for
-          type: [string, "null"]
+    LibraryHistory:
+      type: object
+      required: [events, next]
+      properties:
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/LibraryFileEvent"
+        next:
+          description: The `before` of the next page, or null after the last one
+          type: [integer, "null"]
+          format: int64
+    LibraryFileEvent:
+      type: object
+      required: [id, occurredAt, path, fromPath, event, detail]
+      properties:
+        id:
+          type: integer
+          format: int64
+        occurredAt:
+          type: string
           format: date-time
+        path:
+          description: Relative to the library folder
+          type: string
+        fromPath:
+          description: Where a moved file was
+          type: [string, "null"]
+        event:
+          description: sidecar is an XMP file that was read; purged a file left out because its photo was deleted permanently; deleted a file the application deleted with its photo; conflict one that holds the content of another photo
+          type: string
+          enum: [added, changed, moved, returned, missing, deleted, sidecar, duplicate, unsupported, purged, failed, conflict]
+        detail:
+          description: Why the file could not be read, or which photo has its content. In English, as the server wrote it
+          type: [string, "null"]
     LibraryScanResult:
       type: object
       required: [listed, added, moved, duplicates, inTrash, purged, unsupported, waiting, failed, changed, replaced, conflicts, returned, missing, trashed]

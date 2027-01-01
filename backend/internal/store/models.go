@@ -160,6 +160,16 @@ type ImportedMetadatum struct {
 	Longitude  *float64
 }
 
+type LibraryFileEvent struct {
+	ID         int64
+	FolderID   int64
+	OccurredAt time.Time
+	Path       string
+	FromPath   *string
+	Event      string
+	Detail     *string
+}
+
 type LibraryFolder struct {
 	ID               int64
 	Path             string
@@ -307,8 +317,6 @@ type PhotoFile struct {
 	Problem        *string
 	Detail         *string
 	SupportVersion int32
-	Event          *string
-	EventAt        *time.Time
 }
 
 type PhotoFolder struct {
@@ -349,7 +357,6 @@ type PhotoSidecar struct {
 	TakenAt     *time.Time
 	Latitude    *float64
 	Longitude   *float64
-	ReadAt      *time.Time
 }
 
 type PhotoTag struct {

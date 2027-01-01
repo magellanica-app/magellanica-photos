@@ -68,26 +68,36 @@ SELECT * FROM photo_files WHERE folder_id = @folder_id ORDER BY path;
 -- name: GetPhotoFileOfPhoto :one
 SELECT * FROM photo_files WHERE photo_id = @photo_id AND state = 'source';
 
+-- An empty event is not put into the history.
 -- name: InsertPhotoFile :one
+WITH noted AS (
+    INSERT INTO library_file_events (folder_id, path, event, detail)
+    SELECT @folder_id, @path, @event::text, sqlc.narg(detail) WHERE @event::text <> ''
+)
 INSERT INTO photo_files (folder_id, path, photo_id, state, size, mtime, detail, support_version)
 VALUES (@folder_id, @path, @photo_id, @state, @size, @mtime, sqlc.narg(detail), @support_version)
 RETURNING *;
 
 -- A file that was away is back, or one that is still there is seen again.
 -- name: SeePhotoFile :exec
+WITH noted AS (
+    INSERT INTO library_file_events (folder_id, path, event)
+    SELECT f.folder_id, f.path, 'returned' FROM photo_files f WHERE f.id = @id AND f.missing_since IS NOT NULL
+)
 UPDATE photo_files
-SET missed_scans = 0, missing_since = NULL, trashed_by_scan = false,
-    -- One missed scan is not told as an absence.
-    event = CASE WHEN missing_since IS NULL THEN event ELSE 'returned' END,
-    event_at = CASE WHEN missing_since IS NULL THEN event_at ELSE now() END
-WHERE id = @id;
+SET missed_scans = 0, missing_since = NULL, trashed_by_scan = false
+WHERE photo_files.id = @id;
 
 -- A moved or renamed file: the row takes the new path.
 -- name: MovePhotoFile :exec
+WITH noted AS (
+    INSERT INTO library_file_events (folder_id, path, from_path, event)
+    SELECT f.folder_id, @path, f.path, 'moved' FROM photo_files f WHERE f.id = @id
+)
 UPDATE photo_files
-SET path = @path, size = @size, mtime = @mtime, event = 'moved', event_at = now(),
+SET path = @path, size = @size, mtime = @mtime,
     missed_scans = 0, missing_since = NULL, trashed_by_scan = false
-WHERE id = @id;
+WHERE photo_files.id = @id;
 
 -- Counts a scan that did not find the files. The row of a file that is back, and
 -- one already marked missing, are left to SeePhotoFile and to MarkPhotoFilesMissing. A RAW
@@ -101,9 +111,13 @@ WHERE id = ANY (@ids::bigint[])
 RETURNING *;
 
 -- name: MarkPhotoFilesMissing :exec
+WITH noted AS (
+    INSERT INTO library_file_events (folder_id, path, event)
+    SELECT f.folder_id, f.path, 'missing' FROM photo_files f WHERE f.id = ANY (@ids::bigint[]) AND f.missing_since IS NULL
+)
 UPDATE photo_files
 SET missing_since = now(), trashed_by_scan = @trashed_by_scan
-WHERE id = ANY (@ids::bigint[]) AND missing_since IS NULL;
+WHERE photo_files.id = ANY (@ids::bigint[]) AND photo_files.missing_since IS NULL;
 
 -- name: DeletePhotoFiles :exec
 DELETE FROM photo_files WHERE id = ANY (@ids::bigint[]);
@@ -154,15 +168,25 @@ DELETE FROM face_scans WHERE photo_id = @photo_id;
 UPDATE photos SET file_replaced = false, phash = NULL WHERE id = @id;
 
 -- The scan looked at the file as it is now. A problem it found, or none, replaces the last one.
+-- An empty event is not put into the history.
 -- name: UpdatePhotoFileStat :exec
+WITH noted AS (
+    INSERT INTO library_file_events (folder_id, path, event, detail)
+    SELECT f.folder_id, f.path, @event::text, sqlc.narg(detail) FROM photo_files f WHERE f.id = @id AND @event::text <> ''
+)
 UPDATE photo_files
-SET size = @size, mtime = @mtime, problem = sqlc.narg(problem), detail = sqlc.narg(detail),
-    event = 'changed', event_at = now()
-WHERE id = @id;
+SET size = @size, mtime = @mtime, problem = sqlc.narg(problem), detail = sqlc.narg(detail)
+WHERE photo_files.id = @id;
 
 -- A changed file that could not be read stays as it was, so that the next scan looks at it again.
+-- The history tells the problem once.
 -- name: SetPhotoFileProblem :exec
-UPDATE photo_files SET problem = @problem, detail = @detail, event_at = now() WHERE id = @id;
+WITH noted AS (
+    INSERT INTO library_file_events (folder_id, path, event, detail)
+    SELECT f.folder_id, f.path, @problem, @detail FROM photo_files f
+    WHERE f.id = @id AND (f.problem IS DISTINCT FROM @problem OR f.detail IS DISTINCT FROM @detail)
+)
+UPDATE photo_files SET problem = @problem, detail = @detail WHERE photo_files.id = @id;
 
 -- The copies of the files of some photos that the scans skipped as duplicates, with the folder each lies in.
 -- name: ListDuplicateFilesOfPhotos :many
@@ -173,11 +197,16 @@ WHERE f.photo_id = ANY (@photo_ids::bigint[]) AND f.state = 'duplicate'
 ORDER BY f.id;
 
 -- A copy takes over as the photo's file, once the file it was a copy of is gone.
+-- from_path is where that file was, if in the same folder.
 -- name: PromotePhotoFile :exec
+WITH noted AS (
+    INSERT INTO library_file_events (folder_id, path, from_path, event)
+    SELECT f.folder_id, f.path, sqlc.narg(from_path), CASE WHEN sqlc.narg(from_path)::text IS NULL THEN 'added' ELSE 'moved' END
+    FROM photo_files f WHERE f.id = @id
+)
 UPDATE photo_files
-SET state = 'source', missed_scans = 0, missing_since = NULL, trashed_by_scan = false,
-    event = 'added', event_at = now()
-WHERE id = @id;
+SET state = 'source', missed_scans = 0, missing_since = NULL, trashed_by_scan = false
+WHERE photo_files.id = @id;
 
 -- The files of a folder to look at on the page: those with a problem, the duplicates that were skipped
 -- (with their photo, and whether it is deleted permanently), or the files that are not supported.
@@ -195,35 +224,28 @@ WHERE f.folder_id = @folder_id
 ORDER BY f.path
 LIMIT @max_rows;
 
--- The files of a folder that the scans did something with last, newest first, with what it was: those
--- of photos, the ones left out, and the XMP files read.
--- name: ListLatestLibraryFiles :many
-SELECT l.path::text AS path, l.state::text AS state, l.event::text AS event, l.at::timestamptz AS at,
-       l.problem, l.detail, l.photo_id, l.purged::boolean AS purged
-FROM (
-    SELECT f.path, f.state,
-           CASE
-             WHEN f.missing_since IS NOT NULL THEN 'missing'
-             WHEN f.state = 'failed' THEN 'failed'
-             WHEN f.problem IS NOT NULL THEN f.problem
-             WHEN p.purged_at IS NOT NULL THEN 'purged'
-             WHEN f.state IN ('duplicate', 'unsupported') THEN f.state
-             ELSE coalesce(f.event, 'added')
-           END AS event,
-           greatest(f.created_at, f.event_at, f.missing_since) AS at,
-           f.problem, f.detail, f.photo_id, p.purged_at IS NOT NULL AS purged
-    FROM photo_files f
-    LEFT JOIN photos p ON p.id = f.photo_id
-    WHERE f.folder_id = @folder_id AND NOT (f.state = 'duplicate' AND f.trashed_by_scan)
-    UNION ALL
-    SELECT substr(s.path, length(d.path) + 2), 'sidecar', 'sidecar', s.read_at, NULL, NULL, s.photo_id, false
-    FROM photo_sidecars s
-    JOIN photo_files f ON f.photo_id = s.photo_id AND f.state = 'source'
-    JOIN library_folders d ON d.id = f.folder_id
-    WHERE f.folder_id = @folder_id AND s.read_at IS NOT NULL AND starts_with(s.path, d.path || '/')
-) l
-ORDER BY l.at DESC, l.path
-LIMIT @max_rows;
+-- The history of a folder, newest first, a page at a time.
+-- name: ListLibraryFileEvents :many
+SELECT id, occurred_at, path, from_path, event, detail
+FROM library_file_events
+WHERE folder_id = @folder_id AND id < @before
+  AND (sqlc.narg(since)::timestamptz IS NULL OR occurred_at >= sqlc.narg(since))
+  AND (sqlc.narg(until)::timestamptz IS NULL OR occurred_at < sqlc.narg(until))
+ORDER BY id DESC
+LIMIT @row_limit;
+
+-- name: ClearLibraryFileEvents :exec
+DELETE FROM library_file_events WHERE folder_id = @folder_id;
+
+-- name: AddLibraryFileEvent :exec
+INSERT INTO library_file_events (folder_id, path, event) VALUES (@folder_id, @path, @event);
+
+-- Files that are no longer there, before their rows go. One known to be missing was told already.
+-- name: AddLibraryFilesGone :exec
+INSERT INTO library_file_events (folder_id, path, event)
+SELECT folder_id, path, @event::text FROM photo_files
+WHERE id = ANY (@ids::bigint[]) AND missing_since IS NULL
+ORDER BY path;
 
 -- A photo that is now stored in the library no longer has a source in a library folder. If a
 -- scan put it in the trash, the row stays as that of a duplicate, so that the scan brings the

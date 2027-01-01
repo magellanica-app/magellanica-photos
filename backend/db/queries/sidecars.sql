@@ -16,14 +16,13 @@ SELECT id FROM photos WHERE id = @id FOR UPDATE;
 SELECT * FROM photo_sidecars WHERE photo_id = @photo_id;
 
 -- name: SavePhotoSidecar :one
-INSERT INTO photo_sidecars (photo_id, path, size, mtime, tags, description, taken_at, latitude, longitude, read_at)
+INSERT INTO photo_sidecars (photo_id, path, size, mtime, tags, description, taken_at, latitude, longitude)
 VALUES (@photo_id, @path, @size, @mtime, @tags::text[], clean_description(@description::text),
-        sqlc.narg(taken_at), sqlc.narg(latitude), sqlc.narg(longitude),
-        CASE WHEN @in_library::boolean THEN now() END)
+        sqlc.narg(taken_at), sqlc.narg(latitude), sqlc.narg(longitude))
 ON CONFLICT (photo_id) DO UPDATE
 SET path = excluded.path, size = excluded.size, mtime = excluded.mtime, tags = excluded.tags,
     description = excluded.description, taken_at = excluded.taken_at,
-    latitude = excluded.latitude, longitude = excluded.longitude, read_at = excluded.read_at
+    latitude = excluded.latitude, longitude = excluded.longitude
 RETURNING *;
 
 -- name: CreateTags :exec

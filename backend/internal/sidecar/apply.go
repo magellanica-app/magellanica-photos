@@ -19,8 +19,6 @@ type File struct {
 	Path  string
 	Size  int64
 	Mtime time.Time
-	// InLibrary tells that it lies in a library folder, not in an import.
-	InLibrary bool
 }
 
 // Apply gives a photo what changed in its sidecar since it was last read, as jobs.ApplyWords does,
@@ -48,7 +46,7 @@ func Apply(ctx context.Context, pool *pgxpool.Pool, photo, owner int64, file Fil
 		tags = []string{}
 	}
 	now, err := queries.SavePhotoSidecar(ctx, store.SavePhotoSidecarParams{
-		PhotoID: photo, Path: file.Path, Size: file.Size, Mtime: file.Mtime, InLibrary: file.InLibrary, Tags: tags,
+		PhotoID: photo, Path: file.Path, Size: file.Size, Mtime: file.Mtime, Tags: tags,
 		Description: data.Description, TakenAt: data.TakenAt, Latitude: data.Latitude, Longitude: data.Longitude,
 	})
 	if err != nil {
