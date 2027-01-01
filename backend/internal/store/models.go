@@ -383,6 +383,11 @@ type PreviewSetting struct {
 	ViewerEdge  int32
 }
 
+type ServerIdentity struct {
+	Singleton bool
+	ID        pgtype.UUID
+}
+
 type Session struct {
 	TokenHash  []byte
 	UserID     int64

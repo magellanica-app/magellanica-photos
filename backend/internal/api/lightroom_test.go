@@ -123,8 +123,21 @@ func TestLightroomEdits(t *testing.T) {
 	exec(`UPDATE photo_files SET size = size - 1, mtime = now() WHERE photo_id = $1`, first)
 	deleted("a file changed since", second)
 
+	// The account is the same in every answer, for every token, and differs between users and servers.
+	otherToken, _ := e.lightroomToken(a, "PC")
+	bensPlugin, _ := e.lightroomToken(b, "Mac")
+	account := e.lightroomEdits(plugin, "after=0").Account
+	if account == "" || e.lightroomEdits(otherToken, "after=0").Account != account || e.lightroomEdits(bensPlugin, "after=0").Account == account {
+		t.Errorf("account = %q", account)
+	}
+	exec(`UPDATE server_identity SET id = gen_random_uuid()`)
+	moved := e.lightroomEdits(plugin, "after=0").Account
+	if moved == account {
+		t.Error("another server names the same account")
+	}
+
 	// After a restore from a dump the numbers may be behind the catalog's.
-	if got := e.lightroomEdits(plugin, "after=1000000"); !got.Reset || got.Last != 0 || len(got.Photos) != 0 {
+	if got := e.lightroomEdits(plugin, "after=1000000"); got.Account != moved || !got.Reset || got.Last != 0 || len(got.Photos) != 0 {
 		t.Errorf("a number from the future: %+v", got)
 	}
 	for _, query := range []string{"", "after=x", "after=-1", "after=0&limit=0", "after=0&limit=2001", "after=0&photos=1,x", "after=0&photos=1" + strings.Repeat(",1", 500)} {

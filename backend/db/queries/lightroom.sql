@@ -44,6 +44,9 @@ SET name = excluded.name, last_edit = excluded.last_edit, seen_at = now();
 -- name: LastFolderEditID :one
 SELECT coalesce(pg_sequence_last_value(pg_get_serial_sequence('folder_edits', 'id')::regclass), 0)::bigint;
 
+-- name: GetServerIdentity :one
+SELECT id FROM server_identity;
+
 -- name: ListOwnLibraryFolders :many
 SELECT id, path FROM library_folders WHERE owner_id = @owner_id ORDER BY path;
 

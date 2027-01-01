@@ -5337,8 +5337,15 @@ components:
               type: string
     LightroomEdits:
       type: object
-      required: [reset, last, more, folders, photos]
+      required: [account, reset, last, more, folders, photos]
       properties:
+        account:
+          description: >-
+            Names this account of this server, the same at every address of the
+            server and after a restore from a dump. The numbers belong to it: when
+            it is not the one the plugin knows, the plugin has to leave this answer
+            and ask again from 0
+          type: string
         reset:
           description: >-
             The server's numbers are behind the one asked for, as after a restore

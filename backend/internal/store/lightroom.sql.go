@@ -116,6 +116,17 @@ func (q *Queries) GetLightroomUser(ctx context.Context, tokenHash []byte) (GetLi
 	return i, err
 }
 
+const getServerIdentity = `-- name: GetServerIdentity :one
+SELECT id FROM server_identity
+`
+
+func (q *Queries) GetServerIdentity(ctx context.Context) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, getServerIdentity)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const lastFolderEditID = `-- name: LastFolderEditID :one
 SELECT coalesce(pg_sequence_last_value(pg_get_serial_sequence('folder_edits', 'id')::regclass), 0)::bigint
 `

@@ -3385,6 +3385,8 @@ export interface components {
             serverKey?: string;
         };
         LightroomEdits: {
+            /** @description Names this account of this server, the same at every address of the server and after a restore from a dump. The numbers belong to it: when it is not the one the plugin knows, the plugin has to leave this answer and ask again from 0 */
+            account: string;
             /** @description The server's numbers are behind the one asked for, as after a restore from a dump. There are no photos in the answer, and the plugin has to ask again from 0 */
             reset: boolean;
             /**

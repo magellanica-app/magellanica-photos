@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -62,7 +64,15 @@ type lightroomFolderJSON struct {
 	Path string `json:"path"`
 }
 
+// lightroomAccount names an account of this server, the same at every address of the server.
+func lightroomAccount(server pgtype.UUID, user int64) string {
+	sum := sha256.Sum256([]byte(server.String() + ":" + strconv.FormatInt(user, 10)))
+	return hex.EncodeToString(sum[:16])
+}
+
 type lightroomEditsJSON struct {
+	// Account tells the plugin whose numbers these are: with another one it starts from zero.
+	Account string `json:"account"`
 	// Reset means the server's numbers are behind the one asked for, as after a restore from a
 	// dump: the plugin has to start again from zero.
 	Reset bool `json:"reset"`
@@ -103,6 +113,12 @@ func (s *server) listLightroomEdits(w http.ResponseWriter, r *http.Request) {
 
 	ctx, owner := r.Context(), currentUser(r).ID
 	out := lightroomEditsJSON{Last: after, Folders: []lightroomFolderJSON{}, Photos: []edits.Photo{}}
+	server, err := s.Queries.GetServerIdentity(ctx)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	out.Account = lightroomAccount(server, owner)
 	folders, err := s.Queries.ListOwnLibraryFolders(ctx, owner)
 	if err != nil {
 		internalError(w, r, err)
