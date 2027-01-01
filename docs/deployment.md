@@ -290,7 +290,7 @@ A scan of a library folder and an import from a folder read the `.xmp` file next
 
 - **What is read:** the keywords, as tags, and the description. The date and the place are taken only when the photo's own file has none. Ratings, color labels and the edits of a RAW are not read: to show a photo as Lightroom does, export a JPEG next to the RAW, with the same name and all metadata, and the two are shown as one photo.
 - **Which photo:** `IMG_1234.JPG.xmp` belongs to `IMG_1234.JPG`. `IMG_1234.xmp` belongs to the RAW of that name or, without one, to the only photo of that name. The tags and the description of a RAW show on the JPEG above it too; its date and place do not.
-- **Changes:** a library folder's scan reads an `.xmp` file again when it changes; an import reads it each time. A keyword removed from the file is removed from the photo. What you did in the application stays: tags you added, tags you took off, and a description you wrote or cleared. Deleting the `.xmp` file changes nothing.
+- **Changes:** a library folder's scan reads an `.xmp` file again when it changes; an import reads it each time. A keyword removed from the file is removed from the photo, also when you had added the same tag in the application. What else you did in the application stays: tags you added that the file never held, tags you took off, and a description you wrote or cleared. Deleting the `.xmp` file changes nothing.
 - In a library folder, a file skipped as a copy of a photo you already have does not get its `.xmp` file read.
 - The files are only read, so changes made in the application do not reach Lightroom.
 - A file that cannot be read is listed under **Problems** of the library folder, or in the details of the import, and the photo is added without it.

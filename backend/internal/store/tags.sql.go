@@ -18,7 +18,7 @@ WHERE t.owner_id = $1
   AND t.id = ANY ($2::bigint[])
   AND p.id = ANY ($3::bigint[])
   AND p.purged_at IS NULL
-ON CONFLICT (tag_id, photo_id) DO UPDATE SET sidecar_of = NULL WHERE photo_tags.sidecar_of IS NOT NULL
+ON CONFLICT DO NOTHING
 `
 
 type AddPhotoTagsParams struct {
@@ -27,7 +27,6 @@ type AddPhotoTagsParams struct {
 	PhotoIds []int64
 }
 
-// A tag that a sidecar put there becomes the user's own.
 func (q *Queries) AddPhotoTags(ctx context.Context, arg AddPhotoTagsParams) error {
 	_, err := q.db.Exec(ctx, addPhotoTags, arg.OwnerID, arg.TagIds, arg.PhotoIds)
 	return err

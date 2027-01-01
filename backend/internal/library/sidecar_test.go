@@ -96,8 +96,8 @@ func TestSidecar(t *testing.T) {
 		}
 	}
 
-	// What the user does in the application stays: a tag of the sidecar taken off or made the
-	// user's own, and one added.
+	// What the user does in the application stays: a tag of the sidecar taken off, and one added
+	// that the sidecar never held. One that it held goes with it, though the user added it too.
 	e.sql("DELETE FROM photo_tags USING tags t WHERE t.id = tag_id AND t.name = 'off'")
 	e.tag(id, "mine", "added")
 	e.scan() // Nothing changed in the sidecar.
@@ -106,14 +106,14 @@ func TestSidecar(t *testing.T) {
 	if res := e.scan(); res.Changed != 0 {
 		t.Errorf("the photo itself counts as changed: %+v", res)
 	}
-	e.want(id, "Seaside", "sea", "mine", "added", "new")
+	e.want(id, "Seaside", "sea", "added", "new")
 
 	// A description changed in the application, then one cleared there.
 	for _, own := range []string{"My words", ""} {
 		e.sql("UPDATE photos SET description = $1 WHERE id = $2", own, id)
 		e.putBytes("a.xmp", xmp("Again, not "+own, "sea", "off", "new"))
 		e.scan()
-		e.want(id, own, "sea", "mine", "added", "new")
+		e.want(id, own, "sea", "added", "new")
 	}
 
 	// A sidecar still being written is a problem of its own, until it is whole.
@@ -128,19 +128,19 @@ func TestSidecar(t *testing.T) {
 	if err != nil || len(files) != 1 || files[0].Path != "a.xmp" {
 		t.Errorf("problems = %+v, %v", files, err)
 	}
-	e.want(id, "", "sea", "mine", "added", "new")
+	e.want(id, "", "sea", "added", "new")
 	e.putBytes("a.xmp", append(whole, '\n'))
 	if res := e.scan(); res.Failed != 0 {
 		t.Errorf("scan with the sidecar whole = %+v", res)
 	}
-	e.want(id, "", "sea", "mine", "added", "whole")
+	e.want(id, "", "sea", "added", "whole")
 
 	// A sidecar that is gone changes nothing, and a purge forgets it.
 	if err := os.Remove(filepath.Join(e.layout.Folders, "lightroom", "a.xmp")); err != nil {
 		t.Fatal(err)
 	}
 	e.scan()
-	e.want(id, "", "sea", "mine", "added", "whole")
+	e.want(id, "", "sea", "added", "whole")
 	if err := e.queries.DeletePhotoMemberships(ctx, id); err != nil {
 		t.Fatal(err)
 	}
@@ -180,4 +180,66 @@ func TestSidecarOfPair(t *testing.T) {
 	e.scan()
 	e.want(raw, "Seaside", "sea", "new")
 	e.want(jpeg, "Seaside", "sea", "new", "mine")
+}
+
+// A tag added in the application that a program such as Lightroom took over comes back in the
+// file. Removed there later, it goes here too.
+func TestTagBackFromSidecar(t *testing.T) {
+	e := setup(t)
+	e.put("a.jpg", "landscape.jpg")
+	e.putBytes("a.xmp", xmp("", "sea"))
+	e.scan()
+	id := e.photoAt("a.jpg").ID
+	e.tag(id, "boat", "here")
+	e.putBytes("a.xmp", xmp("", "sea", "Boat"))
+	e.scan()
+	e.want(id, "", "sea", "boat", "here")
+	e.putBytes("a.xmp", xmp("", "sea", "Boat", "sun"))
+	e.scan()
+	e.want(id, "", "sea", "boat", "here", "sun")
+	e.putBytes("a.xmp", xmp("", "sea"))
+	e.scan()
+	e.want(id, "", "sea", "here")
+}
+
+// The same for a RAW under its JPEG, where the program writes only the RAW's sidecar.
+func TestTagBackFromSidecarOfPair(t *testing.T) {
+	e := setup(t)
+	e.put("b.jpg", "landscape.jpg")
+	e.put("b.dng", "rotated.dng")
+	e.putBytes("b.xmp", xmp("", "sea"))
+	e.scan()
+	jpeg, raw := e.photoAt("b.jpg").ID, e.photoAt("b.dng").ID
+	e.sql("UPDATE photos SET status = 'ready'")
+	if n, err := e.queries.LinkPhotoVersion(context.Background(), store.LinkPhotoVersionParams{Kind: "raw", HiddenID: raw, ShownID: jpeg}); err != nil || n != 1 {
+		t.Fatalf("link = %d, %v", n, err)
+	}
+	e.tag(jpeg, "boat", "here")
+	e.putBytes("b.xmp", xmp("", "sea", "boat"))
+	e.scan()
+	e.want(jpeg, "", "sea", "boat", "here")
+	e.putBytes("b.xmp", xmp("", "sea"))
+	e.scan()
+	e.want(raw, "", "sea")
+	e.want(jpeg, "", "sea", "here")
+}
+
+// An edited copy keeps a tag that its own file holds when the original under it loses it.
+func TestTagLeavesOriginalUnderCopy(t *testing.T) {
+	e := setup(t)
+	e.put("o.jpg", "landscape.jpg")
+	e.put("c.jpg", "rotated.jpg")
+	e.putBytes("o.xmp", xmp("", "both", "original"))
+	e.putBytes("c.xmp", xmp("", "both"))
+	e.scan()
+	original, edited := e.photoAt("o.jpg").ID, e.photoAt("c.jpg").ID
+	e.sql("UPDATE photos SET status = 'ready'")
+	if n, err := e.queries.LinkPhotoVersion(context.Background(), store.LinkPhotoVersionParams{Kind: "edited", HiddenID: original, ShownID: edited}); err != nil || n != 1 {
+		t.Fatalf("link = %d, %v", n, err)
+	}
+	e.want(edited, "", "both", "original")
+	e.putBytes("o.xmp", xmp("", "other"))
+	e.scan()
+	e.want(original, "", "other")
+	e.want(edited, "", "both", "other")
 }

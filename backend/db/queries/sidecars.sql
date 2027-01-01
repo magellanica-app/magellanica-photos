@@ -30,32 +30,41 @@ INSERT INTO tags (owner_id, name)
 SELECT @owner_id::bigint, unnest(@names::text[])
 ON CONFLICT (owner_id, lower(name)) DO NOTHING;
 
--- Tags a photo, and the one it is hidden under, from its sidecar. A tag that is there already
--- stays whose it was.
+-- Tags a photo, and the one it is hidden under, from its files.
 -- name: AddSidecarTags :exec
-INSERT INTO photo_tags (tag_id, photo_id, sidecar_of)
-SELECT DISTINCT t.id, target.id, @photo_id::bigint
+INSERT INTO photo_tags (tag_id, photo_id)
+SELECT DISTINCT t.id, target.id
 FROM tags t
 CROSS JOIN (VALUES (@photo_id::bigint), (photo_top(@photo_id::bigint))) AS target (id)
 WHERE t.owner_id = @owner_id
   AND lower(t.name) IN (SELECT lower(name) FROM unnest(@names::text[]) AS name)
 ON CONFLICT DO NOTHING;
 
--- Takes off the tags that left the files of a photo; a user's own stay. Of a RAW and the JPEG
--- above it the RAW decides: a tag that leaves it goes from the JPEG too, though that file may
--- still hold it, and one that leaves only the JPEG's file stays.
+-- Takes the tags that left the files of a photo off it and the one it is hidden under, whoever
+-- added them. A tag stays where a RAW hidden under that photo still holds it in its files. The
+-- photo on top also keeps a tag its own files hold, unless it is the RAW that lost it: of a RAW
+-- and the JPEG above it the RAW decides.
 -- name: RemoveSidecarTags :exec
 DELETE FROM photo_tags pt
 USING tags t
 WHERE t.id = pt.tag_id
   AND lower(t.name) IN (SELECT lower(name) FROM unnest(@names::text[]) AS name)
-  AND (pt.sidecar_of = @photo_id::bigint
-       OR (pt.sidecar_of IS NOT NULL AND pt.photo_id = photo_top(@photo_id::bigint)
-           AND EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = @photo_id::bigint AND l.kind = 'raw')))
+  AND pt.photo_id IN (@photo_id::bigint, photo_top(@photo_id::bigint))
   AND NOT EXISTS (
-      SELECT 1 FROM photo_links l
-      JOIN photo_tags r ON r.photo_id = l.hidden_id AND r.tag_id = pt.tag_id AND r.sidecar_of = r.photo_id
-      WHERE l.kind = 'raw' AND l.hidden_id <> @photo_id::bigint AND photo_top(l.hidden_id) = pt.photo_id
+      SELECT 1
+      FROM (
+          SELECT l.hidden_id AS id FROM photo_links l
+          WHERE l.kind = 'raw' AND l.hidden_id <> @photo_id::bigint AND photo_top(l.hidden_id) = pt.photo_id
+          UNION ALL
+          SELECT pt.photo_id
+          WHERE pt.photo_id <> @photo_id::bigint
+            AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = @photo_id::bigint AND l.kind = 'raw')
+      ) AS holder
+      LEFT JOIN photo_sidecars s ON s.photo_id = holder.id
+      LEFT JOIN photo_embedded b ON b.photo_id = holder.id
+      -- The tags of the XMP file if it has any, else the embedded ones, as in jobs.JoinWords.
+      CROSS JOIN unnest(CASE WHEN cardinality(s.tags) > 0 THEN s.tags ELSE b.tags END) AS held (name)
+      WHERE lower(held.name) = lower(t.name)
   );
 
 -- Gives a photo, and the one it is hidden under, the description of its sidecar where they

@@ -345,9 +345,8 @@ type PhotoSidecar struct {
 }
 
 type PhotoTag struct {
-	TagID     int64
-	PhotoID   int64
-	SidecarOf *int64
+	TagID   int64
+	PhotoID int64
 }
 
 type Place struct {

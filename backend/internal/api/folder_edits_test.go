@@ -97,7 +97,7 @@ func TestFolderEdits(t *testing.T) {
 	e.wantEdits("adding and taking off at once")
 
 	// A tag from the file that the user adds too was in the file already; taking it off is an edit.
-	exec(`INSERT INTO photo_tags (tag_id, photo_id, sidecar_of) VALUES ($1, $2, $2)`, boat, photo)
+	exec(`INSERT INTO photo_tags (tag_id, photo_id) VALUES ($1, $2)`, boat, photo)
 	change([]int64{boat}, nil, photo)
 	e.wantEdits("a tag that came from the file")
 	change(nil, []int64{boat}, photo)

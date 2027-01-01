@@ -27,7 +27,9 @@ func JoinWords(sidecar, embedded metadata.Words) metadata.Words {
 
 // ApplyWords gives a photo what changed between two readings of its files, and so leaves alone
 // what the user did in the application: a tag taken off there does not come back, one added there
-// stays, and a description written or cleared there is kept. A photo hidden under another, such
+// that the files never held stays, and a description written or cleared there is kept. A tag that
+// left the files goes, also one the user had added: a program such as Lightroom took it over and
+// then removed it. A photo hidden under another, such
 // as a RAW under its JPEG, passes the change on to it. Run under LockPhotoLinks and
 // LockPhotoForSidecar.
 func ApplyWords(ctx context.Context, queries *store.Queries, photo, owner int64, before, after metadata.Words) error {

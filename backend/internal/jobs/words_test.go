@@ -249,17 +249,20 @@ func TestSharedKeywordOfPair(t *testing.T) {
 			jpeg.settle()
 		}
 		jpeg.want("", "sea", "sun", "jpeg", "own")
-		jpeg.exec("UPDATE photo_tags SET sidecar_of = NULL FROM tags t WHERE t.id = tag_id AND t.name = 'own' AND photo_id = $1", jpeg.id)
+		jpeg.exec("DELETE FROM photo_tags USING tags t WHERE t.id = tag_id AND t.name = 'own' AND photo_id = $1", jpeg.id)
+		jpeg.exec("INSERT INTO photo_tags (tag_id, photo_id) SELECT id, $1 FROM tags WHERE name = 'own'", jpeg.id)
+		jpeg.exec("WITH t AS (INSERT INTO tags (owner_id, name) VALUES ($1, 'mine') RETURNING id) INSERT INTO photo_tags (tag_id, photo_id) SELECT id, $2 FROM t", e.owner, jpeg.id)
 
-		// Gone from the RAW alone; the user's own stays.
+		// Gone from the RAW alone, also one the user took off and added again; a tag that was in no
+		// file stays.
 		raw.sidecar("", "sun")
-		jpeg.want("", "sun", "jpeg", "own")
+		jpeg.want("", "sun", "jpeg", "mine")
 		// Gone from the JPEG alone.
 		jpeg.exiftool("-XMP-dc:Subject=")
 		jpeg.replaced()
-		jpeg.want("", "sun", "own")
+		jpeg.want("", "sun", "mine")
 		raw.sidecar("")
-		jpeg.want("", "own")
+		jpeg.want("", "mine")
 	}
 }
 

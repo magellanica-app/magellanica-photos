@@ -27,7 +27,6 @@ FROM photo_tags pt JOIN tags t ON t.id = pt.tag_id
 WHERE pt.photo_id = @photo_id AND t.owner_id = @owner_id
 ORDER BY lower(t.name);
 
--- A tag that a sidecar put there becomes the user's own.
 -- name: AddPhotoTags :exec
 INSERT INTO photo_tags (tag_id, photo_id)
 SELECT t.id, p.id
@@ -37,7 +36,7 @@ WHERE t.owner_id = @owner_id
   AND t.id = ANY (@tag_ids::bigint[])
   AND p.id = ANY (@photo_ids::bigint[])
   AND p.purged_at IS NULL
-ON CONFLICT (tag_id, photo_id) DO UPDATE SET sidecar_of = NULL WHERE photo_tags.sidecar_of IS NOT NULL;
+ON CONFLICT DO NOTHING;
 
 -- name: RemovePhotoTags :exec
 DELETE FROM photo_tags pt

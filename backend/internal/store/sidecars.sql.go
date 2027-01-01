@@ -11,8 +11,8 @@ import (
 )
 
 const addSidecarTags = `-- name: AddSidecarTags :exec
-INSERT INTO photo_tags (tag_id, photo_id, sidecar_of)
-SELECT DISTINCT t.id, target.id, $1::bigint
+INSERT INTO photo_tags (tag_id, photo_id)
+SELECT DISTINCT t.id, target.id
 FROM tags t
 CROSS JOIN (VALUES ($1::bigint), (photo_top($1::bigint))) AS target (id)
 WHERE t.owner_id = $2
@@ -26,8 +26,7 @@ type AddSidecarTagsParams struct {
 	Names   []string
 }
 
-// Tags a photo, and the one it is hidden under, from its sidecar. A tag that is there already
-// stays whose it was.
+// Tags a photo, and the one it is hidden under, from its files.
 func (q *Queries) AddSidecarTags(ctx context.Context, arg AddSidecarTagsParams) error {
 	_, err := q.db.Exec(ctx, addSidecarTags, arg.PhotoID, arg.OwnerID, arg.Names)
 	return err
@@ -141,13 +140,22 @@ DELETE FROM photo_tags pt
 USING tags t
 WHERE t.id = pt.tag_id
   AND lower(t.name) IN (SELECT lower(name) FROM unnest($1::text[]) AS name)
-  AND (pt.sidecar_of = $2::bigint
-       OR (pt.sidecar_of IS NOT NULL AND pt.photo_id = photo_top($2::bigint)
-           AND EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = $2::bigint AND l.kind = 'raw')))
+  AND pt.photo_id IN ($2::bigint, photo_top($2::bigint))
   AND NOT EXISTS (
-      SELECT 1 FROM photo_links l
-      JOIN photo_tags r ON r.photo_id = l.hidden_id AND r.tag_id = pt.tag_id AND r.sidecar_of = r.photo_id
-      WHERE l.kind = 'raw' AND l.hidden_id <> $2::bigint AND photo_top(l.hidden_id) = pt.photo_id
+      SELECT 1
+      FROM (
+          SELECT l.hidden_id AS id FROM photo_links l
+          WHERE l.kind = 'raw' AND l.hidden_id <> $2::bigint AND photo_top(l.hidden_id) = pt.photo_id
+          UNION ALL
+          SELECT pt.photo_id
+          WHERE pt.photo_id <> $2::bigint
+            AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = $2::bigint AND l.kind = 'raw')
+      ) AS holder
+      LEFT JOIN photo_sidecars s ON s.photo_id = holder.id
+      LEFT JOIN photo_embedded b ON b.photo_id = holder.id
+      -- The tags of the XMP file if it has any, else the embedded ones, as in jobs.JoinWords.
+      CROSS JOIN unnest(CASE WHEN cardinality(s.tags) > 0 THEN s.tags ELSE b.tags END) AS held (name)
+      WHERE lower(held.name) = lower(t.name)
   )
 `
 
@@ -156,9 +164,10 @@ type RemoveSidecarTagsParams struct {
 	PhotoID int64
 }
 
-// Takes off the tags that left the files of a photo; a user's own stay. Of a RAW and the JPEG
-// above it the RAW decides: a tag that leaves it goes from the JPEG too, though that file may
-// still hold it, and one that leaves only the JPEG's file stays.
+// Takes the tags that left the files of a photo off it and the one it is hidden under, whoever
+// added them. A tag stays where a RAW hidden under that photo still holds it in its files. The
+// photo on top also keeps a tag its own files hold, unless it is the RAW that lost it: of a RAW
+// and the JPEG above it the RAW decides.
 func (q *Queries) RemoveSidecarTags(ctx context.Context, arg RemoveSidecarTagsParams) error {
 	_, err := q.db.Exec(ctx, removeSidecarTags, arg.Names, arg.PhotoID)
 	return err
