@@ -181,6 +181,9 @@ func (s *server) saveLightroomCatalog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err = s.Queries.SaveLightroomCatalog(ctx, store.SaveLightroomCatalogParams{TokenID: token, Catalog: catalog, Name: name, LastEdit: req.Last})
+	if err == nil {
+		err = s.Queries.SaveLightroomTaken(ctx, store.SaveLightroomTakenParams{OwnerID: currentUser(r).ID, LastEdit: req.Last})
+	}
 	if err != nil {
 		internalError(w, r, err)
 		return

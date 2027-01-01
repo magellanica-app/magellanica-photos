@@ -141,9 +141,22 @@ func (q *Queries) LastFolderEditID(ctx context.Context) (int64, error) {
 
 const listFolderEdits = `-- name: ListFolderEdits :many
 SELECT e.id, e.photo_id, e.kind, e.value, e.previous, f.folder_id, f.path,
-       coalesce(f.missing_since IS NULL AND f.mtime <= e.created_at AND f.size = p.size, false)::boolean AS deletable
+       coalesce(f.missing_since IS NULL AND f.mtime <= e.created_at AND f.size = p.size, false)::boolean AS deletable,
+       (e.id <= coalesce((SELECT k.last_edit FROM lightroom_taken k WHERE k.owner_id = $1), 0)
+        AND CASE e.kind
+            WHEN 'tag_added' THEN NOT shown.tagged
+            WHEN 'tag_removed' THEN shown.tagged
+            WHEN 'description' THEN shown.description <> e.value
+            ELSE false END)::boolean AS superseded
 FROM folder_edits e
 JOIN photos p ON p.id = e.photo_id
+CROSS JOIN LATERAL (
+    SELECT s.description, EXISTS (
+        SELECT 1 FROM photo_tags pt JOIN tags t ON t.id = pt.tag_id
+        WHERE pt.photo_id = s.id AND t.owner_id = e.owner_id AND lower(t.name) = lower(e.value)
+    ) AS tagged
+    FROM photos s WHERE s.id = photo_top(e.photo_id)
+) AS shown
 LEFT JOIN photo_files f ON f.photo_id = e.photo_id AND f.state = 'source'
 WHERE e.owner_id = $1 AND e.id > $2
   AND (cardinality($3::bigint[]) = 0 OR e.photo_id = ANY ($3::bigint[]))
@@ -159,19 +172,23 @@ type ListFolderEditsParams struct {
 }
 
 type ListFolderEditsRow struct {
-	ID        int64
-	PhotoID   int64
-	Kind      string
-	Value     *string
-	Previous  *string
-	FolderID  *int64
-	Path      *string
-	Deletable bool
+	ID         int64
+	PhotoID    int64
+	Kind       string
+	Value      *string
+	Previous   *string
+	FolderID   *int64
+	Path       *string
+	Deletable  bool
+	Superseded bool
 }
 
 // One owner's edits after an id, oldest first, with where each file is now. A photo whose file is
 // no longer read from a folder has none. A file that changed after its photo was deleted may hold
-// another picture by now, or one that is worked on again.
+// another picture by now, or one that is worked on again. An edit is superseded when a catalog took
+// it and the photo is otherwise now: the tag was removed in Lightroom since, for example, and must
+// not come back in another catalog. One that no catalog took is never superseded: the photo may
+// differ only because an older file arrived late.
 func (q *Queries) ListFolderEdits(ctx context.Context, arg ListFolderEditsParams) ([]ListFolderEditsRow, error) {
 	rows, err := q.db.Query(ctx, listFolderEdits,
 		arg.OwnerID,
@@ -195,6 +212,7 @@ func (q *Queries) ListFolderEdits(ctx context.Context, arg ListFolderEditsParams
 			&i.FolderID,
 			&i.Path,
 			&i.Deletable,
+			&i.Superseded,
 		); err != nil {
 			return nil, err
 		}
@@ -333,6 +351,23 @@ func (q *Queries) SaveLightroomCatalog(ctx context.Context, arg SaveLightroomCat
 		arg.Name,
 		arg.LastEdit,
 	)
+	return err
+}
+
+const saveLightroomTaken = `-- name: SaveLightroomTaken :exec
+INSERT INTO lightroom_taken (owner_id, last_edit)
+VALUES ($1, least($2::bigint, coalesce(pg_sequence_last_value(pg_get_serial_sequence('folder_edits', 'id')::regclass), 0)))
+ON CONFLICT (owner_id) DO UPDATE SET last_edit = greatest(lightroom_taken.last_edit, excluded.last_edit)
+`
+
+type SaveLightroomTakenParams struct {
+	OwnerID  int64
+	LastEdit int64
+}
+
+// Notes the highest edit any catalog has taken, no higher than there are edits.
+func (q *Queries) SaveLightroomTaken(ctx context.Context, arg SaveLightroomTakenParams) error {
+	_, err := q.db.Exec(ctx, saveLightroomTaken, arg.OwnerID, arg.LastEdit)
 	return err
 }
 

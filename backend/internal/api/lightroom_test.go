@@ -267,3 +267,84 @@ func TestLightroomServerKey(t *testing.T) {
 		}
 	}
 }
+
+// A catalog that starts from zero does not get back what was changed in Lightroom after another
+// catalog took the edits, also once that one's token is revoked. What no catalog took is told as
+// it was recorded.
+func TestLightroomSupersededEdits(t *testing.T) {
+	e := setup(t)
+	anna := e.addUser("anna", "user").ID
+	a := e.loggedIn("anna")
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := e.pool.Exec(context.Background(), query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	photo, raw := a.addPhoto("landscape.jpg"), a.addPhoto("landscape.webp")
+	e.inFolder(anna, photo, raw)
+	exec(`INSERT INTO photo_links (hidden_id, shown_id, kind) VALUES ($1, $2, 'raw')`, raw, photo)
+	plugin, token := e.lightroomToken(a, "Old")
+	sea, boat, sun := newTag(t, a, "Sea"), newTag(t, a, "Boat"), newTag(t, a, "Sun")
+	tagPhotos(t, a, sea, photo)
+	tagPhotos(t, a, boat, photo)
+	tagPhotos(t, a, sun, photo)
+	wantStatus(t, a.json(http.MethodPost, "/api/v1/photos/tags", map[string]any{"ids": []int64{photo}, "remove": []int64{sun}}), http.StatusNoContent)
+	wantStatus(t, a.json(http.MethodPatch, "/api/v1/photos/"+itoa(photo), map[string]string{"description": "Mine"}), http.StatusOK)
+
+	// What a scan does, without the journal.
+	scan := func(tag int64, on bool) {
+		t.Helper()
+		if on {
+			exec(`INSERT INTO photo_tags (tag_id, photo_id) VALUES ($1, $2)`, tag, photo)
+		} else {
+			exec(`DELETE FROM photo_tags WHERE tag_id = $1 AND photo_id = $2`, tag, photo)
+		}
+	}
+	// want checks the edits of both files, which are the same.
+	want := func(what string, p phone, after int64, add, remove []string, description string) int64 {
+		t.Helper()
+		got := e.lightroomEdits(p, fmt.Sprintf("after=%d", after))
+		if len(got.Photos) != 2 {
+			t.Errorf("%s: %+v, want both files", what, got.Photos)
+		}
+		for _, p := range got.Photos {
+			text := ""
+			if p.Description != nil {
+				text = p.Description.After
+			}
+			if !slices.Equal(p.Add, add) || !slices.Equal(p.Remove, remove) || text != description {
+				t.Errorf("%s: %+v (%q), want %v, %v, %q", what, p, text, add, remove, description)
+			}
+		}
+		return got.Last
+	}
+
+	// No catalog took them yet: a file that came late changes nothing in what is told.
+	scan(sea, false)
+	last := want("not taken", plugin, 0, []string{"Boat", "Sea"}, []string{}, "Mine")
+	scan(sea, true)
+
+	// A number that no edit has yet counts only as far as there are edits.
+	report := func(last int64) {
+		t.Helper()
+		wantStatus(t, plugin.json(http.MethodPut, catalogPath, map[string]any{"name": "Main", "last": last}), http.StatusNoContent)
+	}
+	report(1 << 40)
+	report(0)
+	scan(sea, false)
+	exec(`UPDATE photos SET description = 'From Lightroom' WHERE id = $1`, photo)
+	wantStatus(t, a.json(http.MethodDelete, "/api/v1/me/lightroom-tokens/"+itoa(token), nil), http.StatusNoContent)
+	plugin, _ = e.lightroomToken(a, "New")
+	want("from zero after another catalog", plugin, 0, []string{"Boat"}, []string{}, "")
+
+	// Taken off here after that, and back for a while from a file that came late: still told.
+	wantStatus(t, a.json(http.MethodPost, "/api/v1/photos/tags", map[string]any{"ids": []int64{photo}, "remove": []int64{boat}}), http.StatusNoContent)
+	scan(boat, true)
+	last = want("taken off since", plugin, last, []string{}, []string{"Boat"}, "")
+	// Once that is taken and Lightroom has the tag again, it is not taken off in another catalog.
+	report(last)
+	if got := e.lightroomEdits(plugin, "after=0"); len(got.Photos) != 0 || got.Last != last {
+		t.Errorf("everything superseded: %+v", got)
+	}
+}

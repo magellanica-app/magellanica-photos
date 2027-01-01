@@ -382,7 +382,7 @@ export interface paths {
         };
         /**
          * The outcome of the edits of library folder photos after a number
-         * @description For the Lightroom plugin, with its token as `Authorization: Bearer`. The plugin keeps `last` in the catalog once it has applied the edits, and asks with it the next time. Only the outcome is told: a tag added and taken off again is left out. Tag names that differ only in case are one tag.
+         * @description For the Lightroom plugin, with its token as `Authorization: Bearer`. The plugin keeps `last` in the catalog once it has applied the edits, and asks with it the next time. Only the outcome is told: a tag added and taken off again is left out, and so is an edit that a catalog took before and that was changed in the files since. Tag names that differ only in case are one tag.
          */
         get: operations["listLightroomEdits"];
         put?: never;

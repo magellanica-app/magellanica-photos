@@ -180,6 +180,11 @@ type LightroomCatalog struct {
 	SeenAt   time.Time
 }
 
+type LightroomTaken struct {
+	OwnerID  int64
+	LastEdit int64
+}
+
 type MediaSetting struct {
 	ID   int16
 	Warm bool

@@ -32,18 +32,21 @@ type Description struct {
 type tagChange struct {
 	name        string
 	first, last string
+	superseded  bool
 }
 
 // Outcome sums up edits, given oldest first, by photo: a tag added and taken off again is left
-// out, as is a description changed back, and a deletion replaces the rest. Photos come in the
-// order of their first edits.
+// out, as is a description changed back, and a deletion replaces the rest. So is a tag or a
+// description whose last edit is superseded. Photos come in the order of their first edits.
 func Outcome(rows []store.ListFolderEditsRow) []Photo {
 	type state struct {
 		photo     Photo
 		tags      map[string]*tagChange
 		described bool
 		text      Description
-		dropped   bool
+		// The last change of the description is superseded.
+		outdated bool
+		dropped  bool
 	}
 	states := map[int64]*state{}
 	var order []*state
@@ -71,13 +74,13 @@ func Outcome(rows []store.ListFolderEditsRow) []Photo {
 					s.text.Before = *row.Previous
 				}
 			}
-			s.text.After = value
+			s.text.After, s.outdated = value, row.Superseded
 		case "tag_added", "tag_removed":
 			key := strings.ToLower(value)
 			if s.tags[key] == nil {
 				s.tags[key] = &tagChange{first: row.Kind}
 			}
-			s.tags[key].name, s.tags[key].last = value, row.Kind
+			s.tags[key].name, s.tags[key].last, s.tags[key].superseded = value, row.Kind, row.Superseded
 		}
 	}
 	photos := []Photo{}
@@ -91,6 +94,7 @@ func Outcome(rows []store.ListFolderEditsRow) []Photo {
 		}
 		for _, tag := range s.tags {
 			switch {
+			case tag.superseded:
 			case tag.last == "tag_added":
 				// Also one taken off before: the program may not have it, and adding it twice is harmless.
 				s.photo.Add = append(s.photo.Add, tag.name)
@@ -101,7 +105,7 @@ func Outcome(rows []store.ListFolderEditsRow) []Photo {
 		byName := func(a, b string) int { return cmp.Compare(strings.ToLower(a), strings.ToLower(b)) }
 		slices.SortFunc(s.photo.Add, byName)
 		slices.SortFunc(s.photo.Remove, byName)
-		if s.described && s.text.Before != s.text.After {
+		if s.described && !s.outdated && s.text.Before != s.text.After {
 			s.photo.Description = &s.text
 		}
 		if len(s.photo.Add) > 0 || len(s.photo.Remove) > 0 || s.photo.Description != nil {
