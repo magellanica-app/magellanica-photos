@@ -247,7 +247,9 @@ const setSidecarDescription = `-- name: SetSidecarDescription :exec
 UPDATE photos
 SET description = $1, updated_at = now()
 WHERE id IN ($2::bigint, photo_top($2::bigint))
-  AND purged_at IS NULL AND description = $3 AND description <> $1
+  AND purged_at IS NULL AND description <> $1
+  AND (description = $3 OR $3 <> ''
+       OR EXISTS (SELECT 1 FROM folder_edits e WHERE e.photo_id = photos.id AND e.kind = 'description'))
 `
 
 type SetSidecarDescriptionParams struct {
@@ -256,8 +258,10 @@ type SetSidecarDescriptionParams struct {
 	Previous    string
 }
 
-// Gives a photo, and the one it is hidden under, the description of its sidecar where they
-// still have the one the sidecar had before.
+// Gives a photo, and the one it is hidden under, the description that changed in its files, also
+// over one written in the application. Files that had none may be read for the first time, with a
+// description in the application from long before: that one stays unless it is in the journal of
+// edits, and so was written since the files are followed.
 func (q *Queries) SetSidecarDescription(ctx context.Context, arg SetSidecarDescriptionParams) error {
 	_, err := q.db.Exec(ctx, setSidecarDescription, arg.Description, arg.PhotoID, arg.Previous)
 	return err

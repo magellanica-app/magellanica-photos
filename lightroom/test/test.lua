@@ -133,6 +133,20 @@ do
 end
 
 do
+	local catalog = start 'a caption cleared in Magellanica'
+	local same, other = catalog:add('/photos/a.jpg', {}, 'Was'), catalog:add('/photos/b.jpg', {}, 'Lightroom')
+	server.edits = {
+		{ 1, edit(1, 'a.jpg', { description = { before = 'Was', after = '' } }) },
+		{ 2, edit(2, 'b.jpg', { description = { before = 'Was', after = '' } }) },
+	}
+	Sync.run(false)
+	check('cleared', same.caption, '')
+	check('changed in Lightroom too', other.caption, 'Lightroom')
+	check('last', state().last, 2)
+	has('message', SDK.messages[1].info, 'b.jpg: the caption was changed in Lightroom too')
+end
+
+do
 	local catalog = start 'keywords below others and people'
 	local places, people = SDK.keyword 'Places', SDK.keyword 'People'
 	local rome = SDK.keyword('Rome', places)

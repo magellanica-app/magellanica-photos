@@ -67,13 +67,17 @@ WHERE t.id = pt.tag_id
       WHERE lower(held.name) = lower(t.name)
   );
 
--- Gives a photo, and the one it is hidden under, the description of its sidecar where they
--- still have the one the sidecar had before.
+-- Gives a photo, and the one it is hidden under, the description that changed in its files, also
+-- over one written in the application. Files that had none may be read for the first time, with a
+-- description in the application from long before: that one stays unless it is in the journal of
+-- edits, and so was written since the files are followed.
 -- name: SetSidecarDescription :exec
 UPDATE photos
 SET description = @description, updated_at = now()
 WHERE id IN (@photo_id::bigint, photo_top(@photo_id::bigint))
-  AND purged_at IS NULL AND description = @previous AND description <> @description;
+  AND purged_at IS NULL AND description <> @description
+  AND (description = @previous OR @previous <> ''
+       OR EXISTS (SELECT 1 FROM folder_edits e WHERE e.photo_id = photos.id AND e.kind = 'description'));
 
 -- name: GetPhotoEmbedded :one
 SELECT * FROM photo_embedded WHERE photo_id = @photo_id;

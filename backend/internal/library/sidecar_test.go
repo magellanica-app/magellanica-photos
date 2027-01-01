@@ -1,6 +1,7 @@
 package library
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"path/filepath"
@@ -108,12 +109,18 @@ func TestSidecar(t *testing.T) {
 	}
 	e.want(id, "Seaside", "sea", "added", "new")
 
-	// A description changed in the application, then one cleared there.
-	for _, own := range []string{"My words", ""} {
+	// A description written in the application, or cleared there, stays when something else in the
+	// file changes, and gives way to another one in the file.
+	inFile := "Seaside"
+	for i, own := range []string{"My words", ""} {
 		e.sql("UPDATE photos SET description = $1 WHERE id = $2", own, id)
-		e.putBytes("a.xmp", xmp("Again, not "+own, "sea", "off", "new"))
+		e.putBytes("a.xmp", append(xmp(inFile, "sea", "off", "new"), bytes.Repeat([]byte("\n"), i+1)...))
 		e.scan()
 		e.want(id, own, "sea", "added", "new")
+		inFile = "Instead of: " + own + "."
+		e.putBytes("a.xmp", xmp(inFile, "sea", "off", "new"))
+		e.scan()
+		e.want(id, inFile, "sea", "added", "new")
 	}
 
 	// A sidecar still being written is a problem of its own, until it is whole.
@@ -128,7 +135,7 @@ func TestSidecar(t *testing.T) {
 	if err != nil || len(files) != 1 || files[0].Path != "a.xmp" {
 		t.Errorf("problems = %+v, %v", files, err)
 	}
-	e.want(id, "", "sea", "added", "new")
+	e.want(id, inFile, "sea", "added", "new")
 	e.putBytes("a.xmp", append(whole, '\n'))
 	if res := e.scan(); res.Failed != 0 {
 		t.Errorf("scan with the sidecar whole = %+v", res)

@@ -172,12 +172,14 @@ func TestEmbeddedWords(t *testing.T) {
 	f.exec("UPDATE photos SET description = '' WHERE id = $1", f.id)
 	f.exiftool("-XMP-dc:Description=Again")
 	f.replaced()
-	f.want("", "sea", "new", "mine")
+	f.want("Again", "sea", "new", "mine")
+	f.exec("UPDATE photos SET description = 'My words' WHERE id = $1", f.id)
 
-	// Without its last keywords the file takes them off.
+	// Without its last keywords the file takes them off. Its description is as before, so the
+	// user's stays.
 	f.exiftool("-XMP-dc:Subject=")
 	f.replaced()
-	f.want("", "mine")
+	f.want("My words", "mine")
 
 	if err := e.queries.DeletePhotoMemberships(context.Background(), f.id); err != nil {
 		t.Fatal(err)
@@ -205,6 +207,23 @@ func TestEmbeddedWordsAndSidecar(t *testing.T) {
 	// The XMP file says nothing any more.
 	f.sidecar("")
 	f.want("Other", "other")
+}
+
+// The first description in the files replaces one from the journal of edits, but not one from
+// before the files were followed.
+func TestFirstDescriptionInFile(t *testing.T) {
+	for _, recorded := range []bool{true, false} {
+		e := setup(t)
+		f := addToFolder(t, e, "a.jpg", "landscape.jpg")
+		f.exec("UPDATE photos SET description = 'My words' WHERE id = $1", f.id)
+		want := "My words"
+		if recorded {
+			f.exec("INSERT INTO folder_edits (owner_id, photo_id, kind, value, previous) VALUES ($1, $2, 'description', 'My words', '')", e.owner, f.id)
+			want = "Lightroom"
+		}
+		f.sidecar("Lightroom")
+		f.want(want)
+	}
 }
 
 // The keywords inside a DNG show on the JPEG above it, also when they change after the two were
