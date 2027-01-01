@@ -7,6 +7,7 @@ import { formatDate, t } from '../i18n'
 import { apiError } from '../i18n/apiErrors'
 import { vStackTable } from '../lib/stackTable'
 import { useNoticesStore } from '../stores/notices'
+import AppDialog from './AppDialog.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
 import LightroomTokenDialog from './LightroomTokenDialog.vue'
 
@@ -17,6 +18,10 @@ const error = ref('')
 const dialog = ref(false)
 const revokeOpen = ref(false)
 const revoking = ref<LightroomToken>()
+const existingOpen = ref(false)
+const existing = ref(0)
+const existingError = ref('')
+const busy = ref(false)
 
 async function load() {
   try {
@@ -47,6 +52,38 @@ async function revoke() {
   }
   tokens.value = tokens.value.filter((other) => other.id !== token.id)
   notices.notify(t('lightroom.revoked', { name: token.name }))
+}
+
+// Shows how many photos it concerns before anything is recorded.
+async function countExisting() {
+  busy.value = true
+  error.value = ''
+  const { data, error: failure } = await api.GET('/me/lightroom-existing')
+  busy.value = false
+  if (!data) {
+    error.value = apiError(failure)
+    return
+  }
+  if (data.photos === 0) {
+    notices.notify(t('lightroom.existingNone'), 'info')
+    return
+  }
+  existing.value = data.photos
+  existingError.value = ''
+  existingOpen.value = true
+}
+
+async function recordExisting() {
+  busy.value = true
+  const { data, error: failure } = await api.POST('/me/lightroom-existing')
+  busy.value = false
+  if (!data) {
+    existingError.value = apiError(failure)
+    return
+  }
+  existingOpen.value = false
+  notices.notify(t('lightroom.existingDone', data.photos))
+  await load()
 }
 
 onMounted(load)
@@ -87,7 +124,10 @@ onMounted(load)
       </tbody>
     </v-table>
     <div v-else-if="loaded" class="text-medium-emphasis mb-4">{{ t('lightroom.none') }}</div>
-    <v-btn prepend-icon="fa-plus" variant="tonal" :text="t('lightroom.new')" @click="dialog = true" />
+    <div class="d-flex flex-wrap ga-2">
+      <v-btn prepend-icon="fa-plus" variant="tonal" :text="t('lightroom.new')" @click="dialog = true" />
+      <v-btn v-if="tokens.length > 0" variant="outlined" :loading="busy && !existingOpen" :text="t('lightroom.existing')" @click="countExisting" />
+    </div>
     <LightroomTokenDialog v-model="dialog" @created="tokens.push($event)" />
     <ConfirmDialog
       v-model="revokeOpen"
@@ -96,5 +136,16 @@ onMounted(load)
       :action="t('profile.revokeAction')"
       @confirm="revoke"
     />
+    <AppDialog
+      v-model="existingOpen"
+      :title="t('lightroom.existingTitle')"
+      :action="t('lightroom.existingAction')"
+      :error="existingError"
+      :loading="busy"
+      @submit="recordExisting"
+    >
+      <p class="mb-2">{{ t('lightroom.existingText', existing) }}</p>
+      <p class="text-medium-emphasis">{{ t('lightroom.existingHint') }}</p>
+    </AppDialog>
   </section>
 </template>

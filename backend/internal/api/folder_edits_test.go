@@ -209,3 +209,71 @@ func TestFolderEditsAreCommittedInOrder(t *testing.T) {
 	}
 	e.wantEdits("two at once", fmt.Sprintf("%d deleted - -", first), fmt.Sprintf("%d description Later ", second))
 }
+
+// What was given before the journal was there is recorded once, for every file of a photo, unless a
+// file holds it already.
+func TestExistingWords(t *testing.T) {
+	e := setup(t)
+	anna := e.addUser("anna", "user").ID
+	b := e.loggedIn("anna")
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := e.pool.Exec(context.Background(), query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	photo, raw := b.addPhoto("landscape.jpg"), b.addPhoto("landscape.webp")
+	uploaded, trashed, missing := b.addPhoto("rotated.jpg"), b.addPhoto("landscape.png"), b.addPhoto("large.jpg")
+	sea, boat, sun := newTag(t, b, "Sea"), newTag(t, b, "Boat"), newTag(t, b, "Sun")
+	describe := func(photo int64, text string) {
+		t.Helper()
+		wantStatus(t, b.json(http.MethodPatch, "/api/v1/photos/"+itoa(photo), map[string]string{"description": text}), http.StatusOK)
+	}
+	tagPhotos(t, b, sea, photo, uploaded, trashed, missing)
+	tagPhotos(t, b, boat, photo)
+	tagPhotos(t, b, sun, photo)
+	describe(photo, "Mine")
+	e.inFolder(anna, photo, raw, trashed, missing)
+	exec(`INSERT INTO photo_links (hidden_id, shown_id, kind) VALUES ($1, $2, 'raw')`, raw, photo)
+	exec(`UPDATE photo_files SET missing_since = now() WHERE photo_id = $1`, missing)
+	wantStatus(t, b.json(http.MethodPost, "/api/v1/photos/trash", ids(trashed)), http.StatusNoContent)
+	// The JPEG holds one of the tags, and an XMP file beside the RAW another and a description.
+	exec(`INSERT INTO photo_embedded (photo_id, tags, description) VALUES ($1, '{boat}', '')`, photo)
+	exec(`INSERT INTO photo_sidecars (photo_id, path, size, mtime, tags, description) VALUES ($1, 'x.xmp', 1, now(), '{sun}', 'From the file')`, raw)
+	e.wantEdits("before")
+
+	const path = "/api/v1/me/lightroom-existing"
+	photos := func(b *browser, method string, want int) {
+		t.Helper()
+		res := b.json(method, path, nil)
+		wantStatus(t, res, http.StatusOK)
+		if got := decode[lightroomExistingJSON](t, res).Photos; got != want {
+			t.Errorf("%s: %d photos, want %d", method, got, want)
+		}
+	}
+	e.addUser("ben", "user")
+	photos(e.loggedIn("ben"), http.MethodPost, 0)
+	photos(b, http.MethodGet, 1)
+	photos(b, http.MethodPost, 1)
+	photos(b, http.MethodGet, 0)
+	photos(b, http.MethodPost, 0)
+	e.wantEdits("existing words",
+		fmt.Sprintf("%d description Mine ", photo), fmt.Sprintf("%d tag_added Sea -", photo),
+		fmt.Sprintf("%d description Mine From the file", raw), fmt.Sprintf("%d tag_added Sea -", raw))
+	if n := count(t, e, `SELECT count(*) FROM activity.events WHERE action = 'lightroom_existing' AND detail = '1'`); n != 1 {
+		t.Errorf("%d events in the activity journal, want 1", n)
+	}
+
+	// A tag taken off is recorded as such, and one put back after it is known already.
+	wantStatus(t, b.json(http.MethodPost, "/api/v1/photos/tags", map[string]any{"ids": []int64{photo}, "remove": []int64{sea}}), http.StatusNoContent)
+	tagPhotos(t, b, sea, photo)
+	exec(`DELETE FROM folder_edits WHERE kind = 'description'`)
+	describe(photo, "")
+	photos(b, http.MethodGet, 0)
+
+	// What a file says is not the application's, though the user never saw it apart.
+	describe(photo, "From the file")
+	exec(`DELETE FROM folder_edits`)
+	photos(b, http.MethodPost, 1)
+	e.wantEdits("a description that a file holds", fmt.Sprintf("%d tag_added Sea -", photo), fmt.Sprintf("%d tag_added Sea -", raw))
+}

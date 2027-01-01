@@ -292,3 +292,38 @@ func (s *server) deleteLightroomToken(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
+
+type lightroomExistingJSON struct {
+	Photos int `json:"photos"`
+}
+
+// countLightroomExisting tells for how many photos recordLightroomExisting has something to do.
+func (s *server) countLightroomExisting(w http.ResponseWriter, r *http.Request) {
+	photos, err := edits.CountExisting(r.Context(), s.Queries, currentUser(r).ID)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, lightroomExistingJSON{photos})
+}
+
+// recordLightroomExisting gives the plugin the tags and descriptions from before edits were recorded.
+func (s *server) recordLightroomExisting(w http.ResponseWriter, r *http.Request) {
+	if s.refuseInDemo(w, "the Lightroom plugin") {
+		return
+	}
+	ctx, user := r.Context(), currentUser(r).ID
+	var photos int
+	err := pgx.BeginFunc(ctx, s.Ingest.Pool, func(tx pgx.Tx) (err error) {
+		photos, err = edits.RecordExisting(ctx, store.New(tx), user)
+		return err
+	})
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	if photos > 0 {
+		s.note(r, user, "lightroom_existing", 0, strconv.Itoa(photos))
+	}
+	writeJSON(w, http.StatusOK, lightroomExistingJSON{photos})
+}

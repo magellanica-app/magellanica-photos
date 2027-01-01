@@ -67,6 +67,36 @@ func (q *Queries) AddFolderEdits(ctx context.Context, arg AddFolderEditsParams) 
 	return err
 }
 
+const addUnrecordedWords = `-- name: AddUnrecordedWords :exec
+INSERT INTO folder_edits (owner_id, photo_id, kind, value, previous)
+SELECT $1::bigint, e.photo_id, e.kind, e.value, CASE WHEN e.kind = 'description' THEN e.previous END
+FROM (
+    SELECT generate_subscripts($2::bigint[], 1) AS number, unnest($2::bigint[]) AS photo_id,
+           unnest($3::text[]) AS kind, unnest($4::text[]) AS value, unnest($5::text[]) AS previous
+) AS e
+ORDER BY e.number
+`
+
+type AddUnrecordedWordsParams struct {
+	OwnerID  int64
+	PhotoIds []int64
+	Kinds    []string
+	Values   []string
+	Previous []string
+}
+
+// Records edits for exactly the files named, given as arrays of the same length.
+func (q *Queries) AddUnrecordedWords(ctx context.Context, arg AddUnrecordedWordsParams) error {
+	_, err := q.db.Exec(ctx, addUnrecordedWords,
+		arg.OwnerID,
+		arg.PhotoIds,
+		arg.Kinds,
+		arg.Values,
+		arg.Previous,
+	)
+	return err
+}
+
 const hasLibraryFolder = `-- name: HasLibraryFolder :one
 SELECT EXISTS (SELECT 1 FROM library_folders WHERE owner_id = $1)
 `
@@ -143,6 +173,100 @@ func (q *Queries) ListTaggedPhotoIDs(ctx context.Context, arg ListTaggedPhotoIDs
 			return nil, err
 		}
 		items = append(items, photo_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUnrecordedWords = `-- name: ListUnrecordedWords :many
+WITH RECURSIVE up AS (
+    SELECT hidden_id AS id, shown_id AS top_id, 1 AS depth FROM photo_links WHERE kind <> 'live'
+    UNION ALL
+    SELECT up.id, l.shown_id, up.depth + 1
+    FROM up JOIN photo_links l ON l.hidden_id = up.top_id
+    WHERE l.kind <> 'live' AND up.depth < 16
+),
+tops AS (
+    SELECT DISTINCT ON (id) id, top_id FROM up ORDER BY id, depth DESC
+),
+words AS MATERIALIZED (
+    SELECT p.id, coalesce(tops.top_id, p.id) AS top_id,
+           CASE WHEN cardinality(s.tags) > 0 THEN s.tags ELSE b.tags END AS tags,
+           coalesce(nullif(s.description, ''), b.description, '') AS description
+    FROM photos p
+    LEFT JOIN tops ON tops.id = p.id
+    LEFT JOIN photo_sidecars s ON s.photo_id = p.id
+    LEFT JOIN photo_embedded b ON b.photo_id = p.id
+    WHERE p.owner_id = $1 AND p.purged_at IS NULL
+),
+held AS MATERIALIZED (
+    SELECT DISTINCT words.top_id, lower(name) AS name FROM words CROSS JOIN unnest(words.tags) AS name
+),
+files AS MATERIALIZED (
+    SELECT words.id, words.top_id, words.description AS in_file, top.description
+    FROM words JOIN photos top ON top.id = words.top_id
+    WHERE top.deleted_at IS NULL AND top.purged_at IS NULL
+      AND EXISTS (SELECT 1 FROM photo_files f WHERE f.photo_id = words.id AND f.state = 'source' AND f.missing_since IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM photo_links l WHERE l.hidden_id = words.id AND l.kind = 'live')
+),
+last AS MATERIALIZED (
+    SELECT DISTINCT ON (photo_id, kind = 'description', CASE WHEN kind <> 'description' THEN lower(value) END)
+           photo_id, kind, value
+    FROM folder_edits
+    WHERE owner_id = $1 AND kind <> 'deleted'
+    ORDER BY photo_id, kind = 'description', CASE WHEN kind <> 'description' THEN lower(value) END, id DESC
+)
+SELECT files.id::bigint AS photo_id, files.top_id::bigint AS top_id, 'tag_added'::text AS kind, t.name::text AS value, ''::text AS previous
+FROM files
+JOIN photo_tags pt ON pt.photo_id = files.top_id
+JOIN tags t ON t.id = pt.tag_id AND t.owner_id = $1
+WHERE NOT EXISTS (SELECT 1 FROM held WHERE held.top_id = files.top_id AND held.name = lower(t.name))
+  AND NOT EXISTS (SELECT 1 FROM last WHERE last.photo_id = files.id AND last.kind = 'tag_added' AND lower(last.value) = lower(t.name))
+UNION ALL
+SELECT files.id, files.top_id, 'description', files.description, files.in_file
+FROM files
+WHERE files.description <> ''
+  AND NOT EXISTS (SELECT 1 FROM words WHERE words.top_id = files.top_id AND words.description = files.description)
+  AND NOT EXISTS (SELECT 1 FROM last WHERE last.photo_id = files.id AND last.kind = 'description' AND last.value = files.description)
+ORDER BY photo_id, kind, value
+`
+
+type ListUnrecordedWordsRow struct {
+	PhotoID  int64
+	TopID    int64
+	Kind     string
+	Value    string
+	Previous string
+}
+
+// The tags and descriptions that the photos of an owner's library folders show in the application
+// and that neither their files hold nor the journal knows: mostly those given before the journal
+// was there. A row is for one file, so an original or a RAW hidden under a photo gets what the
+// photo shows. What any file of such a group holds did not come from the application. Tags taken
+// off and descriptions cleared are left out, as they cannot be told from words never read.
+// What the files say, as in jobs.JoinWords.
+// The last edit of each tag and of the description of each file.
+func (q *Queries) ListUnrecordedWords(ctx context.Context, ownerID int64) ([]ListUnrecordedWordsRow, error) {
+	rows, err := q.db.Query(ctx, listUnrecordedWords, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUnrecordedWordsRow
+	for rows.Next() {
+		var i ListUnrecordedWordsRow
+		if err := rows.Scan(
+			&i.PhotoID,
+			&i.TopID,
+			&i.Kind,
+			&i.Value,
+			&i.Previous,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

@@ -168,6 +168,8 @@ func NewHandler(deps Deps) http.Handler {
 	mux.HandleFunc("GET /api/v1/me/lightroom-tokens", s.authenticated(s.listLightroomTokens))
 	mux.HandleFunc("POST /api/v1/me/lightroom-tokens", s.authenticated(s.noted("lightroom_connect", "", s.createLightroomToken)))
 	mux.HandleFunc("DELETE /api/v1/me/lightroom-tokens/{id}", s.authenticated(s.noted("lightroom_disconnect", "", s.deleteLightroomToken)))
+	mux.HandleFunc("GET /api/v1/me/lightroom-existing", s.authenticated(s.countLightroomExisting))
+	mux.HandleFunc("POST /api/v1/me/lightroom-existing", s.authenticated(s.recordLightroomExisting))
 	mux.HandleFunc("GET /api/v1/lightroom/edits", s.lightroom(s.listLightroomEdits))
 	mux.HandleFunc("PUT /api/v1/lightroom/catalogs/{catalog}", s.lightroom(s.saveLightroomCatalog))
 	mux.HandleFunc("DELETE /api/v1/device", s.leaveDevice)

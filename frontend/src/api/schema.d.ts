@@ -349,6 +349,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/lightroom-existing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count the photos whose tags and descriptions the Lightroom plugin does not get yet
+         * @description Photos of the user's library folders with tags or a description given in the application that neither their files hold nor the recorded edits contain, such as those from before edits were recorded.
+         */
+        get: operations["countLightroomExisting"];
+        put?: never;
+        /**
+         * Give these tags and descriptions to the Lightroom plugin
+         * @description Records them as edits, so that each catalog takes them over at its next start. Tags taken off and descriptions cleared are not among them.
+         */
+        post: operations["recordLightroomExisting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lightroom/edits": {
         parameters: {
             query?: never;
@@ -3130,7 +3154,7 @@ export interface components {
             /** Format: date-time */
             occurredAt: string;
             /** @enum {string} */
-            action: "login" | "upload" | "user_create" | "user_role" | "user_disable" | "user_enable" | "user_password" | "user_two_factor_reset" | "user_purge" | "password_change" | "two_factor_enable" | "two_factor_disable" | "identity_add" | "identity_remove" | "app_password_create" | "app_password_delete" | "lightroom_connect" | "lightroom_disconnect" | "session_end" | "device_pair" | "device_remove" | "photo_share" | "album_share" | "link_create" | "link_delete" | "album_delete" | "trash_empty" | "photo_purge" | "folder_add" | "folder_change" | "folder_remove" | "import_start" | "import_stop" | "settings_change";
+            action: "login" | "upload" | "user_create" | "user_role" | "user_disable" | "user_enable" | "user_password" | "user_two_factor_reset" | "user_purge" | "password_change" | "two_factor_enable" | "two_factor_disable" | "identity_add" | "identity_remove" | "app_password_create" | "app_password_delete" | "lightroom_connect" | "lightroom_disconnect" | "lightroom_existing" | "session_end" | "device_pair" | "device_remove" | "photo_share" | "album_share" | "link_create" | "link_delete" | "album_delete" | "trash_empty" | "photo_purge" | "folder_add" | "folder_change" | "folder_remove" | "import_start" | "import_stop" | "settings_change";
             /** @description A login is succeeded, rejected, invalid_request or error; an upload is accepted, duplicate, restored, rejected or error */
             outcome: string;
             httpStatus: number;
@@ -3383,6 +3407,9 @@ export interface components {
             token: string;
             /** @description The SHA-256 of the public key of the application's own certificate, `sha256//<base64>` as curl's `--pinnedpubkey` takes it. Only when the request came over the application's own HTTPS */
             serverKey?: string;
+        };
+        LightroomExisting: {
+            photos: number;
         };
         LightroomEdits: {
             /** @description Names this account of this server, the same at every address of the server and after a restore from a dump. The numbers belong to it: when it is not the one the plugin knows, the plugin has to leave this answer and ask again from 0 */
@@ -4075,6 +4102,46 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["Error"];
+        };
+    };
+    countLightroomExisting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The number of photos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LightroomExisting"];
+                };
+            };
+        };
+    };
+    recordLightroomExisting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The number of photos they are of, zero when there was nothing left */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LightroomExisting"];
+                };
+            };
         };
     };
     listLightroomEdits: {
