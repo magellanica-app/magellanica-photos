@@ -215,7 +215,9 @@ func (s *server) listLightroomTokens(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// createLightroomToken returns the token itself only here: the server keeps only its hash.
+// createLightroomToken returns the token itself only here: the server keeps only its hash. Over the
+// application's own HTTPS it also names the server's key, by which the plugin knows the server when
+// the system does not trust the certificate. Behind a proxy the plugin sees another certificate.
 func (s *server) createLightroomToken(w http.ResponseWriter, r *http.Request) {
 	if s.refuseInDemo(w, "the Lightroom plugin") {
 		return
@@ -253,10 +255,15 @@ func (s *server) createLightroomToken(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
+	serverKey := ""
+	if r.TLS != nil && s.KeyPin != nil {
+		serverKey = s.KeyPin()
+	}
 	writeJSON(w, http.StatusCreated, struct {
 		lightroomTokenJSON
-		Token string `json:"token"`
-	}{toLightroomTokenJSON(created), token})
+		Token     string `json:"token"`
+		ServerKey string `json:"serverKey,omitempty"`
+	}{toLightroomTokenJSON(created), token, serverKey})
 }
 
 func (s *server) deleteLightroomToken(w http.ResponseWriter, r *http.Request) {

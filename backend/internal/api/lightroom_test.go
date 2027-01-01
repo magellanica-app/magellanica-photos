@@ -2,8 +2,11 @@ package api
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"regexp"
 	"slices"
@@ -214,4 +217,40 @@ func TestLightroomTokens(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantStatus(t, other.get("/api/v1/lightroom/edits?after=0"), http.StatusUnauthorized)
+}
+
+// The server's key comes with a new token only over the application's own HTTPS: behind a proxy the
+// plugin sees another certificate.
+func TestLightroomServerKey(t *testing.T) {
+	e := setupWith(t, func(d *Deps) {
+		d.KeyPin = func() string { return "sha256//ab12=" }
+	})
+	id := e.addUser("anna", "user").ID
+	anna := e.loggedIn("anna")
+	e.inFolder(id, anna.addPhoto("landscape.jpg"))
+	base, err := url.Parse(e.server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		tls  *tls.ConnectionState
+		want string
+	}{{nil, ""}, {&tls.ConnectionState{}, "sha256//ab12="}} {
+		req := httptest.NewRequest(http.MethodPost, e.server.URL+"/api/v1/me/lightroom-tokens", strings.NewReader(`{"name":"Mac"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.TLS = c.tls
+		for _, cookie := range anna.client.Jar.Cookies(base) {
+			req.AddCookie(cookie)
+		}
+		rec := httptest.NewRecorder()
+		e.server.Config.Handler.ServeHTTP(rec, req)
+		res := rec.Result()
+		wantStatus(t, res, http.StatusCreated)
+		got := decode[struct {
+			ServerKey string `json:"serverKey"`
+		}](t, res).ServerKey
+		if got != c.want {
+			t.Errorf("TLS %v: serverKey = %q, want %q", c.tls != nil, got, c.want)
+		}
+	}
 }

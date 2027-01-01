@@ -11,6 +11,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/pem"
 	"errors"
@@ -173,6 +174,13 @@ func (c *Certificate) get() *tls.Certificate {
 func (c *Certificate) Fingerprint() string {
 	sum := sha256.Sum256(c.get().Certificate[0])
 	return hex.EncodeToString(sum[:])
+}
+
+// KeyPin is the SHA-256 of the public key being served, as curl's --pinnedpubkey takes it. It stays
+// the same when a certificate is renewed with the same key.
+func (c *Certificate) KeyPin() string {
+	sum := sha256.Sum256(c.get().Leaf.RawSubjectPublicKeyInfo)
+	return "sha256//" + base64.StdEncoding.EncodeToString(sum[:])
 }
 
 // Config serves this certificate under every name.

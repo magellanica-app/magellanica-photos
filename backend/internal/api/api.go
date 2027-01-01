@@ -71,7 +71,9 @@ type Deps struct {
 	PublicURL string
 	// Fingerprint gives the fingerprint of the certificate the application serves itself; nil
 	// when it serves no HTTPS.
-	Fingerprint   func() string
+	Fingerprint func() string
+	// KeyPin gives the pin of that certificate's public key, in curl's form; nil as above.
+	KeyPin        func() string
 	SessionSecret string
 	OIDCProviders []config.OIDCProvider
 	// TOTP encrypts the secrets of two-factor sign-in and signs the step between password and code.

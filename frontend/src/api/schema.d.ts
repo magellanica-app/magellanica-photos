@@ -3381,6 +3381,8 @@ export interface components {
         NewLightroomToken: components["schemas"]["LightroomToken"] & {
             /** @description Shown only once */
             token: string;
+            /** @description The SHA-256 of the public key of the application's own certificate, `sha256//<base64>` as curl's `--pinnedpubkey` takes it. Only when the request came over the application's own HTTPS */
+            serverKey?: string;
         };
         LightroomEdits: {
             /** @description The server's numbers are behind the one asked for, as after a restore from a dump. There are no photos in the answer, and the plugin has to ask again from 0 */

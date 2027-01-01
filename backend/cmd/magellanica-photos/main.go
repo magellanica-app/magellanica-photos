@@ -397,9 +397,9 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 	if err != nil {
 		return err
 	}
-	var fingerprint func() string
+	var fingerprint, keyPin func() string
 	if certificate != nil {
-		fingerprint = certificate.Fingerprint
+		fingerprint, keyPin = certificate.Fingerprint, certificate.KeyPin
 	}
 	handler := api.NewHandler(api.Deps{
 		DemoMode:                 cfg.DemoMode,
@@ -422,6 +422,7 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 		ClientIPHeader:           cfg.ClientIPHeader,
 		PublicURL:                cfg.PublicURL,
 		Fingerprint:              fingerprint,
+		KeyPin:                   keyPin,
 		SessionSecret:            cfg.SessionSecret,
 		OIDCProviders:            cfg.OIDC,
 		TOTP:                     totpKey,

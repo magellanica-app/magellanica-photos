@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Creates a token for the Lightroom plugin in two steps: a name for the computer, then the token,
-// which the server returns only once.
+// which the server returns only once, with the server's key when the application serves HTTPS itself.
 import { ref, watch } from 'vue'
 
 import { api, type LightroomToken } from '../api/client'
@@ -15,6 +15,7 @@ const emit = defineEmits<{ created: [LightroomToken] }>()
 
 const name = ref('')
 const token = ref('')
+const serverKey = ref('')
 const error = ref('')
 const saving = ref(false)
 
@@ -23,6 +24,7 @@ watch(open, (value) => {
   if (value) {
     name.value = ''
     token.value = ''
+    serverKey.value = ''
     error.value = ''
   }
 })
@@ -37,6 +39,7 @@ async function create() {
     return
   }
   token.value = data.token
+  serverKey.value = data.serverKey ?? ''
   emit('created', data)
 }
 </script>
@@ -59,6 +62,9 @@ async function create() {
       <v-alert type="info" density="compact" class="mb-4" :title="t('lightroom.copyNow')" />
       <AppFormGroup v-slot="field" :label="t('lightroom.token')">
         <CopyField v-bind="field" :value="token" :label="t('lightroom.tokenLower')" />
+      </AppFormGroup>
+      <AppFormGroup v-if="serverKey" v-slot="field" :label="t('lightroom.serverKey')">
+        <CopyField v-bind="field" :value="serverKey" :label="t('lightroom.serverKeyLower')" :hint="t('lightroom.serverKeyHint')" />
       </AppFormGroup>
     </template>
   </AppDialog>

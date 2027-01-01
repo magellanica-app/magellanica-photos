@@ -3,6 +3,7 @@ package servertls
 import (
 	"crypto/sha256"
 	"crypto/tls"
+	"encoding/base64"
 	"encoding/hex"
 	"net/http"
 	"net/http/httptest"
@@ -48,6 +49,10 @@ func TestLoadOrCreate(t *testing.T) {
 	sum := sha256.Sum256(conn.ConnectionState().PeerCertificates[0].Raw)
 	if got := hex.EncodeToString(sum[:]); got != again.Fingerprint() {
 		t.Errorf("served %s, named %s", got, again.Fingerprint())
+	}
+	sum = sha256.Sum256(conn.ConnectionState().PeerCertificates[0].RawSubjectPublicKeyInfo)
+	if got := "sha256//" + base64.StdEncoding.EncodeToString(sum[:]); got != again.KeyPin() {
+		t.Errorf("served the key %s, named %s", got, again.KeyPin())
 	}
 }
 

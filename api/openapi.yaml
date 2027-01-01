@@ -5329,6 +5329,12 @@ components:
             token:
               description: Shown only once
               type: string
+            serverKey:
+              description: >-
+                The SHA-256 of the public key of the application's own certificate,
+                `sha256//<base64>` as curl's `--pinnedpubkey` takes it. Only when the
+                request came over the application's own HTTPS
+              type: string
     LightroomEdits:
       type: object
       required: [reset, last, more, folders, photos]
