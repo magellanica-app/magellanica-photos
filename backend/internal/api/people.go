@@ -305,7 +305,7 @@ func (s *server) updateFaceSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "retryMinScore must be between 0 and 1")
 		return
 	}
-	if _, err := s.Pool.Exec(r.Context(), "UPDATE face_settings SET retry_min_score=$1", req.RetryMinScore); err != nil {
+	if _, err := s.Pool.Exec(r.Context(), "UPDATE system_settings SET face_retry_min_score=$1", req.RetryMinScore); err != nil {
 		internalError(w, r, err)
 		return
 	}

@@ -284,11 +284,11 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 		return err
 	}
 
-	mediaSettings, err := store.New(pool).GetMediaSettings(ctx)
+	settings, err := store.New(pool).GetSystemSettings(ctx)
 	if err != nil {
-		return fmt.Errorf("read the media settings: %w", err)
+		return fmt.Errorf("read the settings: %w", err)
 	}
-	parser, closeParser, err := newParser(cfg, layout, mediaSettings.Warm)
+	parser, closeParser, err := newParser(cfg, layout, settings.MediaWarm)
 	if err != nil {
 		return err
 	}

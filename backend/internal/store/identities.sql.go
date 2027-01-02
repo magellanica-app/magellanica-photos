@@ -84,22 +84,6 @@ func (q *Queries) DeleteUserIdentity(ctx context.Context, arg DeleteUserIdentity
 	return result.RowsAffected(), nil
 }
 
-const getSignInSettings = `-- name: GetSignInSettings :one
-SELECT id, create_users, allowed, password_admins_only FROM sign_in_settings
-`
-
-func (q *Queries) GetSignInSettings(ctx context.Context) (SignInSetting, error) {
-	row := q.db.QueryRow(ctx, getSignInSettings)
-	var i SignInSetting
-	err := row.Scan(
-		&i.ID,
-		&i.CreateUsers,
-		&i.Allowed,
-		&i.PasswordAdminsOnly,
-	)
-	return i, err
-}
-
 const getUserByIdentity = `-- name: GetUserByIdentity :one
 SELECT u.id, u.login, u.password_hash, u.role, u.disabled, u.created_at, u.shared_includes_albums, u.viewer_shows_originals, u.viewer_hidden_fields, u.navigation_hidden_on_phones, u.grid_squares, u.timeline_includes_shared, u.language, u.grid_size, u.email, u.totp_secret, u.totp_enabled, u.totp_last_step, u.albums_include_shared, u.faces_in_albums_only FROM user_identities i JOIN users u ON u.id = i.user_id
 WHERE i.issuer = $1 AND i.subject = $2
@@ -186,28 +170,4 @@ type SetIdentityEmailParams struct {
 func (q *Queries) SetIdentityEmail(ctx context.Context, arg SetIdentityEmailParams) error {
 	_, err := q.db.Exec(ctx, setIdentityEmail, arg.Email, arg.Issuer, arg.Subject)
 	return err
-}
-
-const updateSignInSettings = `-- name: UpdateSignInSettings :one
-UPDATE sign_in_settings
-SET create_users = $1, allowed = $2, password_admins_only = $3
-RETURNING id, create_users, allowed, password_admins_only
-`
-
-type UpdateSignInSettingsParams struct {
-	CreateUsers        bool
-	Allowed            []string
-	PasswordAdminsOnly bool
-}
-
-func (q *Queries) UpdateSignInSettings(ctx context.Context, arg UpdateSignInSettingsParams) (SignInSetting, error) {
-	row := q.db.QueryRow(ctx, updateSignInSettings, arg.CreateUsers, arg.Allowed, arg.PasswordAdminsOnly)
-	var i SignInSetting
-	err := row.Scan(
-		&i.ID,
-		&i.CreateUsers,
-		&i.Allowed,
-		&i.PasswordAdminsOnly,
-	)
-	return i, err
 }

@@ -129,17 +129,17 @@ func (w *processPhotoWorker) process(ctx context.Context, photo store.Photo, rep
 	}
 	video := storage.IsVideo(photo.Mime)
 
-	stored, err := w.queries.GetPreviewSettings(ctx)
+	stored, err := w.queries.GetSystemSettings(ctx)
 	if err != nil {
 		return fmt.Errorf("load preview settings: %w", err)
 	}
 	settings := media.Settings{
-		Format:      media.Format(stored.Format),
-		WebPQuality: int(stored.WebpQuality),
-		WebPEffort:  int(stored.WebpEffort),
-		JPEGQuality: int(stored.JpegQuality),
-		GridEdge:    int(stored.GridEdge),
-		ViewerEdge:  int(stored.ViewerEdge),
+		Format:      media.Format(stored.PreviewFormat),
+		WebPQuality: int(stored.PreviewWebpQuality),
+		WebPEffort:  int(stored.PreviewWebpEffort),
+		JPEGQuality: int(stored.PreviewJpegQuality),
+		GridEdge:    int(stored.PreviewGridEdge),
+		ViewerEdge:  int(stored.PreviewViewerEdge),
 	}
 	// The owner's turn applies to photos; a video's poster stays as filmed.
 	if !video {
@@ -181,7 +181,7 @@ func (w *processPhotoWorker) process(ctx context.Context, photo store.Photo, rep
 		}
 	}
 
-	format := stored.Format
+	format := stored.PreviewFormat
 	bump := int32(0)
 	if replacesPreviews {
 		bump = 1
@@ -526,7 +526,7 @@ func (w *renderGridWorker) Work(ctx context.Context, job *river.Job[RenderGridAr
 	if err != nil {
 		return fmt.Errorf("read viewer preview: %w", err)
 	}
-	settings, err := w.queries.GetPreviewSettings(ctx)
+	settings, err := w.queries.GetSystemSettings(ctx)
 	if err != nil {
 		return fmt.Errorf("load preview settings: %w", err)
 	}
@@ -534,10 +534,10 @@ func (w *renderGridWorker) Work(ctx context.Context, job *river.Job[RenderGridAr
 	// records for both previews.
 	grid, err := w.parser.RenderGrid(ctx, viewer, media.Settings{
 		Format:      media.Format(format),
-		WebPQuality: int(settings.WebpQuality),
-		WebPEffort:  int(settings.WebpEffort),
-		JPEGQuality: int(settings.JpegQuality),
-		GridEdge:    int(settings.GridEdge),
+		WebPQuality: int(settings.PreviewWebpQuality),
+		WebPEffort:  int(settings.PreviewWebpEffort),
+		JPEGQuality: int(settings.PreviewJpegQuality),
+		GridEdge:    int(settings.PreviewGridEdge),
 	})
 	if errors.Is(err, parse.ErrNoReplica) {
 		return river.JobSnooze(parse.ReplicaWait)

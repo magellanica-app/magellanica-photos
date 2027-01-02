@@ -98,8 +98,8 @@ func TestDemoSignInSettingsAreFixed(t *testing.T) {
 	e.addUser("bob", auth.RoleUser)
 
 	// The stored settings are the defaults: no accounts made, passwords for all.
-	stored, err := e.queries.GetSignInSettings(context.Background())
-	if err != nil || stored.CreateUsers || stored.PasswordAdminsOnly {
+	stored, err := e.queries.GetSystemSettings(context.Background())
+	if err != nil || stored.SignInCreateUsers || stored.SignInPasswordAdminsOnly {
 		t.Fatalf("stored settings = %+v, %v; the test needs the defaults", stored, err)
 	}
 	options := decode[signInOptionsJSON](t, e.browser().get("/api/v1/auth/options"))

@@ -99,7 +99,7 @@ The schema is in `backend/db/migrations`. The main tables:
 | Sources | `library_folders`, `photo_files`, `library_file_events`, `import_runs`, `import_files`, `takeout_entries`, `imported_metadata`, `photo_sidecars`, `photo_embedded`, `webdav_entries`, `webdav_albums` |
 | Machine learning | `photo_embeddings`, `similar_pairs`, `people`, `photo_faces`, `face_scans` |
 
-Settings that an administrator changes in the interface are single-row tables (`*_settings`); technical ones stay in the environment.
+Settings that an administrator changes in the interface are columns of the single row of `system_settings`, and a user's own are columns of `users`; technical ones stay in the environment.
 
 ## Access control
 

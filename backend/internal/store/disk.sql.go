@@ -9,17 +9,6 @@ import (
 	"context"
 )
 
-const getStorageSettings = `-- name: GetStorageSettings :one
-SELECT id, reserve_bytes FROM storage_settings WHERE id = 1
-`
-
-func (q *Queries) GetStorageSettings(ctx context.Context) (StorageSetting, error) {
-	row := q.db.QueryRow(ctx, getStorageSettings)
-	var i StorageSetting
-	err := row.Scan(&i.ID, &i.ReserveBytes)
-	return i, err
-}
-
 const listVolumeReports = `-- name: ListVolumeReports :many
 SELECT component, device, free_bytes, total_bytes, reported_at, skipped_at, last_dump_at, last_dump_bytes, dump_reported_at FROM volume_reports ORDER BY component
 `
@@ -52,16 +41,4 @@ func (q *Queries) ListVolumeReports(ctx context.Context) ([]VolumeReport, error)
 		return nil, err
 	}
 	return items, nil
-}
-
-const updateStorageSettings = `-- name: UpdateStorageSettings :one
-UPDATE storage_settings SET reserve_bytes = $1 WHERE id = 1
-RETURNING id, reserve_bytes
-`
-
-func (q *Queries) UpdateStorageSettings(ctx context.Context, reserveBytes int64) (StorageSetting, error) {
-	row := q.db.QueryRow(ctx, updateStorageSettings, reserveBytes)
-	var i StorageSetting
-	err := row.Scan(&i.ID, &i.ReserveBytes)
-	return i, err
 }

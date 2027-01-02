@@ -16,19 +16,19 @@ type previewSettingsJSON struct {
 	ViewerEdge  int    `json:"viewerEdge"`
 }
 
-func toPreviewSettingsJSON(s store.PreviewSetting) previewSettingsJSON {
+func toPreviewSettingsJSON(s store.SystemSetting) previewSettingsJSON {
 	return previewSettingsJSON{
-		Format:      s.Format,
-		WebPQuality: int(s.WebpQuality),
-		WebPEffort:  int(s.WebpEffort),
-		JPEGQuality: int(s.JpegQuality),
-		GridEdge:    int(s.GridEdge),
-		ViewerEdge:  int(s.ViewerEdge),
+		Format:      s.PreviewFormat,
+		WebPQuality: int(s.PreviewWebpQuality),
+		WebPEffort:  int(s.PreviewWebpEffort),
+		JPEGQuality: int(s.PreviewJpegQuality),
+		GridEdge:    int(s.PreviewGridEdge),
+		ViewerEdge:  int(s.PreviewViewerEdge),
 	}
 }
 
 func (s *server) getPreviewSettings(w http.ResponseWriter, r *http.Request) {
-	settings, err := s.Queries.GetPreviewSettings(r.Context())
+	settings, err := s.Queries.GetSystemSettings(r.Context())
 	if err != nil {
 		internalError(w, r, err)
 		return
@@ -73,12 +73,12 @@ type metadataSettingsJSON struct {
 }
 
 func (s *server) getMetadataSettings(w http.ResponseWriter, r *http.Request) {
-	settings, err := s.Queries.GetMetadataSettings(r.Context())
+	settings, err := s.Queries.GetSystemSettings(r.Context())
 	if err != nil {
 		internalError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, metadataSettingsJSON{ShowLocation: settings.ShowLocation})
+	writeJSON(w, http.StatusOK, metadataSettingsJSON{ShowLocation: settings.MetadataShowLocation})
 }
 
 func (s *server) updateMetadataSettings(w http.ResponseWriter, r *http.Request) {
@@ -97,5 +97,5 @@ func (s *server) updateMetadataSettings(w http.ResponseWriter, r *http.Request) 
 		internalError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, metadataSettingsJSON{ShowLocation: settings.ShowLocation})
+	writeJSON(w, http.StatusOK, metadataSettingsJSON{ShowLocation: settings.MetadataShowLocation})
 }

@@ -93,12 +93,6 @@ type FaceScan struct {
 	Rescan    bool
 }
 
-type FaceSetting struct {
-	ID             int16
-	RetryMinScore  float32
-	RegroupPending bool
-}
-
 type FolderEdit struct {
 	ID        int64
 	OwnerID   int64
@@ -193,16 +187,6 @@ type LightroomCatalog struct {
 type LightroomTaken struct {
 	OwnerID  int64
 	LastEdit int64
-}
-
-type MediaSetting struct {
-	ID   int16
-	Warm bool
-}
-
-type MetadataSetting struct {
-	ID           int16
-	ShowLocation bool
 }
 
 type Person struct {
@@ -387,16 +371,6 @@ type PlaceRegion struct {
 	Names []byte
 }
 
-type PreviewSetting struct {
-	ID          int16
-	Format      string
-	WebpQuality int32
-	WebpEffort  int32
-	JpegQuality int32
-	GridEdge    int32
-	ViewerEdge  int32
-}
-
 type ServerIdentity struct {
 	Singleton bool
 	ID        pgtype.UUID
@@ -411,13 +385,6 @@ type Session struct {
 	ID         int64
 	Client     string
 	LastUsedAt time.Time
-}
-
-type SignInSetting struct {
-	ID                 int16
-	CreateUsers        bool
-	Allowed            []string
-	PasswordAdminsOnly bool
 }
 
 type SimilarCheck struct {
@@ -438,8 +405,26 @@ type SimilarPair struct {
 }
 
 type StorageSetting struct {
-	ID           int16
 	ReserveBytes int64
+}
+
+type SystemSetting struct {
+	ID                       int16
+	PreviewFormat            string
+	PreviewWebpQuality       int32
+	PreviewWebpEffort        int32
+	PreviewJpegQuality       int32
+	PreviewGridEdge          int32
+	PreviewViewerEdge        int32
+	MetadataShowLocation     bool
+	VideoTranscode           string
+	MediaWarm                bool
+	SignInCreateUsers        bool
+	SignInAllowed            []string
+	SignInPasswordAdminsOnly bool
+	StorageReserveBytes      int64
+	FaceRetryMinScore        float32
+	FaceRegroupPending       bool
 }
 
 type Tag struct {
@@ -499,11 +484,6 @@ type UserIdentity struct {
 	Subject   string
 	Email     string
 	CreatedAt time.Time
-}
-
-type VideoSetting struct {
-	ID        int16
-	Transcode string
 }
 
 type VisiblePhotoFace struct {

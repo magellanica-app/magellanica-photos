@@ -162,8 +162,8 @@ func toPhotosJSON(photos []store.Photo, showLocation bool) []photoJSON {
 
 // showLocation tells whether photo responses may include locations.
 func (s *server) showLocation(ctx context.Context) (bool, error) {
-	settings, err := s.Queries.GetMetadataSettings(ctx)
-	return settings.ShowLocation, err
+	settings, err := s.Queries.GetSystemSettings(ctx)
+	return settings.MetadataShowLocation, err
 }
 
 func (s *server) listPhotos(w http.ResponseWriter, r *http.Request) {

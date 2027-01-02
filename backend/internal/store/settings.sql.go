@@ -9,93 +9,99 @@ import (
 	"context"
 )
 
-const getMediaSettings = `-- name: GetMediaSettings :one
-SELECT id, warm FROM media_settings
+const getSystemSettings = `-- name: GetSystemSettings :one
+SELECT id, preview_format, preview_webp_quality, preview_webp_effort, preview_jpeg_quality, preview_grid_edge, preview_viewer_edge, metadata_show_location, video_transcode, media_warm, sign_in_create_users, sign_in_allowed, sign_in_password_admins_only, storage_reserve_bytes, face_retry_min_score, face_regroup_pending FROM system_settings
 `
 
-func (q *Queries) GetMediaSettings(ctx context.Context) (MediaSetting, error) {
-	row := q.db.QueryRow(ctx, getMediaSettings)
-	var i MediaSetting
-	err := row.Scan(&i.ID, &i.Warm)
-	return i, err
-}
-
-const getMetadataSettings = `-- name: GetMetadataSettings :one
-SELECT id, show_location FROM metadata_settings
-`
-
-func (q *Queries) GetMetadataSettings(ctx context.Context) (MetadataSetting, error) {
-	row := q.db.QueryRow(ctx, getMetadataSettings)
-	var i MetadataSetting
-	err := row.Scan(&i.ID, &i.ShowLocation)
-	return i, err
-}
-
-const getPreviewSettings = `-- name: GetPreviewSettings :one
-SELECT id, format, webp_quality, webp_effort, jpeg_quality, grid_edge, viewer_edge FROM preview_settings
-`
-
-func (q *Queries) GetPreviewSettings(ctx context.Context) (PreviewSetting, error) {
-	row := q.db.QueryRow(ctx, getPreviewSettings)
-	var i PreviewSetting
+func (q *Queries) GetSystemSettings(ctx context.Context) (SystemSetting, error) {
+	row := q.db.QueryRow(ctx, getSystemSettings)
+	var i SystemSetting
 	err := row.Scan(
 		&i.ID,
-		&i.Format,
-		&i.WebpQuality,
-		&i.WebpEffort,
-		&i.JpegQuality,
-		&i.GridEdge,
-		&i.ViewerEdge,
+		&i.PreviewFormat,
+		&i.PreviewWebpQuality,
+		&i.PreviewWebpEffort,
+		&i.PreviewJpegQuality,
+		&i.PreviewGridEdge,
+		&i.PreviewViewerEdge,
+		&i.MetadataShowLocation,
+		&i.VideoTranscode,
+		&i.MediaWarm,
+		&i.SignInCreateUsers,
+		&i.SignInAllowed,
+		&i.SignInPasswordAdminsOnly,
+		&i.StorageReserveBytes,
+		&i.FaceRetryMinScore,
+		&i.FaceRegroupPending,
 	)
 	return i, err
 }
 
-const getVideoSettings = `-- name: GetVideoSettings :one
-SELECT id, transcode FROM video_settings
-`
-
-func (q *Queries) GetVideoSettings(ctx context.Context) (VideoSetting, error) {
-	row := q.db.QueryRow(ctx, getVideoSettings)
-	var i VideoSetting
-	err := row.Scan(&i.ID, &i.Transcode)
-	return i, err
-}
-
 const updateMediaSettings = `-- name: UpdateMediaSettings :one
-UPDATE media_settings
-SET warm = $1
-RETURNING id, warm
+UPDATE system_settings SET media_warm = $1 RETURNING id, preview_format, preview_webp_quality, preview_webp_effort, preview_jpeg_quality, preview_grid_edge, preview_viewer_edge, metadata_show_location, video_transcode, media_warm, sign_in_create_users, sign_in_allowed, sign_in_password_admins_only, storage_reserve_bytes, face_retry_min_score, face_regroup_pending
 `
 
-func (q *Queries) UpdateMediaSettings(ctx context.Context, warm bool) (MediaSetting, error) {
+func (q *Queries) UpdateMediaSettings(ctx context.Context, warm bool) (SystemSetting, error) {
 	row := q.db.QueryRow(ctx, updateMediaSettings, warm)
-	var i MediaSetting
-	err := row.Scan(&i.ID, &i.Warm)
+	var i SystemSetting
+	err := row.Scan(
+		&i.ID,
+		&i.PreviewFormat,
+		&i.PreviewWebpQuality,
+		&i.PreviewWebpEffort,
+		&i.PreviewJpegQuality,
+		&i.PreviewGridEdge,
+		&i.PreviewViewerEdge,
+		&i.MetadataShowLocation,
+		&i.VideoTranscode,
+		&i.MediaWarm,
+		&i.SignInCreateUsers,
+		&i.SignInAllowed,
+		&i.SignInPasswordAdminsOnly,
+		&i.StorageReserveBytes,
+		&i.FaceRetryMinScore,
+		&i.FaceRegroupPending,
+	)
 	return i, err
 }
 
 const updateMetadataSettings = `-- name: UpdateMetadataSettings :one
-UPDATE metadata_settings
-SET show_location = $1
-RETURNING id, show_location
+UPDATE system_settings SET metadata_show_location = $1 RETURNING id, preview_format, preview_webp_quality, preview_webp_effort, preview_jpeg_quality, preview_grid_edge, preview_viewer_edge, metadata_show_location, video_transcode, media_warm, sign_in_create_users, sign_in_allowed, sign_in_password_admins_only, storage_reserve_bytes, face_retry_min_score, face_regroup_pending
 `
 
-func (q *Queries) UpdateMetadataSettings(ctx context.Context, showLocation bool) (MetadataSetting, error) {
+func (q *Queries) UpdateMetadataSettings(ctx context.Context, showLocation bool) (SystemSetting, error) {
 	row := q.db.QueryRow(ctx, updateMetadataSettings, showLocation)
-	var i MetadataSetting
-	err := row.Scan(&i.ID, &i.ShowLocation)
+	var i SystemSetting
+	err := row.Scan(
+		&i.ID,
+		&i.PreviewFormat,
+		&i.PreviewWebpQuality,
+		&i.PreviewWebpEffort,
+		&i.PreviewJpegQuality,
+		&i.PreviewGridEdge,
+		&i.PreviewViewerEdge,
+		&i.MetadataShowLocation,
+		&i.VideoTranscode,
+		&i.MediaWarm,
+		&i.SignInCreateUsers,
+		&i.SignInAllowed,
+		&i.SignInPasswordAdminsOnly,
+		&i.StorageReserveBytes,
+		&i.FaceRetryMinScore,
+		&i.FaceRegroupPending,
+	)
 	return i, err
 }
 
 const updatePreviewSettings = `-- name: UpdatePreviewSettings :one
-UPDATE preview_settings
-SET format = $1,
-    webp_quality = $2,
-    webp_effort = $3,
-    jpeg_quality = $4,
-    grid_edge = $5,
-    viewer_edge = $6
-RETURNING id, format, webp_quality, webp_effort, jpeg_quality, grid_edge, viewer_edge
+UPDATE system_settings
+SET preview_format = $1,
+    preview_webp_quality = $2,
+    preview_webp_effort = $3,
+    preview_jpeg_quality = $4,
+    preview_grid_edge = $5,
+    preview_viewer_edge = $6
+RETURNING id, preview_format, preview_webp_quality, preview_webp_effort, preview_jpeg_quality, preview_grid_edge, preview_viewer_edge, metadata_show_location, video_transcode, media_warm, sign_in_create_users, sign_in_allowed, sign_in_password_admins_only, storage_reserve_bytes, face_retry_min_score, face_regroup_pending
 `
 
 type UpdatePreviewSettingsParams struct {
@@ -107,7 +113,7 @@ type UpdatePreviewSettingsParams struct {
 	ViewerEdge  int32
 }
 
-func (q *Queries) UpdatePreviewSettings(ctx context.Context, arg UpdatePreviewSettingsParams) (PreviewSetting, error) {
+func (q *Queries) UpdatePreviewSettings(ctx context.Context, arg UpdatePreviewSettingsParams) (SystemSetting, error) {
 	row := q.db.QueryRow(ctx, updatePreviewSettings,
 		arg.Format,
 		arg.WebpQuality,
@@ -116,28 +122,118 @@ func (q *Queries) UpdatePreviewSettings(ctx context.Context, arg UpdatePreviewSe
 		arg.GridEdge,
 		arg.ViewerEdge,
 	)
-	var i PreviewSetting
+	var i SystemSetting
 	err := row.Scan(
 		&i.ID,
-		&i.Format,
-		&i.WebpQuality,
-		&i.WebpEffort,
-		&i.JpegQuality,
-		&i.GridEdge,
-		&i.ViewerEdge,
+		&i.PreviewFormat,
+		&i.PreviewWebpQuality,
+		&i.PreviewWebpEffort,
+		&i.PreviewJpegQuality,
+		&i.PreviewGridEdge,
+		&i.PreviewViewerEdge,
+		&i.MetadataShowLocation,
+		&i.VideoTranscode,
+		&i.MediaWarm,
+		&i.SignInCreateUsers,
+		&i.SignInAllowed,
+		&i.SignInPasswordAdminsOnly,
+		&i.StorageReserveBytes,
+		&i.FaceRetryMinScore,
+		&i.FaceRegroupPending,
+	)
+	return i, err
+}
+
+const updateSignInSettings = `-- name: UpdateSignInSettings :one
+UPDATE system_settings
+SET sign_in_create_users = $1,
+    sign_in_allowed = $2,
+    sign_in_password_admins_only = $3
+RETURNING id, preview_format, preview_webp_quality, preview_webp_effort, preview_jpeg_quality, preview_grid_edge, preview_viewer_edge, metadata_show_location, video_transcode, media_warm, sign_in_create_users, sign_in_allowed, sign_in_password_admins_only, storage_reserve_bytes, face_retry_min_score, face_regroup_pending
+`
+
+type UpdateSignInSettingsParams struct {
+	CreateUsers        bool
+	Allowed            []string
+	PasswordAdminsOnly bool
+}
+
+func (q *Queries) UpdateSignInSettings(ctx context.Context, arg UpdateSignInSettingsParams) (SystemSetting, error) {
+	row := q.db.QueryRow(ctx, updateSignInSettings, arg.CreateUsers, arg.Allowed, arg.PasswordAdminsOnly)
+	var i SystemSetting
+	err := row.Scan(
+		&i.ID,
+		&i.PreviewFormat,
+		&i.PreviewWebpQuality,
+		&i.PreviewWebpEffort,
+		&i.PreviewJpegQuality,
+		&i.PreviewGridEdge,
+		&i.PreviewViewerEdge,
+		&i.MetadataShowLocation,
+		&i.VideoTranscode,
+		&i.MediaWarm,
+		&i.SignInCreateUsers,
+		&i.SignInAllowed,
+		&i.SignInPasswordAdminsOnly,
+		&i.StorageReserveBytes,
+		&i.FaceRetryMinScore,
+		&i.FaceRegroupPending,
+	)
+	return i, err
+}
+
+const updateStorageSettings = `-- name: UpdateStorageSettings :one
+UPDATE system_settings SET storage_reserve_bytes = $1 RETURNING id, preview_format, preview_webp_quality, preview_webp_effort, preview_jpeg_quality, preview_grid_edge, preview_viewer_edge, metadata_show_location, video_transcode, media_warm, sign_in_create_users, sign_in_allowed, sign_in_password_admins_only, storage_reserve_bytes, face_retry_min_score, face_regroup_pending
+`
+
+func (q *Queries) UpdateStorageSettings(ctx context.Context, reserveBytes int64) (SystemSetting, error) {
+	row := q.db.QueryRow(ctx, updateStorageSettings, reserveBytes)
+	var i SystemSetting
+	err := row.Scan(
+		&i.ID,
+		&i.PreviewFormat,
+		&i.PreviewWebpQuality,
+		&i.PreviewWebpEffort,
+		&i.PreviewJpegQuality,
+		&i.PreviewGridEdge,
+		&i.PreviewViewerEdge,
+		&i.MetadataShowLocation,
+		&i.VideoTranscode,
+		&i.MediaWarm,
+		&i.SignInCreateUsers,
+		&i.SignInAllowed,
+		&i.SignInPasswordAdminsOnly,
+		&i.StorageReserveBytes,
+		&i.FaceRetryMinScore,
+		&i.FaceRegroupPending,
 	)
 	return i, err
 }
 
 const updateVideoSettings = `-- name: UpdateVideoSettings :one
-UPDATE video_settings
-SET transcode = $1
-RETURNING id, transcode
+UPDATE system_settings SET video_transcode = $1 RETURNING id, preview_format, preview_webp_quality, preview_webp_effort, preview_jpeg_quality, preview_grid_edge, preview_viewer_edge, metadata_show_location, video_transcode, media_warm, sign_in_create_users, sign_in_allowed, sign_in_password_admins_only, storage_reserve_bytes, face_retry_min_score, face_regroup_pending
 `
 
-func (q *Queries) UpdateVideoSettings(ctx context.Context, transcode string) (VideoSetting, error) {
+func (q *Queries) UpdateVideoSettings(ctx context.Context, transcode string) (SystemSetting, error) {
 	row := q.db.QueryRow(ctx, updateVideoSettings, transcode)
-	var i VideoSetting
-	err := row.Scan(&i.ID, &i.Transcode)
+	var i SystemSetting
+	err := row.Scan(
+		&i.ID,
+		&i.PreviewFormat,
+		&i.PreviewWebpQuality,
+		&i.PreviewWebpEffort,
+		&i.PreviewJpegQuality,
+		&i.PreviewGridEdge,
+		&i.PreviewViewerEdge,
+		&i.MetadataShowLocation,
+		&i.VideoTranscode,
+		&i.MediaWarm,
+		&i.SignInCreateUsers,
+		&i.SignInAllowed,
+		&i.SignInPasswordAdminsOnly,
+		&i.StorageReserveBytes,
+		&i.FaceRetryMinScore,
+		&i.FaceRegroupPending,
+	)
 	return i, err
 }

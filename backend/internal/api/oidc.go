@@ -148,7 +148,7 @@ func (s *server) listSignInOptions(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
-	out := signInOptionsJSON{Providers: []signInProviderJSON{}, PasswordAdminsOnly: settings.PasswordAdminsOnly}
+	out := signInOptionsJSON{Providers: []signInProviderJSON{}, PasswordAdminsOnly: settings.SignInPasswordAdminsOnly}
 	for _, p := range s.oidc {
 		out.Providers = append(out.Providers, signInProviderJSON{ID: p.ID, Name: p.Name})
 	}
@@ -389,10 +389,10 @@ func (s *server) userForIdentity(ctx context.Context, who identity) (store.User,
 	if err != nil {
 		return store.User{}, "", err
 	}
-	if !settings.CreateUsers {
+	if !settings.SignInCreateUsers {
 		return store.User{}, "no_account", nil
 	}
-	if !admitted(settings.Allowed, who.verifiedEmail()) {
+	if !admitted(settings.SignInAllowed, who.verifiedEmail()) {
 		return store.User{}, "not_allowed", nil
 	}
 	if s.DemoMode {
@@ -676,8 +676,8 @@ func (s *server) getSignInSettings(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, toSignInSettingsJSON(settings))
 }
 
-func toSignInSettingsJSON(s store.SignInSetting) signInSettingsJSON {
-	return signInSettingsJSON{CreateUsers: s.CreateUsers, Allowed: s.Allowed, PasswordAdminsOnly: s.PasswordAdminsOnly}
+func toSignInSettingsJSON(s store.SystemSetting) signInSettingsJSON {
+	return signInSettingsJSON{CreateUsers: s.SignInCreateUsers, Allowed: s.SignInAllowed, PasswordAdminsOnly: s.SignInPasswordAdminsOnly}
 }
 
 const maxAllowedEntries = 200

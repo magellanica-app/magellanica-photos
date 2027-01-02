@@ -34,7 +34,7 @@ func RetryMinScore(ctx context.Context, db interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }) (float64, error) {
 	var score float32
-	err := db.QueryRow(ctx, "SELECT retry_min_score FROM face_settings").Scan(&score)
+	err := db.QueryRow(ctx, "SELECT face_retry_min_score FROM system_settings").Scan(&score)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return DefaultRetryMinScore, nil
 	}
@@ -339,7 +339,7 @@ func RegroupAll(ctx context.Context, pool *pgxpool.Pool, jobs *river.Client[pgx.
 // one, and clears the request. It runs at start, once the job client exists.
 func RegroupPending(ctx context.Context, pool *pgxpool.Pool, jobs *river.Client[pgx.Tx]) error {
 	var pending bool
-	err := pool.QueryRow(ctx, "SELECT regroup_pending FROM face_settings").Scan(&pending)
+	err := pool.QueryRow(ctx, "SELECT face_regroup_pending FROM system_settings").Scan(&pending)
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && !pending {
 		return nil
 	}
@@ -349,6 +349,6 @@ func RegroupPending(ctx context.Context, pool *pgxpool.Pool, jobs *river.Client[
 	if err := RegroupAll(ctx, pool, jobs); err != nil {
 		return err
 	}
-	_, err = pool.Exec(ctx, "UPDATE face_settings SET regroup_pending = false")
+	_, err = pool.Exec(ctx, "UPDATE system_settings SET face_regroup_pending = false")
 	return err
 }

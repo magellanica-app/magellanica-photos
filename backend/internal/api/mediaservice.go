@@ -22,12 +22,12 @@ type mediaSettingsJSON struct {
 	Connected bool `json:"connected"`
 }
 
-func (s *server) mediaSettingsJSON(settings store.MediaSetting) mediaSettingsJSON {
-	return mediaSettingsJSON{Warm: settings.Warm, Available: s.Warm != nil, Connected: s.Warm != nil && s.Warm.Connected()}
+func (s *server) mediaSettingsJSON(settings store.SystemSetting) mediaSettingsJSON {
+	return mediaSettingsJSON{Warm: settings.MediaWarm, Available: s.Warm != nil, Connected: s.Warm != nil && s.Warm.Connected()}
 }
 
 func (s *server) getMediaSettings(w http.ResponseWriter, r *http.Request) {
-	settings, err := s.Queries.GetMediaSettings(r.Context())
+	settings, err := s.Queries.GetSystemSettings(r.Context())
 	if err != nil {
 		internalError(w, r, err)
 		return
@@ -52,7 +52,7 @@ func (s *server) updateMediaSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.Warm != nil {
-		s.Warm.SetWarm(settings.Warm)
+		s.Warm.SetWarm(settings.MediaWarm)
 	}
 	writeJSON(w, http.StatusOK, s.mediaSettingsJSON(settings))
 }

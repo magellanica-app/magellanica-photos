@@ -30,7 +30,7 @@ import (
 // copy at a time, and photo processing keeps its own workers.
 const Queue = "transcode"
 
-// When copies are made, as stored in video_settings.
+// When copies are made, as stored in system_settings.
 const (
 	ModeOff    = "off"
 	ModeUpload = "upload"
@@ -187,11 +187,11 @@ func (s *Service) Mode(ctx context.Context) (string, error) {
 	if hw, _ := s.Status(); hw == nil {
 		return ModeOff, nil
 	}
-	settings, err := s.Queries.GetVideoSettings(ctx)
+	settings, err := s.Queries.GetSystemSettings(ctx)
 	if err != nil {
 		return "", fmt.Errorf("load video settings: %w", err)
 	}
-	return settings.Transcode, nil
+	return settings.VideoTranscode, nil
 }
 
 // Args queues the copy of one item. Viewed marks an item someone has opened,

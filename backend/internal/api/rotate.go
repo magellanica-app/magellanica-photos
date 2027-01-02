@@ -106,7 +106,7 @@ func (s *server) rotateChain(ctx context.Context, tx pgx.Tx, user, id int64, deg
 	if err != nil {
 		return nil, err
 	}
-	stored, err := s.Queries.WithTx(tx).GetPreviewSettings(ctx)
+	stored, err := s.Queries.WithTx(tx).GetSystemSettings(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -134,7 +134,7 @@ func (s *server) rotateChain(ctx context.Context, tx pgx.Tx, user, id int64, deg
 	return chain, nil
 }
 
-func (s *server) rotateOne(ctx context.Context, tx pgx.Tx, id int64, degrees int, stored store.PreviewSetting) error {
+func (s *server) rotateOne(ctx context.Context, tx pgx.Tx, id int64, degrees int, stored store.SystemSetting) error {
 	if err := jobs.LockPhoto(ctx, tx, id); err != nil {
 		return err
 	}
@@ -158,11 +158,11 @@ func (s *server) rotateOne(ctx context.Context, tx pgx.Tx, id int64, degrees int
 		default:
 			settings := media.Settings{
 				Format:      media.Format(*format),
-				WebPQuality: int(stored.WebpQuality),
-				WebPEffort:  int(stored.WebpEffort),
-				JPEGQuality: int(stored.JpegQuality),
-				GridEdge:    int(stored.GridEdge),
-				ViewerEdge:  int(stored.ViewerEdge),
+				WebPQuality: int(stored.PreviewWebpQuality),
+				WebPEffort:  int(stored.PreviewWebpEffort),
+				JPEGQuality: int(stored.PreviewJpegQuality),
+				GridEdge:    int(stored.PreviewGridEdge),
+				ViewerEdge:  int(stored.PreviewViewerEdge),
 			}
 			rotated, err := s.Parser.RotatePreviews(ctx, data, delta, settings)
 			if err != nil {

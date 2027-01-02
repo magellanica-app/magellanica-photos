@@ -32,15 +32,15 @@ func (s *server) isDemoReviewer(login string) bool {
 // signInSettings reads the settings of sign-in. On the demo they are fixed: an account is made for
 // anyone who signs in through a provider, and a password only opens an administrator's account. The
 // reset restores the database from a dump, which must not be able to bring password sign-in back.
-func (s *server) signInSettings(ctx context.Context) (store.SignInSetting, error) {
-	settings, err := s.Queries.GetSignInSettings(ctx)
+func (s *server) signInSettings(ctx context.Context) (store.SystemSetting, error) {
+	settings, err := s.Queries.GetSystemSettings(ctx)
 	if err != nil {
 		return settings, err
 	}
 	if s.DemoMode {
-		settings.CreateUsers = true
-		settings.Allowed = []string{}
-		settings.PasswordAdminsOnly = true
+		settings.SignInCreateUsers = true
+		settings.SignInAllowed = []string{}
+		settings.SignInPasswordAdminsOnly = true
 	}
 	return settings, nil
 }

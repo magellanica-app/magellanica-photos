@@ -95,11 +95,11 @@ type Monitor struct {
 
 // Reserve is the free space kept on every volume.
 func (m *Monitor) Reserve(ctx context.Context) (int64, error) {
-	settings, err := m.Queries.GetStorageSettings(ctx)
+	settings, err := m.Queries.GetSystemSettings(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("load storage settings: %w", err)
 	}
-	return max(settings.ReserveBytes, m.MinReserve), nil
+	return max(settings.StorageReserveBytes, m.MinReserve), nil
 }
 
 // Room returns how many bytes may still be written to each of the components' volumes without

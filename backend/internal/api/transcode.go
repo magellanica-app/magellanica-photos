@@ -73,9 +73,9 @@ type videoHardwareJSON struct {
 	LowPower bool   `json:"lowPower"`
 }
 
-func (s *server) videoSettingsJSON(settings store.VideoSetting) videoSettingsJSON {
+func (s *server) videoSettingsJSON(settings store.SystemSetting) videoSettingsJSON {
 	hw, unavailable := s.Transcode.Status()
-	out := videoSettingsJSON{Transcode: settings.Transcode, Unavailable: unavailable}
+	out := videoSettingsJSON{Transcode: settings.VideoTranscode, Unavailable: unavailable}
 	if hw != nil {
 		out.Hardware = &videoHardwareJSON{Device: hw.Device, Driver: hw.Driver, LowPower: hw.LowPower}
 	}
@@ -83,7 +83,7 @@ func (s *server) videoSettingsJSON(settings store.VideoSetting) videoSettingsJSO
 }
 
 func (s *server) getVideoSettings(w http.ResponseWriter, r *http.Request) {
-	settings, err := s.Queries.GetVideoSettings(r.Context())
+	settings, err := s.Queries.GetSystemSettings(r.Context())
 	if err != nil {
 		internalError(w, r, err)
 		return
@@ -110,7 +110,7 @@ func (s *server) updateVideoSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Copies on upload cover the videos uploaded before too.
-	if settings.Transcode == transcode.ModeUpload && s.Transcode.Jobs != nil {
+	if settings.VideoTranscode == transcode.ModeUpload && s.Transcode.Jobs != nil {
 		if _, err := s.Transcode.Jobs.Insert(r.Context(), transcode.QueueMissingArgs{}, nil); err != nil {
 			internalError(w, r, err)
 			return

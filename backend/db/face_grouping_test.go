@@ -109,7 +109,7 @@ func TestFaceGroupingMigration(t *testing.T) {
 	}
 	var score float32
 	var pending bool
-	if err := pool.QueryRow(ctx, `SELECT retry_min_score, regroup_pending FROM face_settings`).Scan(&score, &pending); err != nil || score != 0.75 || !pending {
+	if err := pool.QueryRow(ctx, `SELECT face_retry_min_score, face_regroup_pending FROM system_settings`).Scan(&score, &pending); err != nil || score != 0.75 || !pending {
 		t.Errorf("setting %v, regroup pending %v, %v", score, pending, err)
 	}
 }
