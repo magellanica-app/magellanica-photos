@@ -40,9 +40,13 @@ updates:
     schedule:
       interval: monthly
     # Node moves to a new major by hand, and only to a long-term support one.
+    # Python moves by hand too: Dockerfile.ml names its version in a path, and every package of
+    # ml/uv.lock needs a wheel for the new one.
     ignore:
       - dependency-name: node
         update-types: ['version-update:semver-major']
+      - dependency-name: python
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
     groups:
       images:
         patterns: ['*']
