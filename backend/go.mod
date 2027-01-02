@@ -6,7 +6,7 @@ require (
 	github.com/barasher/go-exiftool v1.10.0
 	github.com/boombuler/barcode v1.2.0
 	github.com/coreos/go-oidc/v3 v3.22.0
-	github.com/davidbyttow/govips/v2 v2.20.0
+	github.com/davidbyttow/govips/v2 v2.21.0
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/jackc/pgx/v5 v5.14.1
 	github.com/pquerna/otp v1.5.0
