@@ -2,7 +2,7 @@
 #   docker buildx build -f deploy/Dockerfile.ml -t magellanica-photos-ml .
 # amd64 runs the model with PyTorch or, set by ML_OPENVINO, with OpenVINO on an Intel processor
 # or its graphics. arm64 runs PyTorch. Neither carries CUDA.
-FROM ghcr.io/astral-sh/uv:0.13.7 AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
 
 FROM python:3.13-slim-trixie
 ARG TARGETARCH
